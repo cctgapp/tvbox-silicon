@@ -90,7 +90,7 @@ struct CloudFilesView: View {
 /// One folder of a drive: its folders, then its files. Videos and songs play; the others are listed
 /// so the folder reads as it does on the drive.
 struct CloudFolderView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(tvOS)
     @Environment(\.dismiss) private var dismiss
     #endif
@@ -1033,7 +1033,7 @@ private struct FileRowStyle: ButtonStyle {
 #if os(macOS)
 extension View {
     @ViewBuilder fileprivate func hidesToolbarTitle(_ hides: Bool) -> some View {
-        if hides { toolbar(removing: .title) } else { self }
+        if hides { compatToolbarRemovingTitle() } else { self }
     }
 }
 #endif

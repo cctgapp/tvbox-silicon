@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-import Observation
+import Combine
 
 /// The photo a playlist was given (#3552), kept in a file beside the playlists and drawn in place of the
 /// first song's cover. The playlists themselves live in user defaults; a picture does not belong there.
@@ -72,12 +72,12 @@ public struct MusicPlaylist: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// The listener's own playlists, newest first, kept in user defaults beside the favorites (and so per profile).
-@MainActor @Observable public final class MusicPlaylists {
-    public private(set) var playlists: [MusicPlaylist] = []
+@MainActor public final class MusicPlaylists: ObservableObject {
+    @Published public private(set) var playlists: [MusicPlaylist] = []
     private let defaults: UserDefaults
     private static let storageKey = "musicPlaylists"
     /// Called after the listener changes the playlists (not after `adopt`), for iCloud sync (#1982).
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

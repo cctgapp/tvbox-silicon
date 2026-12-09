@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import Combine
 import TVCore
 #if os(macOS)
 import AppKit
@@ -11,27 +12,27 @@ import UIKit
 /// libass, in the picture's own rect so the script's positions land where its author put them. The player's clock
 /// asks for a moment (`render`); a serial queue draws it, only when something changed, and only the part of the
 /// picture the subtitles cover. Nothing runs while none is chosen.
-@MainActor @Observable final class StyledSubtitles {
+@MainActor final class StyledSubtitles: ObservableObject {
     /// What shows now; nil before the first frame.
-    private(set) var frame: StyledSubtitleFrame?
+    @Published private(set) var frame: StyledSubtitleFrame?
     /// What draws them; nil while none shows.
-    private(set) var source: (any StyledSubtitleSource)?
+    @Published private(set) var source: (any StyledSubtitleSource)?
     /// The Matroska track's name, when the source is one (the item's own subtitle option shows it).
-    private(set) var trackName: String?
+    @Published private(set) var trackName: String?
     var isActive: Bool { source != nil }
     /// The source puts its dialogue around the picture on a larger frame (ASS, #4187); bitmaps are moved whole.
     var drawsAroundPicture: Bool { source?.drawsAroundPicture ?? false }
     /// The frame to draw in, in pixels: the picture's rect on screen. And the picture's own size, which a
     /// script's border and shadow sizes scale against.
-    @ObservationIgnored private var canvas: CGSize = .zero
-    @ObservationIgnored private var video: CGSize = .zero
+    private var canvas: CGSize = .zero
+    private var video: CGSize = .zero
     /// Where the picture is in the frame, in pixels: the whole frame, or part of a larger one (#4187).
-    @ObservationIgnored private var picture: CGRect?
-    @ObservationIgnored private var time: Int64?
-    @ObservationIgnored private let queue = DispatchQueue(label: "tvbox.subtitles.styled", qos: .userInteractive)
-    @ObservationIgnored private var busy = false
-    @ObservationIgnored private var again = false
-    @ObservationIgnored private var generation = 0
+    private var picture: CGRect?
+    private var time: Int64?
+    private let queue = DispatchQueue(label: "tvbox.subtitles.styled", qos: .userInteractive)
+    private var busy = false
+    private var again = false
+    private var generation = 0
 
     /// Shows `source` from the next `render`; nil puts it away.
     func show(_ source: (any StyledSubtitleSource)?, track: String? = nil) {
@@ -85,7 +86,7 @@ import UIKit
 /// The styled subtitles over `picture`, a rect of the parent's space, as one layer whose image is replaced only when
 /// the renderer drew something new.
 struct StyledSubtitleCanvas: View {
-    let styled: StyledSubtitles
+    @ObservedObject var styled: StyledSubtitles
     let picture: CGRect
     let visible: CGRect
     let style: SubtitleStyle
@@ -125,10 +126,10 @@ struct StyledSubtitleCanvas: View {
         }
         .opacity(style.clamped.opacity)
         .onAppear { resize() }
-        .onChange(of: picture) { resize() }
-        .onChange(of: around) { resize() }
-        .onChange(of: scale) { resize() }
-        .onChange(of: video) { resize() }
+        .compatOnChange(of: picture) { resize() }
+        .compatOnChange(of: around) { resize() }
+        .compatOnChange(of: scale) { resize() }
+        .compatOnChange(of: video) { resize() }
         .allowsHitTesting(false)
     }
 

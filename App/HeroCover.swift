@@ -102,6 +102,7 @@ struct HeroDotGrid {
     }
 
     /// `foot`: the dots fade at the box's foot, as a hero fades into the page.
+    @available(macOS 14, *)
     func dots(_ levels: [Float], pixel: Float, foot: Bool = true, dotSize: Float = HeroCoverLook.dotSize,
               glow: Float = HeroCoverLook.dotGlow) -> Shader {
         ShaderLibrary.heroDots(.float2(box), .float2(originX, originY), .float(pitch), .float(dotSize),
@@ -109,6 +110,7 @@ struct HeroDotGrid {
                                .floatArray(levels))
     }
 
+    @available(macOS 14, *)
     func reveal(_ levels: [Float], progress: Double, linear: Double, ground: Color, pixel: Float) -> Shader {
         ShaderLibrary.heroReveal(.float2(box), .float2(originX, originY), .float(pitch), .float(HeroCoverLook.dotSize),
                                  .float(pixel), .float(Float(cols)), .float(Float(rows)), .float(Float(progress)), .float(Float(linear)),
@@ -116,6 +118,7 @@ struct HeroDotGrid {
                                  .floatArray(levels))
     }
 
+    @available(macOS 14, *)
     func tile(_ levels: [Float], ink: Color, pixel: Float) -> Shader {
         ShaderLibrary.dotTile(.float2(box), .float2(originX, originY), .float(pitch), .float(pixel), .float(Float(cols)), .float(Float(rows)),
                               .color(ink), .floatArray(levels))
@@ -134,10 +137,20 @@ struct BreathingDots: View {
     @State private var clock = Date()
 
     var body: some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { renderedDots }
+        else { ProgressView().frame(width: size, height: size) }
+        #else
+        renderedDots
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private var renderedDots: some View {
         // About six dots across, and one noise cell to a little more than the mark, so it shows a patch or two at once.
         let grid = HeroDotGrid(box: CGSize(width: size, height: size), pitch: Float(size) / 5.5, noiseScale: Float(size) * 0.55)
         let ink = color ?? (colorScheme == .dark ? .white : Color(white: 0.1))
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
             let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * 2.2)
             Rectangle()
                 .colorEffect(grid.tile(grid.values(time: time, low: 0.36, high: 0.64), ink: ink, pixel: Float(1 / max(displayScale, 1))))
@@ -227,10 +240,10 @@ struct HeroCoverStage<Cover: View>: View {
             frame(at: context.date)
         }
         .onAppear { if paint == nil { beginWait() } }
-        .onChange(of: paint == nil) { _, missing in
+        .compatOnChange(of: paint == nil) { _, missing in
             if missing { beginWait() } else { arrive() }
         }
-        .onChange(of: failed, initial: true) { _, failed in
+        .compatOnChange(of: failed, initial: true) { _, failed in
             frozenAt = failed ? (frozenAt ?? .now) : nil
             if failed, dotsOpacity > 0 { withAnimation(.easeOut(duration: 0.8)) { dotsOpacity = 0 } }
         }
@@ -261,6 +274,16 @@ struct HeroCoverStage<Cover: View>: View {
     }
 
     @ViewBuilder private func frame(at date: Date) -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { renderedFrame(at: date) }
+        else { if let paint { cover(paint) } }
+        #else
+        renderedFrame(at: date)
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private func renderedFrame(at date: Date) -> some View {
         let grid = HeroDotGrid(box: box)
         let revealing = revealStart != nil
         let linear = revealStart.map { min(1, max(0, date.timeIntervalSince($0) / revealDuration)) } ?? 1
@@ -269,7 +292,7 @@ struct HeroCoverStage<Cover: View>: View {
         let time = reduceMotion ? 0 : Float((frozenAt ?? date).timeIntervalSince(clock) * HeroCoverLook.breathing)
         let levels = showsDots ? grid.values(time: time) : []
         let pixel = Float(1 / max(displayScale, 1))
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             if let paint {
                 cover(paint)
                     .layerEffect(grid.reveal(levels, progress: progress, linear: linear, ground: ground, pixel: pixel), maxSampleOffset: grid.reach,

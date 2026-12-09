@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// A page's rows in the viewer's order: the page's own sections, and on Watch Now the home rows of sources the viewer
 /// added (#3808, #3663). A section the saved order doesn't name yet (new in an update) goes where it stands by default.
@@ -40,20 +40,20 @@ public enum RowOrder {
 
 /// Watch Now's rows in the viewer's order, the sources whose home rows it shows (#3808), and the sections switched off.
 /// Kept with the profile's playback settings, as pinned sources are; the order is synced the same way.
-@MainActor @Observable public final class WatchNowLayout {
+@MainActor public final class WatchNowLayout: ObservableObject {
     public static let sourcePrefix = "source:"
     static let key = "watchNowLayout.v1"
     static let hiddenKey = "watchNowLayout.hidden.v1"
     /// Each section's switch was one setting for the whole app, `homeShows.<section>`, before it was the profile's.
     public static let legacySwitchPrefix = "homeShows."
-    private var saved: [String]
+    @Published private var saved: [String]
     /// The sections switched off, by id.
-    private var hidden: [String]
+    @Published private var hidden: [String]
     /// Bumps on every change, so rows built from it are rebuilt.
-    public private(set) var revision = 0
+    @Published public private(set) var revision = 0
     private let defaults: UserDefaults
     /// Called after the order changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     /// `legacy` holds the app-wide switches of older builds (`defaults` itself when nil).
     public init(defaults: UserDefaults = .standard, legacy: UserDefaults? = nil) {

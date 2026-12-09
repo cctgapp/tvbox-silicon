@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// A category row in the viewer's own order, with the chips they hid (#4157): a long press on a chip
 /// moves it left or right, or hides it; hidden chips come back from the row's Hidden menu. Keys pair
@@ -7,16 +7,16 @@ import Observation
 /// another's. Until the viewer arranges a row, it keeps its own order (pins first, as before); the
 /// first move or hide saves the row as it then stood, hidden chips included, so showing one again
 /// puts it back where it was.
-@MainActor @Observable public final class TabLayout {
-    private var orderKeys: [String] { didSet { orderedScopes = Self.scopes(of: orderKeys) } }
-    private var hiddenKeys: [String] { didSet { hidden = Set(hiddenKeys) } }
+@MainActor public final class TabLayout: ObservableObject {
+    @Published private var orderKeys: [String] { didSet { orderedScopes = Self.scopes(of: orderKeys) } }
+    @Published private var hiddenKeys: [String] { didSet { hidden = Set(hiddenKeys) } }
     /// The rows with an order, and the hidden keys as a set: every chip asks both on each drawing, and reading the
     /// scope back out of each saved key is a JSON decode.
-    private var orderedScopes: Set<String>
-    private var hidden: Set<String>
+    @Published private var orderedScopes: Set<String>
+    @Published private var hidden: Set<String>
     private let defaults: UserDefaults
     /// Called after either list changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let order = defaults.stringArray(forKey: "tabOrder.v1") ?? []

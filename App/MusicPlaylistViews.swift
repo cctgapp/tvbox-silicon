@@ -36,7 +36,7 @@ struct PlaylistArtwork: View {
 /// "Add to Playlist" in a song's menu: New Playlist…, which asks for a name (#3551) and makes one holding the songs, then
 /// the playlists. With `moving`, "Move to Playlist" for songs picked in that playlist (#2022): they leave it for the one chosen.
 struct MusicPlaylistMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let tracks: [MusicTrack]
     /// The playlist on screen, left out of the choices.
     var excluding: String?
@@ -88,7 +88,7 @@ extension View {
 }
 
 private struct MusicPlaylistPromptHost: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let active: Bool
     @State private var name = ""
 
@@ -101,7 +101,7 @@ private struct MusicPlaylistPromptHost: ViewModifier {
                 Button(L10n.text(renaming ? "Rename" : "Create")) { commit() }
                 Button(L10n.text("Cancel"), role: .cancel) {}
             }
-            .onChange(of: prompt?.id, initial: true) {
+            .compatOnChange(of: prompt?.id, initial: true) { _, _ in
                 guard let prompt else { return }
                 if case .rename(let id) = prompt.kind { name = store.playlists.playlist(id)?.name ?? "" } else { name = "" }
             }
@@ -147,7 +147,7 @@ struct MusicPlaylistsLink: View {
 
 /// The listener's playlists, newest first. Rename or delete one from its menu, or on its page.
 struct MusicPlaylistsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("My Playlists") }
 
@@ -210,7 +210,7 @@ struct MusicPlaylistsView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -222,15 +222,15 @@ struct MusicPlaylistsView: View {
 /// One playlist: its songs in the order they were added, played as one list. A song leaves from its menu.
 struct MusicPlaylistView: View {
     let id: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var deleting = false
     /// Several songs at once (#2022): removed, moved to another playlist, queued or liked together.
-    @State private var picker: MusicSongPicker
+    @StateObject private var picker: MusicSongPicker
 
     init(id: String) {
         self.id = id
-        _picker = State(initialValue: MusicSongPicker(.playlist(id)))
+        _picker = StateObject(wrappedValue: MusicSongPicker(.playlist(id)))
     }
     #if !os(tvOS)
     /// The playlist's own photo (#3552): asked for here, redrawn by bumping `artworkRevision`.
@@ -278,7 +278,7 @@ struct MusicPlaylistView: View {
         .screenBackdrop()
         .screenTitle(title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)

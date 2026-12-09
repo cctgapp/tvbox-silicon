@@ -1,8 +1,14 @@
 #if os(iOS) || os(macOS)
+import Combine
 import SwiftUI
 import TVCore
 import WidgetData
 import WidgetKit
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Keeps the widgets' snapshots in the App Group container up to date (Docs/widgets.md): watches the stores, writes
 /// what changed a moment later, fetches the thumbnails, and reloads only the widgets whose data changed. Nothing new is
@@ -12,6 +18,8 @@ import WidgetKit
 
     private let storage = WidgetStorage.appGroup()
     private weak var store: Store?
+    private var libraryObservation: AnyCancellable?
+    private var musicObservation: AnyCancellable?
     private var libraryTask: Task<Void, Never>?
     private var musicTask: Task<Void, Never>?
     private var reloadTask: Task<Void, Never>?
@@ -78,25 +86,27 @@ import WidgetKit
 
     private func observeLibrary() {
         guard let store else { return }
-        withObservationTracking {
-            _ = store.profile; _ = store.visibleHistory; _ = store.visibleFavorites; _ = store.followedShows.shows
-            _ = store.favorites.liveChannels; _ = store.favorites.musicTracks; _ = store.hiddenSections
-            _ = MangaStore.shared.history; _ = NovelStore.shared.shelf; _ = Profiles.shared.all
-            _ = Incognito.shared.isOn; _ = AppLockSettings.shared.isAppLockOn; _ = AppLockSettings.shared.guards(store.profile)
-            _ = ColorThemes.shared.current
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleLibrary(after: 2); self?.observeLibrary() }
+        let publishers = [
+            store.objectWillChange,
+            store.followedShows.objectWillChange,
+            store.favorites.objectWillChange,
+            MangaStore.shared.objectWillChange,
+            NovelStore.shared.objectWillChange,
+            Profiles.shared.objectWillChange,
+            Incognito.shared.objectWillChange,
+            AppLockSettings.shared.objectWillChange,
+            ColorThemes.shared.objectWillChange,
+        ]
+        libraryObservation = Publishers.MergeMany(publishers).sink { [weak self] _ in
+            Task { @MainActor in self?.scheduleLibrary(after: 2) }
         }
     }
 
     private func observeMusic() {
         guard let store else { return }
-        withObservationTracking {
-            let music = store.music
-            _ = music.track?.id; _ = music.isPlaying; _ = music.queue?.source; _ = music.library.resumePoint == nil
-            _ = Incognito.shared.isOn; _ = store.hiddenSections
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleMusic(); self?.observeMusic() }
+        let publishers = [store.music.objectWillChange, Incognito.shared.objectWillChange, store.objectWillChange]
+        musicObservation = Publishers.MergeMany(publishers).sink { [weak self] _ in
+            Task { @MainActor in self?.scheduleMusic() }
         }
     }
 
@@ -248,10 +258,17 @@ import WidgetKit
     private static func theme() -> WidgetTheme {
         let palette = ColorThemes.shared.current.palette
         func rgb(_ color: Color) -> WidgetRGB {
-            let resolved = color.resolve(in: EnvironmentValues())
-            guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
-                  let converted = resolved.cgColor.converted(to: srgb, intent: .defaultIntent, options: nil),
-                  let parts = converted.components, parts.count >= 3 else { return WidgetRGB(0.5, 0.5, 0.5) }
+            #if os(macOS)
+            guard let parts = NSColor(color).usingColorSpace(.deviceRGB)?.cgColor.components, parts.count >= 3 else {
+                return WidgetRGB(0.5, 0.5, 0.5)
+            }
+            #else
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+                return WidgetRGB(0.5, 0.5, 0.5)
+            }
+            let parts = [red, green, blue]
+            #endif
             return WidgetRGB(Double(parts[0]), Double(parts[1]), Double(parts[2]))
         }
         return WidgetTheme(accentLight: rgb(palette.accentLight), accentDark: rgb(palette.accentDark),

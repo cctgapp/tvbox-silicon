@@ -5,7 +5,7 @@ import TVCore
 
 /// What covers the app: the lock screen, a passcode screen the app asked for, or the privacy cover.
 struct AppLockOverlay: View {
-    @State private var lock = AppLock.shared
+    @StateObject private var lock = AppLock.shared
     var body: some View {
         if lock.session.isLocked {
             PasscodeScreen(purpose: .unlock).id("lock \(lock.episode)")
@@ -60,7 +60,7 @@ struct PasscodeScreen: View {
     }
 
     let purpose: Purpose
-    @State private var lock = AppLock.shared
+    @StateObject private var lock = AppLock.shared
     @State private var stage: Stage
     @State private var typed = ""
     @State private var note: Note?
@@ -240,10 +240,14 @@ struct PasscodeScreen: View {
         .onExitCommand(perform: request == nil ? nil : { cancel() })
         #else
         .focusable()
-        .focusEffectDisabled()
         .focused($keyboard)
+        #if os(iOS)
+        .focusEffectDisabled()
         .onKeyPress(phases: .down) { press in keyPressed(press) }
         .onAppear { keyboard = true }
+        #else
+        .compatFocusEffectDisabled()
+        #endif
         #endif
         #if os(iOS)
         .sensoryFeedback(.error, trigger: shakes)
@@ -268,7 +272,7 @@ struct PasscodeScreen: View {
         }
     }
 
-    #if !os(tvOS)
+    #if os(iOS)
     /// A Mac's or iPad's keyboard: digits, Delete, Return (to go on with a new passcode) and Escape.
     private func keyPressed(_ press: KeyPress) -> KeyPress.Result {
         if press.characters.count == 1, let character = press.characters.first, character.isASCII, character.isNumber {
@@ -428,7 +432,7 @@ private struct Shake: GeometryEffect {
 
 /// App Lock's group: in Settings › Privacy on iPhone and iPad, in Settings itself on the Mac and Apple TV.
 struct AppLockSettingsSection: View {
-    @State private var lock = AppLock.shared
+    @StateObject private var lock = AppLock.shared
     @State private var biometry: AppLock.Biometry?
     private var settings: AppLockSettings { lock.settings }
 

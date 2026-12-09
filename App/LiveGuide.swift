@@ -1,23 +1,24 @@
+import Combine
 import SwiftUI
 import AVFoundation
 import TVCore
 
 /// The program guide of a live playlist (#802): what's on each channel now and next. An XMLTV file loads once for the
 /// whole playlist; a per-channel address (DIYP) is asked for each channel as it shows on screen.
-@MainActor @Observable final class LiveGuide {
+@MainActor final class LiveGuide: ObservableObject {
     /// The guides the playlist names, in order; the first says which kind this is (#3810).
     let addresses: [GuideAddress]
     var address: GuideAddress { addresses[0] }
     let context: GuideRequestContext
-    private(set) var guide: ProgramGuide?
-    private(set) var perChannel: [String: [Programme]] = [:]
-    private(set) var loadingXMLTV = false
+    @Published private(set) var guide: ProgramGuide?
+    @Published private(set) var perChannel: [String: [Programme]] = [:]
+    @Published private(set) var loadingXMLTV = false
     /// Why the guide shows nothing, when it doesn't (#3810): it didn't load, or it has nothing for these channels.
     /// Saving an address used to give no sign either way.
-    private(set) var problem: String?
-    @ObservationIgnored private var asked: [String: Date] = [:]
-    @ObservationIgnored private var answered = false
-    @ObservationIgnored private var xmltvLoad: Task<Void, Never>?
+    @Published private(set) var problem: String?
+    private var asked: [String: Date] = [:]
+    private var answered = false
+    private var xmltvLoad: Task<Void, Never>?
     private let rowOwner = UUID()
 
     struct RowRequestID: Hashable {
@@ -140,13 +141,29 @@ struct ProgrammeTimes: TimelineSchedule {
     func entries(from start: Date, mode: TimelineScheduleMode) -> [Date] { [start] + ends.filter { $0 > start } }
 }
 
+/// `@EnvironmentObject` 不接受 Optional，這層把可為 nil 的 LiveGuide 放進環境，並轉送它的變更。
+@MainActor final class LiveGuideHolder: ObservableObject {
+    @Published var value: LiveGuide? {
+        didSet {
+            cancellation = nil
+            if let value {
+                cancellation = value.objectWillChange
+                    .receive(on: DispatchQueue.main)
+                    .sink { [weak self] _ in self?.objectWillChange.send() }
+            }
+        }
+    }
+    private var cancellation: AnyCancellable?
+    init(_ value: LiveGuide?) { self.value = value }
+}
+
 /// What's on the channel now, as a line under its name; `otherwise` (or nothing) without a guide or a programme.
 struct NowOnText: View {
     let channel: Channel
     var otherwise: String? = nil
-    @Environment(LiveGuide.self) private var guide: LiveGuide?
+    @EnvironmentObject private var guide: LiveGuideHolder
     var body: some View {
-        let schedule = guide?.schedule(for: channel) ?? []
+        let schedule = guide.value?.schedule(for: channel) ?? []
         Group {
             if schedule.isEmpty {
                 if let otherwise { Text(otherwise) }
@@ -156,7 +173,7 @@ struct NowOnText: View {
                 }
             }
         }
-        .task(id: guide?.rowRequestID(for: channel)) { await guide?.fetch(channel) }
+        .task(id: guide.value?.rowRequestID(for: channel)) { await guide.value?.fetch(channel) }
     }
 }
 
@@ -164,9 +181,9 @@ struct NowOnText: View {
 /// channel. Nothing without a guide.
 struct NowAndNext: View {
     let channel: Channel
-    @Environment(LiveGuide.self) private var guide: LiveGuide?
+    @EnvironmentObject private var guide: LiveGuideHolder
     var body: some View {
-        let schedule = guide?.schedule(for: channel) ?? []
+        let schedule = guide.value?.schedule(for: channel) ?? []
         Group {
             if !schedule.isEmpty {
                 TimelineView(.everyMinute) { context in
@@ -182,7 +199,7 @@ struct NowAndNext: View {
                 }
             }
         }
-        .task(id: guide?.rowRequestID(for: channel)) { await guide?.fetch(channel) }
+        .task(id: guide.value?.rowRequestID(for: channel)) { await guide.value?.fetch(channel) }
     }
 
     private func line(_ label: String, _ programme: Programme, emphasis: Bool) -> some View {
@@ -201,7 +218,7 @@ struct GuideAddressAlert: ViewModifier {
     /// The address the playlist gives itself, shown as the field's placeholder.
     let automatic: String?
     let saved: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var text = ""
 
     func body(content: Content) -> some View {
@@ -222,7 +239,7 @@ struct GuideAddressAlert: ViewModifier {
             } message: {
                 Text(L10n.text("An XMLTV file (.xml or .xml.gz), or an address with {name} for each channel. Leave it empty to use the playlist's own guide."))
             }
-            .onChange(of: isPresented) { _, shown in if shown { text = store.guideAddresses[source.url.absoluteString] ?? "" } }
+            .compatOnChange(of: isPresented) { _, shown in if shown { text = store.guideAddresses[source.url.absoluteString] ?? "" } }
     }
 }
 
@@ -467,7 +484,7 @@ struct ChannelPreviewMenu: ViewModifier {
     let channel: Channel
     let enabled: Bool
     let play: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     func body(content: Content) -> some View {
         if enabled && LiveChannelPreview.previews(channel.url) {

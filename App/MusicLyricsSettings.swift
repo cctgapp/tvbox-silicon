@@ -8,8 +8,9 @@ import AVKit
 /// change; Show Next Line (#4848); and Floating Lyrics (#5169) on the Mac, iPhone and iPad. Every option left alone keeps
 /// each style's own look.
 struct MusicLyricsSettingsView: View {
+    @ObservedObject private var look = MusicLyricsLook.shared
+
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
         #if os(tvOS)
         TVSettingsSubpage(title: L10n.text("Lyrics"), hero: { MusicLyricsPreview().frame(width: 620, height: 300) }) {
             TVSettingsSection(title: L10n.text("Appearance"), footer: Self.colorNote) {
@@ -90,7 +91,7 @@ struct MusicLyricsSettingsView: View {
             }
             #if DEBUG
             // `-qaLyricsLookBottom 1` opens the page scrolled to its end, for screenshots.
-            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "qaLyricsLookBottom") ? .bottom : nil)
+            .compatDefaultScrollAnchor(UserDefaults.standard.bool(forKey: "qaLyricsLookBottom") ? .bottom : nil)
             #endif
             #if os(macOS)
             .formStyle(.grouped)
@@ -172,8 +173,9 @@ struct MusicLyricsSettingsView: View {
 #if !os(tvOS)
 /// Floating Lyrics (#5169): a window over other apps on the Mac; Picture in Picture on iPhone and iPad.
 struct MusicFloatingLyricsSection: View {
+    @ObservedObject private var look = MusicLyricsLook.shared
+
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
         Section {
             Toggle(L10n.text("Floating Lyrics"), isOn: $look.floating.enabled).settingsSwitch()
                 .accessibilityIdentifier("music.floatingLyrics")
@@ -263,8 +265,20 @@ private struct MusicLyricsPreviewLine: View {
             let elapsed = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 3.6)
             let time = reduceMotion ? line.time + 1.2 : line.time + min(elapsed, 3)
             Canvas { canvas, _ in
-                let color = lit.resolve(in: canvas.environment).cgColor
-                let sweep = highlight?.resolve(in: canvas.environment).cgColor
+                let color: CGColor
+                let sweep: CGColor?
+                #if os(macOS)
+                if #available(macOS 14, *) {
+                    color = lit.resolve(in: canvas.environment).cgColor
+                    sweep = highlight?.resolve(in: canvas.environment).cgColor
+                } else {
+                    color = NSColor(lit).cgColor
+                    sweep = highlight.map { NSColor($0).cgColor }
+                }
+                #else
+                color = lit.resolve(in: canvas.environment).cgColor
+                sweep = highlight?.resolve(in: canvas.environment).cgColor
+                #endif
                 canvas.withCGContext { cg in
                     drawing.draw(in: cg, time: time, active: true, color: color, sweep: sweep, reduceMotion: reduceMotion)
                 }

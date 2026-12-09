@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 /// Settings → Watch Now: History and Continue Watching add the file's size and picture quality to an episode's
 /// number, read from its file name ("第1集 · 5.4GB · 2160p", #595). Off by default.
@@ -216,21 +215,21 @@ extension PlaybackHistoryEntry {
 /// Shared by the library and player, bounded and atomically persisted outside
 /// UserDefaults so a growing history does not hit its size limit: one row per title in the profile's `UserDatabase`,
 /// or, without one, a JSON file.
-@MainActor @Observable public final class PlaybackHistory {
+@MainActor public final class PlaybackHistory: ObservableObject {
     public static let shared = PlaybackHistory()
     public nonisolated static let limit = 200
-    public private(set) var entries: [PlaybackHistoryEntry] = []
-    public private(set) var persistenceError: String?
+    @Published public private(set) var entries: [PlaybackHistoryEntry] = []
+    @Published public private(set) var persistenceError: String?
     private let file: URL
-    @ObservationIgnored private let persistence: PlaybackHistoryPersistence
-    @ObservationIgnored private var persistenceRevision: UInt64 = 0
-    @ObservationIgnored private var entriesRevision: UInt64 = 0
+    private let persistence: PlaybackHistoryPersistence
+    private var persistenceRevision: UInt64 = 0
+    private var entriesRevision: UInt64 = 0
     private let cache: MediaCache
     private let defaults: UserDefaults
     /// Called after the history changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     /// While it is on, playing records nothing: no entry, no resume position, nothing for sync (#3021).
-    @ObservationIgnored public var incognito = Incognito.shared
+    public var incognito = Incognito.shared
 
     /// `file`: the JSON file the history was kept in (build 82 and earlier), read once into `database` and kept as it is,
     /// and where it is saved again when `database` can't be opened. `database`: the profile's `UserDatabase`; none

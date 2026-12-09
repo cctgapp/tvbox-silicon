@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// The shape of a list's covers, width over height (#3622). Every grid drew 2:3 posters, and sources whose covers are
 /// wide (16:9 video thumbnails, 3:2 disc jackets) came out cropped to an unreadable middle strip. A source can say so:
@@ -48,12 +48,12 @@ public struct CoverSampler: Equatable, Sendable {
 
 /// A page's cover shapes, per list it shows (a category, a search). What a list's covers showed is remembered while
 /// the app runs, so going back to it lays it out at once.
-@MainActor @Observable public final class CoverShapes {
-    @ObservationIgnored private static var known: [String: Double?] = [:]
-    @ObservationIgnored private var sampler = CoverSampler()
-    @ObservationIgnored private var key = ""
+@MainActor public final class CoverShapes: ObservableObject {
+    private static var known: [String: Double?] = [:]
+    private var sampler = CoverSampler()
+    private var key = ""
     /// The shape the shown list's covers have; nil for posters or while undecided.
-    public private(set) var sampled: Double?
+    @Published public private(set) var sampled: Double?
     public init() {}
     /// The list now shown; its covers are counted from here on.
     public func show(_ key: String) {

@@ -42,7 +42,7 @@ enum SourceFolderNaming: Identifiable {
 
 /// In a source's menu: the viewer's groups to move it to, a new one, or back to its subscription.
 struct SourceFolderMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     /// Asks for a new group's name.
     let newFolder: (Site) -> Void
@@ -75,7 +75,7 @@ struct SourceFolderMenu: View {
 
 /// Rename and Delete for a group, in its card's or chip's menu.
 struct SourceFolderActions: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let folder: SourceFolder
     let rename: (SourceFolder) -> Void
     var body: some View {
@@ -89,14 +89,14 @@ struct SourceFolderActions: View {
 
 /// The alert that names a new group or renames one.
 struct SourceFolderNamer: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var naming: SourceFolderNaming?
     @State private var name = ""
     func body(content: Content) -> some View {
         content
             .alert(title, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField(L10n.text("Name"), text: $name)
-                    .onChange(of: name) { _, value in
+                    .compatOnChange(of: name) { _, value in
                         if value.count > SourceFolders.maxNameLength { name = String(value.prefix(SourceFolders.maxNameLength)) }
                     }
                 Button(L10n.text("Cancel"), role: .cancel) {}
@@ -104,7 +104,7 @@ struct SourceFolderNamer: ViewModifier {
             } message: {
                 if isNew { Text(L10n.text("Sources you add one at a time can share a group instead of each having their own.")) }
             }
-            .onChange(of: naming?.id) {
+            .compatOnChange(of: naming?.id) {
                 if case .rename(let folder) = naming { name = folder.name } else { name = "" }
             }
     }

@@ -1,11 +1,12 @@
 import SwiftUI
+import Combine
 import TVCore
 import AVKit
 
 /// Catalog detail uses the same independent, full-bleed paint layer as the home hero.
 /// Available actions use Yingxia's source search and system share sheet.
 struct DiscoverDetailView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var appColorScheme
     let item: TMDBCatalog.Item
@@ -32,7 +33,11 @@ struct DiscoverDetailView: View {
     @State private var airing: AirSchedule?
     @State private var airCalendarShown = false
     /// The title on the viewer's sources, searched while the page is on screen.
-    @State private var sources: DiscoverSources?
+    @StateObject private var sourcesHolder = ObservableHolder<DiscoverSources>()
+    private var sources: DiscoverSources? {
+        get { sourcesHolder.value }
+        nonmutating set { sourcesHolder.value = newValue }
+    }
     #if os(tvOS)
     @State private var tvScrolled = false
     @State private var tvOverviewShown = false
@@ -48,6 +53,24 @@ struct DiscoverDetailView: View {
         let tmdb = details?.overview ?? item.overview
         if !tmdb.isEmpty { return tmdb }
         return source
+    }
+    private var overviewSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(details?.name ?? item.name).font(.title2.bold())
+                    if let tagline = details?.tagline, !tagline.isEmpty {
+                        Text(tagline).font(.headline).foregroundStyle(.secondary)
+                    }
+                    Text(overview).font(.body).lineSpacing(5).selectable()
+                }
+                .padding(24)
+            }
+            .navigationTitle(L10n.text("Overview"))
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { overviewShown = false } } }
+        }
+        .presentationDetents([.medium, .large])
+        .discoverSheetSize(width: 560, height: 480)
     }
     private var dark: Bool { model.paint?.isDark ?? true }
     /// The name Search Sources and the page's search look the title up by: Douban's when the card was Douban's (#2744),
@@ -144,16 +167,16 @@ struct DiscoverDetailView: View {
         #if !os(tvOS)
         .sheet(isPresented: $editingDouban) { doubanEditor }
         #endif
-        .onChange(of: details?.id) { _, _ in
+        .compatOnChange(of: details?.id) { _, _ in
             if sources == nil { startSources() }
         }
-        .onChange(of: details?.otherNames) { _, names in
+        .compatOnChange(of: details?.otherNames) { _, names in
             if let names { sources?.addNames(names) }
         }
-        .onChange(of: store.subscription?.importedAt) { _, _ in startSources() }
+        .compatOnChange(of: store.subscription?.importedAt) { _, _ in startSources() }
         // A video playing over the page (the player covers it without the page going away) pauses the search for the
         // title's other sources until it closes: their plugins ran flat out under the video and warmed the phone (#1428).
-        .onChange(of: store.playing == nil) { _, idle in if idle { startSources() } else { stopSources() } }
+        .compatOnChange(of: store.playing == nil) { _, idle in if idle { startSources() } else { stopSources() } }
         .task(id: catalogSeason) { await loadSeason() }
         .task(id: details?.id) { await loadAiring() }
         #if DEBUG
@@ -167,18 +190,7 @@ struct DiscoverDetailView: View {
         #endif
         .modifier(DiscoverAirCalendarPresentation(isPresented: $airCalendarShown, schedule: airing, show: followItem))
         .modifier(DiscoverToastHost(active: !airCalendarShown))
-        .sheet(isPresented: $overviewShown) {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text(details?.name ?? item.name).font(.title2.bold())
-                        if let tagline = details?.tagline, !tagline.isEmpty { Text(tagline).font(.headline).foregroundStyle(.secondary) }
-                        Text(overview).font(.body).lineSpacing(5).selectable()
-                    }.padding(24)
-                }.navigationTitle(L10n.text("Overview"))
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { overviewShown = false } } }
-            }.presentationDetents([.medium, .large]).discoverSheetSize(width: 560, height: 480)
-        }
+        .sheet(isPresented: $overviewShown) { overviewSheet }
         #if os(iOS)
         // Hosted on the detail page itself rather than inside DiscoverSourceEpisodes or VideoDetailView, so source
         // search updates, a match arriving, or detail loading never dismiss the season list while scrolling (#2464).
@@ -227,7 +239,7 @@ struct DiscoverDetailView: View {
         // The movie player, full screen: SwiftUI's VideoPlayer in a sheet had no full screen, Fill or speed (#300).
         .fullScreenCover(isPresented: $trailerShown) {
             // Store handed in, as for every full-screen cover: the iPad app on a Mac leaves environment objects behind.
-            if let trailer = details?.trailer { DiscoverMobileTrailerScreen(trailer: trailer, title: details?.name ?? item.name).environment(store) }
+            if let trailer = details?.trailer { DiscoverMobileTrailerScreen(trailer: trailer, title: details?.name ?? item.name).environmentObject(store) }
         }
         #else
         .sheet(isPresented: $trailerShown) {
@@ -724,12 +736,12 @@ struct DiscoverDetailView: View {
     }
 }
 
-@MainActor @Observable private final class DiscoverDetailModel {
-    var details: TMDBMatch.Details?
-    var paint: DiscoverPaint?
-    var loading = true
-    var failed = false
-    var scrollY: CGFloat = 0
+@MainActor private final class DiscoverDetailModel: ObservableObject {
+    @Published var details: TMDBMatch.Details?
+    @Published var paint: DiscoverPaint?
+    @Published var loading = true
+    @Published var failed = false
+    @Published var scrollY: CGFloat = 0
     func load(_ item: TMDBCatalog.Item) async {
         details = nil; paint = nil
         loading = true; failed = false
@@ -863,24 +875,24 @@ private struct DiscoverSeasonPicker: View {
 /// Discover's title page looks for its title on the viewer's sources with a search of its own: the Search tab's
 /// results, history and tab stay as they were. The best match's episodes show on the page, the other matches under
 /// Change Source. One per title for the session, so coming back to a title doesn't search again.
-@MainActor @Observable final class DiscoverSources {
+@MainActor final class DiscoverSources: ObservableObject {
     let search = SearchModel()
     /// The results that are the title, best first (`SourceTitleMatch.ranked`).
-    private(set) var matches: [SourceTitleMatch.Candidate] = []
+    @Published private(set) var matches: [SourceTitleMatch.Candidate] = []
     /// The one whose episodes show: the best match, or the one chosen under Change Source.
-    private(set) var chosen: SourceTitleMatch.Candidate?
+    @Published private(set) var chosen: SourceTitleMatch.Candidate?
     /// Every source asked has answered.
-    private(set) var finished = false
-    @ObservationIgnored private let keyword: String
-    @ObservationIgnored private var wanted: SourceTitleMatch.Wanted
-    @ObservationIgnored private var found: [SourceTitleMatch.Candidate] = []
+    @Published private(set) var finished = false
+    private let keyword: String
+    private var wanted: SourceTitleMatch.Wanted
+    private var found: [SourceTitleMatch.Candidate] = []
     /// The Watch Now row's order, by source key: the best match comes from the source highest in it.
-    @ObservationIgnored private var order: [String: Int] = [:]
-    @ObservationIgnored private var subscription: String?
+    private var order: [String: Int] = [:]
+    private var subscription: String?
     /// Answers still being matched off the main thread.
-    @ObservationIgnored private var pending = 0
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var grace: Task<Void, Never>?
+    private var pending = 0
+    private var generation = 0
+    private var grace: Task<Void, Never>?
 
     private static var kept: [String: DiscoverSources] = [:]
     private static var recent: [String] = []
@@ -1013,7 +1025,7 @@ private struct DiscoverSeasonPicker: View {
 
 /// One episode section uses source playback when available and catalog episodes while it searches.
 private struct DiscoverSourceEpisodes<CatalogEpisodes: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let sources: DiscoverSources
     let item: TMDBCatalog.Item
     /// The name Search Sources looks the title up by (#2744): Douban's when the page came from a Douban card.
@@ -1092,7 +1104,7 @@ private struct DiscoverSourceEpisodes<CatalogEpisodes: View>: View {
             sources.choose(match)
             selectedSeason = Self.season(of: match)
         }
-        .environment(store)
+        .environmentObject(store)
     }
 
     private var horizontalInset: CGFloat {
@@ -1314,7 +1326,7 @@ private struct DiscoverMobileTrailerScreen: View {
 struct DiscoverSearchPresentation: ViewModifier {
     @Binding var isPresented: Bool
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// This sheet's own name: the topmost catalog search sheet presents the player, so a sheet opened from
     /// another one does not tear the player down (#1618).
     @State private var token = UUID()
@@ -1322,7 +1334,7 @@ struct DiscoverSearchPresentation: ViewModifier {
         #if os(iOS)
         // Store handed in: the iPad app on a Mac presents a full-screen cover without the presenter's environment objects.
         content.fullScreenCover(isPresented: $isPresented) {
-            DiscoverSearchView(token: token).environment(store)
+            DiscoverSearchView(token: token).environmentObject(store)
                 // Clear, so the page under the search shows while a swipe from the edge draws it aside (#2610).
                 .presentationBackground(.clear)
                 .onAppear { store.catalogSearchSheets.append(token) }
@@ -1330,11 +1342,11 @@ struct DiscoverSearchPresentation: ViewModifier {
         }
             // Search Sources on a detail page opened from here switches to the Search tab, which is behind this
             // full-screen sheet: close it so the source results show instead of the catalog search.
-            .onChange(of: store.section) { if isPresented { isPresented = false } }
+            .compatOnChange(of: store.section) { if isPresented { isPresented = false } }
         #else
         // A page of its own (Back returns), rather than the iPhone's full-screen sheet: on the Mac with the toolbar's
         // search field, on the TV laid out for the remote.
-        content.onChange(of: isPresented) { _, shown in
+        content.compatOnChange(of: isPresented) { _, shown in
             guard shown else { return }
             isPresented = false
             #if os(macOS)
@@ -1398,7 +1410,7 @@ extension DiscoverDetailView {
                 }
             }.padding(.bottom, 90)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         // Only crossing the hero's edge matters. A per-frame offset re-rendered the page on every scroll step, and a
         // sheet's presentation fed back into it until the watchdog killed the app.
         .modifier(DiscoverTVScrolled(scrolled: $tvScrolled))
@@ -1541,7 +1553,7 @@ extension DiscoverDetailView {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: spacing) { content() }
                     .padding(.horizontal, DiscoverLayout.gutter).padding(.vertical, 24)
-            }.scrollClipDisabled()
+            }.compatScrollClipDisabled()
         }.focusSection()
     }
 

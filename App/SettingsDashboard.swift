@@ -352,7 +352,7 @@ struct ShortcutTile: View {
 
 /// The iCloud switch and what it keeps, opened from the iCloud tile.
 struct ICloudSyncSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(CloudSync.enabledKey) private var syncsWithICloud = true
     var body: some View {
         SettingsPage(title: L10n.text("iCloud Sync"), symbol: "icloud.fill", glassCards: true) {

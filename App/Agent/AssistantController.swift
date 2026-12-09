@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import SwiftUI
 import TVCore
 #if os(iOS)
@@ -9,36 +9,38 @@ import UIKit
 /// The assistant as the app shows it (Docs/agent.md): the conversation, built from the viewer's connection, the app's
 /// tools and a system prompt that carries what is on screen; and whether its panel (or Apple TV's page) is open.
 /// One for the app, in the environment from the App root.
-@MainActor @Observable final class AssistantController {
+@MainActor final class AssistantController: ObservableObject {
     /// The panel (iPhone, iPad, Mac) or page (Apple TV) is open.
-    var isOpen = false {
+    @Published var isOpen = false {
         didSet { if isOpen { hasOpened = true; prepare() } }
     }
-    /// Opened at least once since launch, so the panel is only built once it is wanted.
-    private(set) var hasOpened = false
-    /// iPhone and iPad: how far a finger has pulled the panel in, from 0 (hidden) to 1 (open); nil when no finger is on it.
-    var pull: CGFloat?
-    /// Watch Now and Discover root pages on screen: only there does the edge swipe pull the panel in.
-    var entryPages: Set<AppSection> = []
-    /// What the viewer is typing, kept while the panel closes.
-    var draft = ""
-    /// Settings › Assistant opened from the panel.
-    var showsSettings = false
 
-    private(set) var conversation: AgentConversation?
+    /// Opened at least once since launch, so the panel is only built once it is wanted.
+    @Published private(set) var hasOpened = false
+    /// iPhone and iPad: how far a finger has pulled the panel in, from 0 (hidden) to 1 (open); nil when no finger is on it.
+    @Published var pull: CGFloat?
+    /// Watch Now and Discover root pages on screen: only there does the edge swipe pull the panel in.
+    @Published var entryPages: Set<AppSection> = []
+    /// What the viewer is typing, kept while the panel closes.
+    @Published var draft = ""
+    /// Settings › Assistant opened from the panel.
+    @Published var showsSettings = false
+
+    @Published private(set) var conversation: AgentConversation?
+    private var conversationChanges: AnyCancellable?
     /// Why there is no conversation: nothing set up yet, or the connection's client couldn't be made.
-    private(set) var setupProblem: String?
-    @ObservationIgnored private weak var store: Store?
+    @Published private(set) var setupProblem: String?
+    private weak var store: Store?
     /// The connection the conversation was built for, so a change in Settings builds it again.
-    @ObservationIgnored private var builtFor: AgentConnection?
+    private var builtFor: AgentConnection?
     #if DEBUG
     /// `-qaAssistant demo` and friends: a made-up conversation for screenshots.
-    var demo: AssistantDemo?
+    @Published var demo: AssistantDemo?
     #endif
 
     /// The model the conversation uses: the one picked in Settings, else the connection's first.
-    private(set) var model = ""
-    @ObservationIgnored private var client: (any AgentModelClient)?
+    @Published private(set) var model = ""
+    private var client: (any AgentModelClient)?
 
     init() {
         #if DEBUG
@@ -58,7 +60,7 @@ import UIKit
         #endif
     }
     #if DEBUG && (os(macOS) || os(tvOS))
-    @ObservationIgnored private var opensAtLaunch = false
+    private var opensAtLaunch = false
     #endif
 
     /// Called from the root view: the tools reach the app through the store.
@@ -92,7 +94,7 @@ import UIKit
     func prepare() {
         guard let store else { return }
         guard let connection = AgentSettings.connection else {
-            conversation = nil; builtFor = nil
+            conversation = nil; conversationChanges = nil; builtFor = nil
             setupProblem = L10n.text("Choose how the assistant connects to a model in Settings › Assistant.")
             return
         }
@@ -109,12 +111,19 @@ import UIKit
             conversation = AgentConversation(client: client, model: model, toolbox: toolbox, asksBeforeChanges: AgentSettings.asksBeforeChanges,
                                              messages: conversation?.messages ?? [],
                                              instructions: { [weak self] in self?.instructions() ?? "" })
+            observeConversation()
             self.client = client
             builtFor = connection
             setupProblem = nil
         } catch {
-            conversation = nil; builtFor = nil; client = nil
+            conversation = nil; conversationChanges = nil; builtFor = nil; client = nil
             setupProblem = (error as? AgentFailure)?.message ?? error.localizedDescription
+        }
+    }
+
+    private func observeConversation() {
+        conversationChanges = conversation?.objectWillChange.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.objectWillChange.send() }
         }
     }
 
@@ -124,7 +133,7 @@ import UIKit
         if toolContext?.store !== store { toolContext = AgentToolContext(store: store) }
         return AppAgentTools.all(toolContext ?? AgentToolContext(store: store))
     }
-    @ObservationIgnored private var toolContext: AgentToolContext?
+    private var toolContext: AgentToolContext?
 
     /// No model picked in Settings: the connection's first.
     private func resolveModel() async {
@@ -325,6 +334,17 @@ import UIKit
         #else
         UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         #endif
+    }
+}
+
+private struct AssistantControllerEnvironmentKey: EnvironmentKey {
+    static let defaultValue: AssistantController? = nil
+}
+
+extension EnvironmentValues {
+    var assistantController: AssistantController? {
+        get { self[AssistantControllerEnvironmentKey.self] }
+        set { self[AssistantControllerEnvironmentKey.self] = newValue }
     }
 }
 

@@ -1,9 +1,10 @@
+import Combine
 import SwiftUI
 import TVCore
 
 /// The reading state: loaded chapters (vertical mode reads on from one into the next), where the viewer is,
 /// prefetching ahead, and the saved progress.
-@MainActor @Observable final class MangaReaderModel {
+@MainActor final class MangaReaderModel: ObservableObject {
     struct Chapter: Identifiable {
         let index: Int
         let pages: [String]
@@ -15,37 +16,37 @@ import TVCore
 
     let comic: MangaComic
     let chapters: [MangaChapter]
-    private(set) var loaded: [Chapter] = []
-    var position: Position
+    @Published private(set) var loaded: [Chapter] = []
+    @Published var position: Position
     /// Where to scroll or page to; the views clear it once there.
-    var target: Position?
-    private(set) var failure: String?
-    private(set) var loadingNext = false
+    @Published var target: Position?
+    @Published private(set) var failure: String?
+    @Published private(set) var loadingNext = false
     /// Chapters `open` is fetching now. While one is on screen, a slow or failed open used to show nothing at all:
     /// Next Chapter seemed to do nothing while a site made requests wait, or after it refused (#1726).
     private var openings = 0
     var opening: Bool { openings > 0 }
     /// The chapter and page the last failed `open` was for, which Try Again opens.
     private var failedOpen: (chapter: Int, page: Int)?
-    var mode: MangaReaderMode { didSet { MangaStore.shared.setMode(mode, for: comic) } }
-    var autoAdvance = false
+    @Published var mode: MangaReaderMode { didSet { MangaStore.shared.setMode(mode, for: comic) } }
+    @Published var autoAdvance = false
     /// Page shapes (width / height) as shown once known, margins trimmed, so the column doesn't jump as pages load.
-    var aspects: [String: CGFloat] = [:]
+    @Published var aspects: [String: CGFloat] = [:]
     /// The pages' own shapes, before trimming: what pairing and splitting spreads go by.
-    var shapes: [String: CGFloat] = [:]
+    @Published var shapes: [String: CGFloat] = [:]
     /// The width the paged reader decodes pages for, in pixels; its next pages are decoded ahead at it.
-    @ObservationIgnored var pagedWidth: CGFloat = 0
+    var pagedWidth: CGFloat = 0
     /// The paged reader shows spreads as two halves now (a portrait view, and the setting on): the halves are decoded ahead.
-    @ObservationIgnored var pagedSplit = false
+    var pagedSplit = false
     /// The target was the chapter's last page, reached going back: a split last page opens on its second half.
-    @ObservationIgnored var targetFromEnd = false
+    var targetFromEnd = false
     /// Pages decoded for the paged reader, the latest last: a page turned to shows at once rather than its placeholder
     /// for a moment, which flashed on every turn (#1280). A few pages, and at most `decodedBytes`.
-    @ObservationIgnored private var decoded: [(key: String, image: CGImage)] = []
+    private var decoded: [(key: String, image: CGImage)] = []
     private static let decodedBytes = 160 << 20, decodedCount = 10
     /// Prefetch tasks by the page and decode they are for: turning on keeps the ones still ahead and cancels
     /// the rest, so pages already passed don't keep downloading and decoding behind the ones now ahead.
-    @ObservationIgnored private var prefetchTasks: [String: Task<Void, Never>] = [:]
+    private var prefetchTasks: [String: Task<Void, Never>] = [:]
     private var saved = Date.distantPast
     private var released = Date.distantPast
 
@@ -339,20 +340,20 @@ actor MangaDecodeGate {
 
 /// Reads a comic full screen: vertical scroll (webtoons) or one page at a time in either direction.
 struct MangaReaderView: View {
-    @State private var model: MangaReaderModel
+    @StateObject private var model: MangaReaderModel
     @State private var chrome = true
     @State private var showsChapters = false
     /// A chapter has been opening for over a second while another is on screen.
     @State private var slowOpen = false
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #endif
     private let start: MangaReading
 
     init(reading: MangaReading) {
         start = reading
-        _model = State(initialValue: MangaReaderModel(reading))
+        _model = StateObject(wrappedValue: MangaReaderModel(reading))
     }
 
     var body: some View {
@@ -594,9 +595,7 @@ struct MangaVerticalReader: View {
             #else
             column(proxy.size, top: top)
                 #if os(macOS)
-                .simultaneousGesture(MagnifyGesture()
-                    .onChanged { value in pinch = value.magnification }
-                    .onEnded { value in zoom = min(4, max(1, zoom * value.magnification)); pinch = 1 })
+
                 .onTapGesture(count: 2) { withAnimation(.smooth) { zoom = zoom > 1 ? 1 : 2 } }
                 .onTapGesture(coordinateSpace: .global) { tapped($0, in: proxy) }
                 #endif
@@ -667,7 +666,7 @@ struct MangaVerticalReader: View {
                 }
                 .frame(width: width)
             }
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 reader.scrollTo(target, anchor: .top)
                 model.target = nil
@@ -826,10 +825,10 @@ struct MangaPagedReader: View {
                 }
                 #if os(macOS)
                 .overlay { tapZones(proxy.size, screens) }
-                .focusable().focusEffectDisabled()
-                .onKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens); return .handled }
-                .onKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens); return .handled }
-                .onKeyPress(.space) { turn(1, screens); return .handled }
+                .focusable().compatFocusEffectDisabled()
+                .compatOnKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens) }
+                .compatOnKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens) }
+                .compatOnKeyPress(.space) { turn(1, screens) }
                 #else
                 .focusable().focused($focused)
                 .onAppear { focused = true }
@@ -850,8 +849,8 @@ struct MangaPagedReader: View {
                 #endif
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width }
-            .onChange(of: split, initial: true) { _, split in model.pagedSplit = split }
+            .compatOnChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width }
+            .compatOnChange(of: split, initial: true) { _, split in model.pagedSplit = split }
             .task(id: "\(model.autoAdvance)-\(store.autoAdvancePagesPerMinute)-\(model.position.chapter)-\(screens.count)") {
                 guard model.autoAdvance else { return }
                 while !Task.isCancelled, model.autoAdvance {
@@ -883,7 +882,7 @@ struct MangaPagedReader: View {
                 }
             }
             #endif
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 // Back from the next chapter, a split last page opens on its second half.
                 piece = model.targetFromEnd ? start(MangaPiece(target.page), screens, last: true) : MangaPiece(target.page)
@@ -892,7 +891,7 @@ struct MangaPagedReader: View {
             }
         }
         .ignoresSafeArea()
-        .onChange(of: piece) { _, value in
+        .compatOnChange(of: piece) { _, value in
             // Both halves of a split page are that page: progress keeps the page, so any layout finds it again.
             if value.page < count { model.seen(.init(chapter: model.position.chapter, page: value.page)) }
             else { model.markChapterRead(model.position.chapter); if model.hasNext { Task { await model.open(model.position.chapter + 1) } } }
@@ -1382,7 +1381,7 @@ struct ReadingSpeedPanel: View {
         .padding(.horizontal, 18).padding(.vertical, 16)
         .frame(width: 300)
         .animation(.snappy(duration: 0.2), value: pagesPerMinute)
-        .presentationCompactAdaptation(.popover)
+        .compatPresentationCompactAdaptationPopover()
     }
 }
 #endif

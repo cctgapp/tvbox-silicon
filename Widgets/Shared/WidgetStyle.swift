@@ -70,7 +70,15 @@ struct WidgetSurface<Background: View>: ViewModifier {
                 .background { background() }
                 .clipped()
         } else {
+            #if os(macOS)
+            if #available(macOS 14, *) {
+                content.containerBackground(for: .widget) { background() }
+            } else {
+                content.padding(padding).background { background() }.clipped()
+            }
+            #else
             content.containerBackground(for: .widget) { background() }
+            #endif
         }
     }
 }

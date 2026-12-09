@@ -9,7 +9,7 @@ struct CatalogPlaybackActions: View {
     let session: PlaybackSession
     /// Skip Intro / Outro here, for the player without a settings menu (the Mac's in-window one).
     var offersSkip = false
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var showsSkip = false
 
     var body: some View {
@@ -46,7 +46,7 @@ struct CatalogPlaybackActions: View {
             .accessibilityLabel(L10n.text("Playback Options"))
             .accessibilityIdentifier("player.catalogOptions")
             // Store handed in, as for every sheet over the player (`PlayerSheetPresentation`).
-            .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environment(store) }
+            .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environmentObject(store) }
         }
     }
 }
@@ -57,7 +57,7 @@ struct CatalogPlaybackItems<Middle: View>: View {
     let channel: Channel
     let session: PlaybackSession
     @ViewBuilder var middle: () -> Middle
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if channel.historyContext != nil {
@@ -119,7 +119,7 @@ struct CatalogPlaybackItems<Middle: View>: View {
 struct PlayerChangeSourceButton: View {
     let channel: Channel
     let open: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if PlayerSourcesSheet.offered(for: channel, in: store) {
@@ -140,7 +140,7 @@ extension CatalogPlaybackItems where Middle == EmptyView {
 struct PlayerQualityItems: View {
     let channel: Channel
     let session: PlaybackSession
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static func offered(_ channel: Channel, _ session: PlaybackSession) -> Bool {
         channel.qualities.count > 1 || session.qualities.count > 1

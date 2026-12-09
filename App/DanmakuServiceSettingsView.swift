@@ -148,7 +148,7 @@ struct DanmakuServiceSettings: View {
             }
         }
         }
-        .onChange(of: address) { _, _ in failure = nil; tested = nil; saved = false }
+        .compatOnChange(of: address) { _, _ in failure = nil; tested = nil; saved = false }
         .onReceive(NotificationCenter.default.publisher(for: DanmakuService.changed)) { _ in servers = DanmakuService.servers() }
     }
 

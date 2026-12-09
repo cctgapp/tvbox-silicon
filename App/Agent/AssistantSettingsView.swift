@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 #if !os(tvOS)
@@ -5,27 +6,27 @@ import AuthenticationServices
 #endif
 
 /// What Settings › Assistant edits, shared by the form (iPhone, iPad, Mac) and Apple TV's rows.
-@MainActor @Observable final class AssistantSettingsModel {
+@MainActor final class AssistantSettingsModel: ObservableObject {
     enum Kind: Hashable { case chatGPT, apiKey }
-    var kind: Kind
-    var baseURL: String
-    var wire: APIKeyConnection.Wire
+    @Published var kind: Kind
+    @Published var baseURL: String
+    @Published var wire: APIKeyConnection.Wire
     /// The preset that filled in the server and wire, or `custom` when either was edited by hand.
-    var provider: APIKeyProvider = .custom
+    @Published var provider: APIKeyProvider = .custom
     /// The key being typed; saved to the Keychain when it's done.
-    var key = ""
-    private(set) var hasKey = false
-    private(set) var models: [AgentModelInfo] = []
-    private(set) var testing = false
+    @Published var key = ""
+    @Published private(set) var hasKey = false
+    @Published private(set) var models: [AgentModelInfo] = []
+    @Published private(set) var testing = false
     /// What the last test found: how many models, or why it failed.
-    private(set) var testResult: String?
-    private(set) var testFailed = false
-    var model: String? = AgentSettings.model {
+    @Published private(set) var testResult: String?
+    @Published private(set) var testFailed = false
+    @Published var model: String? = AgentSettings.model {
         didSet { AgentSettings.model = model }
     }
     #if !os(tvOS)
-    private(set) var signInError: String?
-    @ObservationIgnored private let web = AssistantWebSignIn()
+    @Published private(set) var signInError: String?
+    private let web = AssistantWebSignIn()
     #endif
 
     init() {
@@ -199,8 +200,8 @@ import AuthenticationServices
 
 /// Settings › Assistant: on or off, how it reaches a model, which model, whether it asks first, and what it sends.
 struct AssistantSettingsView: View {
-    @Environment(AssistantController.self) private var assistant
-    @State private var model = AssistantSettingsModel()
+    @EnvironmentObject private var assistant: AssistantController
+    @StateObject private var model = AssistantSettingsModel()
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     @StoredSetting(AgentSettings.asksKey) private var asks = true
     @State private var confirmsClear = false
@@ -218,7 +219,6 @@ struct AssistantSettingsView: View {
 
     #if os(tvOS)
     private var page: some View {
-        @Bindable var model = model
         return TVSettingsSubpage(symbol: "sparkles", title: L10n.text("Assistant"), subtitle: AssistantSettingsModel.howToOpen) {
             TVSettingsSection {
                 TVSettingsToggle(title: L10n.text("Assistant"), isOn: $enabled)
@@ -245,7 +245,6 @@ struct AssistantSettingsView: View {
     }
     #else
     private var page: some View {
-        @Bindable var model = model
         return Form { Group {
             SettingsCardSection {
                 Toggle(isOn: $enabled) {
@@ -370,7 +369,6 @@ struct AssistantSettingsView: View {
     }
 
     @ViewBuilder private var apiKeyRows: some View {
-        @Bindable var model = model
         Picker(selection: Binding(get: { model.provider }, set: { model.chooseProvider($0) })) {
             ForEach(APIKeyProvider.allCases) { provider in
                 Text(providerTitle(provider)).tag(provider)
@@ -453,7 +451,7 @@ struct AssistantSettingsView: View {
 #if os(tvOS)
 /// Apple TV: the models the server offers, one row each.
 private struct AssistantModelPage: View {
-    let model: AssistantSettingsModel
+    @ObservedObject var model: AssistantSettingsModel
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         TVSettingsSubpage(symbol: "cpu", title: L10n.text("Model")) {

@@ -27,7 +27,7 @@ extension View {
 /// source. A row moves by dragging under Edit (iPhone, iPad), with its arrows (Mac), or from its menu (everywhere; press
 /// and hold on Apple TV).
 struct WatchNowLayoutGroups: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let layout = store.watchNowLayout
@@ -81,7 +81,7 @@ struct WatchNowLayoutGroups: View {
 
 /// One row of the editor: a section's switch, or a source's name with Remove; its menu moves it.
 private struct WatchNowLayoutRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(iOS)
     /// Under Edit the list's own delete control removes a source; its button here would be a second one.
     @Environment(\.editMode) private var editMode

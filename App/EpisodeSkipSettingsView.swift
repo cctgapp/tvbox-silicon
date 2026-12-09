@@ -152,7 +152,7 @@ struct EpisodeSkipSettingsView: View {
             video?.lookUpSkipsOnlineNow()
             fillFound()
         }
-        .onChange(of: video?.onlineSkipStatus) { fillFound() }
+        .compatOnChange(of: video?.onlineSkipStatus) { fillFound() }
         .onDisappear { session.endEditingSkip() }
         #if os(macOS)
         .frame(width: 500, height: 640)

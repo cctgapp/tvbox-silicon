@@ -119,7 +119,7 @@ struct SearchPoster: Identifiable, Sendable {
 }
 
 struct GlobalSearchView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @FocusState private var inputFocused: Bool
     @State private var showFailures = false
     /// `SearchSourcesEditor`: which sources searches ask (#1552).
@@ -304,7 +304,6 @@ struct GlobalSearchView: View {
     }
 
     var body: some View {
-        @Bindable var model = model
         #if os(tvOS)
         searchResults
             // A field beside the sidebar button rather than the system keyboard across the top of the page, so the
@@ -324,10 +323,10 @@ struct GlobalSearchView: View {
         #else
         searchResults
             .holdsSearchUpdates(model, as: "results")
-            .scrollPosition(id: $model.scrollID)
+            .compatScrollPosition(id: Binding(get: { model.scrollID }, set: { model.scrollID = $0 }))
             // Switching sources used to keep the old scroll offset: `select` clears `scrollID`, which scrolls
             // nowhere, so a source with one result showed a blank page after a source with many (#3561).
-            .onChange(of: model.selectedSource) { _, _ in model.scrollID = displayed.cards.first?.id }
+            .compatOnChange(of: model.selectedSource) { _, _ in model.scrollID = displayed.cards.first?.id }
             // A hard edge: the summary, the activity and the source chips are a tall bar, and results showed through it.
             .topBar(hardEdge: true) { if let config = store.subscription, showsHeader { searchHeader(config) } }
             .screenBackdrop()
@@ -351,13 +350,13 @@ struct GlobalSearchView: View {
             #endif
             // The system search field, as on Sources and Live TV: under the title on iPhone and iPad, in the toolbar on
             // the Mac. Only Return or the keyboard's Search key searches; clearing the field goes back to the recent searches.
-            .catalogSearchable(text: $model.draft, prompt: L10n.text("Search videos"))
+            .catalogSearchable(text: Binding(get: { model.draft }, set: { model.draft = $0 }), prompt: L10n.text("Search videos"))
             #if os(macOS)
             .searchBackButton(!model.keyword.isEmpty) { model.draft = ""; model.reset() }
             #endif
             .searchFieldFocused($inputFocused)
             .onSearchSubmit { if let config = store.subscription { submit(config) } }
-            .onChange(of: model.draft) { _, draft in if draft.isEmpty && !model.keyword.isEmpty { model.reset() } }
+            .compatOnChange(of: model.draft) { _, draft in if draft.isEmpty && !model.keyword.isEmpty { model.reset() } }
             .task(id: model.draft) { if model.keyword.isEmpty { await suggest(model.draft) } }
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
@@ -480,9 +479,9 @@ struct GlobalSearchView: View {
                             LazyVGrid(columns: listed ? Self.rowColumns : Layout.coverColumns(resultShape),
                                       spacing: listed ? Layout.gridSpacing : Layout.gridRowSpacing) {
                                 resultLinks(display.cards, config)
-                            }.scrollTargetLayout()
+                            }.compatScrollTargetLayout()
                             .levelsPosterTitles()
-                            .onChange(of: coverKey, initial: true) { _, key in covers.show(key) }
+                            .compatOnChange(of: coverKey, initial: true) { _, key in covers.show(key) }
                             // A single row of results leaves nothing under the right of the rows above; as a section the
                             // remote still moves Down onto it (#481).
                             .tvFocusSection()
@@ -506,7 +505,7 @@ struct GlobalSearchView: View {
                                         endVisible = visible
                                         if visible { model.loadMore(model.selectedSource, config: config) }
                                     }
-                                    .onChange(of: model.loadingMore) { _, loading in
+                                    .compatOnChange(of: model.loadingMore) { _, loading in
                                         if !loading, endVisible { model.loadMore(model.selectedSource, config: config) }
                                     }
                             }
@@ -560,7 +559,6 @@ struct GlobalSearchView: View {
     /// The system search keyboard, full screen: past searches and suggested titles under it, then the button that
     /// runs the search and closes it. Back closes it without searching.
     private var searchEntry: some View {
-        @Bindable var model = model
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -575,7 +573,7 @@ struct GlobalSearchView: View {
                     idle.frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
                 }.pageContainer()
             }
-            .searchable(text: $model.draft, prompt: Text(L10n.text("Search videos")))
+            .searchable(text: Binding(get: { model.draft }, set: { model.draft = $0 }), prompt: Text(L10n.text("Search videos")))
             .searchFieldWidth()
             .searchSuggestions {
                 // Past searches first, then titles for what is typed: a remote spells "xyj" and picks 西游记, as on
@@ -593,7 +591,6 @@ struct GlobalSearchView: View {
     #endif
 
     private func searchHeader(_ config: Subscription) -> some View {
-        @Bindable var model = model
         // Worked out once per pass, not once per use below: it walks every source of the subscription (#3961).
         let chipItems = chipItems
         return VStack(alignment: .leading, spacing: 14) {
@@ -815,7 +812,7 @@ struct GlobalSearchView: View {
             HStack(spacing: 4) {
                 Image(systemName: showsList ? "list.bullet" : "square.grid.2x2")
                     .font(.footnote.weight(.semibold))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
             }
             .frame(minWidth: 16)
@@ -1336,7 +1333,7 @@ private extension View {
 }
 
 struct RecommendationsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     let config: Subscription
     var fixedSite: Site? = nil
@@ -1602,7 +1599,7 @@ struct RecommendationsView: View {
                     }
                 }
                 .levelsPosterTitles()
-                .onChange(of: coverKey, initial: true) { _, key in covers.show(key) }
+                .compatOnChange(of: coverKey, initial: true) { _, key in covers.show(key) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .tvFocusSection()
             }
@@ -1643,7 +1640,7 @@ struct RecommendationsView: View {
                                client: CatalogClient(site: loadedSite, origin: config.origin, jarURL: config.spiderURL))
         }
         .onDisappear { browser.cancel() }
-        .navigationDestination(item: $openedSource) { route in
+        .compatNavigationDestination(item: $openedSource) { route in
             #if os(macOS)
             route.build().musicBar()
             #else
@@ -1928,7 +1925,7 @@ struct SourceStrip: View {
                 }
             }
             .padding(.vertical, 4)
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
     }
 }
@@ -1972,6 +1969,46 @@ private struct ScrollStripMetrics: Equatable { var offset: CGFloat, viewport: CG
 /// also be dragged like a trackpad swipe and shows arrow buttons once it overflows. Elsewhere it is
 /// a plain horizontal scroll view (touch on iOS; tvOS rows stay focus-driven and do not use it).
 struct ScrollStrip<Content: View>: View {
+    let scrollTo: String?
+    let leftLabel: String
+    let rightLabel: String
+    var overlayArrows = false
+    var arrowCenter: CGFloat?
+    let content: Content
+
+    init(scrollTo: String? = nil, leftLabel: String = "Scroll left", rightLabel: String = "Scroll right",
+         overlayArrows: Bool = false, arrowCenter: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+        self.scrollTo = scrollTo
+        self.leftLabel = leftLabel
+        self.rightLabel = rightLabel
+        self.overlayArrows = overlayArrows
+        self.arrowCenter = arrowCenter
+        self.content = content()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        if #available(macOS 15, *) {
+            ScrollStripNative(scrollTo: scrollTo, leftLabel: leftLabel, rightLabel: rightLabel,
+                              overlayArrows: overlayArrows, arrowCenter: arrowCenter) { content }
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { content }
+                    .onAppear { if let scrollTo { proxy.scrollTo(scrollTo, anchor: .center) } }
+                    .compatOnChange(of: scrollTo) { _, id in
+                        if let id { withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(id, anchor: .center) } }
+                    }
+            }
+        }
+        #else
+        ScrollStripNative(scrollTo: scrollTo, leftLabel: leftLabel, rightLabel: rightLabel,
+                          overlayArrows: overlayArrows, arrowCenter: arrowCenter) { content }
+        #endif
+    }
+}
+
+@available(macOS 15, *)
+private struct ScrollStripNative<Content: View>: View {
     let scrollTo: String?
     let leftLabel: String
     let rightLabel: String

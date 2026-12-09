@@ -11,7 +11,7 @@ import TVCore
 /// two copies cross-faded instead, so the cover went see-through in flight.
 struct MusicNowPlayingScreen: View {
     enum Panel: Hashable { case lyrics, queue }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var panel: Panel?
@@ -408,7 +408,7 @@ struct MusicNowPlayingScreen: View {
                     ProgressView().appControlSize(.large).frame(width: 72, height: 72)
                 } else {
                     control(music.isPlaying ? "pause.fill" : "play.fill", size: 44, label: music.isPlaying ? "Pause" : "Play") { music.toggle() }
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
             }
             Spacer()
@@ -676,7 +676,7 @@ private struct MusicNowPlayingOpening<Player: View>: View {
 private struct MusicNowPlayingWait: View {
     let skin: MusicPlayerSkin
     let sideways: Bool
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var tint = Color(white: 0.24)
 
     /// Sideways, Glass and Studio show the standard layout (MusicNowPlayingScreen).

@@ -4,13 +4,13 @@ import TVCore
 /// Songs saved for listening without a connection, and those still on their way. Apple TV keeps them
 /// in Caches, as it does episodes, and tvOS may clear them when it runs low on space.
 struct MusicDownloadsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// Inside the Downloads page, which has its own title.
     var embedded = false
     @State private var confirmsDeleteAll = false
     @State private var exportRequest: CachedExportRequest?
     /// Several saved songs at once (#2022): deleted, added to a playlist, queued or liked together.
-    @State private var picker = MusicSongPicker(.downloads)
+    @StateObject private var picker = MusicSongPicker(.downloads)
     private var library: MusicDownloadLibrary { .shared }
 
     /// Most recently saved first.
@@ -47,7 +47,7 @@ struct MusicDownloadsView: View {
         } else {
             page.screenTitle(Self.title)
                 #if os(macOS)
-                .toolbar(removing: .title)
+                .compatToolbarRemovingTitle()
                 #endif
         }
     }
@@ -130,7 +130,7 @@ struct MusicDownloadsView: View {
                         ForEach(collections) { MusicDownloadedTile(entry: $0, size: Self.tile) }
                     }
                 }
-                .scrollClipDisabled()
+                .compatScrollClipDisabled()
             }
             .padding(.top, 24)
             #endif
@@ -189,7 +189,7 @@ struct MusicDownloadsView: View {
 /// the songs still on their way, and Remove Download for all of it.
 struct MusicDownloadedCollectionView: View {
     let id: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsRemove = false
     @State private var exportRequest: CachedExportRequest?
@@ -235,7 +235,7 @@ struct MusicDownloadedCollectionView: View {
             .screenBackdrop()
             .screenTitle(collection.title)
             #if os(macOS)
-            .toolbar(removing: .title)
+            .compatToolbarRemovingTitle()
             #endif
             .musicPlayerInset()
             .cachedExport($exportRequest)
@@ -374,7 +374,7 @@ private struct MusicPendingActions: View {
         .controlButton()
         #else
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).appControlSize(.small)
+        .buttonStyle(.bordered).compatButtonBorderShape(.roundedRectangle).appControlSize(.small)
         #endif
         .fixedSize()
     }

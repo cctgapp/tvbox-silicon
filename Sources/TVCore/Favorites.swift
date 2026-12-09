@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 public enum FavoriteKind: String, Codable, Sendable, CaseIterable {
     case live, video, episode, music, cloud
@@ -150,14 +149,14 @@ struct FavoriteDocument: Codable {
     var items: [FavoriteItem]
 }
 
-@MainActor @Observable public final class Favorites {
-    public private(set) var items: [FavoriteItem] = []
-    public private(set) var persistenceError: String?
+@MainActor public final class Favorites: ObservableObject {
+    @Published public private(set) var items: [FavoriteItem] = []
+    @Published public private(set) var persistenceError: String?
     private let defaults: UserDefaults
     private static let storageKey = "favorites"
     /// Albums and playlists liked from their pages, newest first (#720). Kept apart from `items`: a new `FavoriteItem`
     /// case would make an older build, or another device on one, fail to read the whole list.
-    public private(set) var musicCollections: [MusicCollection] = []
+    @Published public private(set) var musicCollections: [MusicCollection] = []
     private static let collectionsKey = "favoriteMusicCollections"
     /// Artists liked from their pages, newest first (#5389). Kept apart from `items` for the same reason as the albums.
     public private(set) var musicArtists: [MusicLikedArtist] = []
@@ -166,13 +165,13 @@ struct FavoriteDocument: Codable {
     /// liked from a list that gave it no cover kept none, and only its one catalog's channels, for good. Kept on this
     /// device beside the list and not synced: a changed item takes a new sync stamp, and other devices then move it to
     /// the top of Liked Songs.
-    private var widened: [String: MusicTrack] = [:]
+    @Published private var widened: [String: MusicTrack] = [:]
     private static let widenedKey = "favoriteMusicWidened"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     /// Called after the listener likes or unlikes an album or playlist (#4851), and an artist (#5389), for iCloud sync.
-    @ObservationIgnored public var onCollectionsChange: (@MainActor () -> Void)?
-    @ObservationIgnored public var onArtistsChange: (@MainActor () -> Void)?
+    public var onCollectionsChange: (@MainActor () -> Void)?
+    public var onArtistsChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

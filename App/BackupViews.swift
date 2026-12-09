@@ -23,9 +23,9 @@ enum BackupNote {
 }
 
 struct BackupSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
-    private var center: BackupCenter { BackupCenter.shared }
+    @StateObject private var center = BackupCenter.shared
     #if !os(tvOS)
     @State private var exportFile: BackupFile?
     @State private var exporting = false
@@ -92,9 +92,9 @@ struct BackupSettingsView: View {
                 #endif
                 SettingsLinkRow(symbol: "clock.arrow.circlepath", tint: .orange, title: L10n.text("Restore from Server")) { RemoteBackupsView() }
                 #if os(tvOS)
-                TVSettingsToggle(title: L10n.text("Automatic Backup"), detail: L10n.text("Once a day"), isOn: Bindable(center).automatic)
+                TVSettingsToggle(title: L10n.text("Automatic Backup"), detail: L10n.text("Once a day"), isOn: $center.automatic)
                 #else
-                Toggle(isOn: Bindable(center).automatic) {
+                Toggle(isOn: $center.automatic) {
                     FormLabel(symbol: "calendar.badge.clock", tint: .purple, title: L10n.text("Automatic Backup"), subtitle: L10n.text("Once a day"))
                 }
                 .settingsSwitch()
@@ -332,7 +332,7 @@ struct RestoreBackupView: View {
         case file(BackupDocument)
         case remote(RemoteBackup)
     }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let source: Source
     @State private var document: BackupDocument?
     @State private var error: String?
@@ -473,7 +473,7 @@ struct RestoreBackupView: View {
 #if !os(tvOS)
 /// Every subscription address as text, to copy or share.
 struct SubscriptionListExportView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var copied = false
 
     var body: some View {
@@ -516,7 +516,7 @@ struct SubscriptionListExportView: View {
 
 /// Adds the subscriptions of a pasted or opened list, one by one, skipping the ones already here.
 struct SubscriptionListImportView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var text = ""
     @State private var choosesFile = false
     @State private var progress: Int?

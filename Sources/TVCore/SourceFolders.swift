@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// A group the viewer made on the Sources page (#3670), for sources added one at a time (a single .py or .js file,
 /// a one-source subscription) that otherwise each became a group of their own. A source moved into one leaves its
@@ -18,12 +18,12 @@ public struct SourceFolder: Codable, Equatable, Sendable, Identifiable {
 }
 
 /// The viewer's source groups, saved with the library and synced like the source order.
-@MainActor @Observable public final class SourceFolders {
-    public private(set) var folders: [SourceFolder]
+@MainActor public final class SourceFolders: ObservableObject {
+    @Published public private(set) var folders: [SourceFolder]
     /// Bumps on every change, so a cached source list can be reused until then.
-    public private(set) var revision = 0
+    @Published public private(set) var revision = 0
     /// Called after a change here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private let defaults: UserDefaults
     static let storageKey = "sourceFolders.v1"
     /// The longest name kept; a group's name is a chip and a card title.

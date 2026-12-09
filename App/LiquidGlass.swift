@@ -257,7 +257,25 @@ private struct LiquidGlassSurface<Scene: View>: ViewModifier {
     }
 
     /// The scene again, lined up with the one behind, blurred, then graded and bent at the rim in one pass.
-    private func lens(shape: RoundedRectangle) -> some View {
+    @ViewBuilder private func lens(shape: RoundedRectangle) -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { renderedLens(shape: shape) }
+        else {
+            scene
+                .frame(width: canvas.width, height: canvas.height)
+                .offset(x: -frame.minX, y: -frame.minY)
+                .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+                .clipped()
+                .blur(radius: LiquidGlass.blur, opaque: true)
+                .clipShape(shape)
+        }
+        #else
+        renderedLens(shape: shape)
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private func renderedLens(shape: RoundedRectangle) -> some View {
         let rim = LiquidGlass.rim(for: frame.size)
         let tokens = look.tokens
         let thin = min(1, scale)

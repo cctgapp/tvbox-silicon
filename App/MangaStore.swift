@@ -1,52 +1,53 @@
 import SwiftUI
+import Combine
 import TVCore
 
 /// The Manga section's state: installed Venera sources, the shelf (favorites, reading history) and reader settings.
-@MainActor @Observable final class MangaStore {
+@MainActor final class MangaStore: ObservableObject {
     static let shared = MangaStore()
 
-    private(set) var sources: [MangaInstalledSource] = MangaSources.shared.installed
-    private(set) var repositories: [URL] = MangaSources.shared.repositories
+    @Published private(set) var sources: [MangaInstalledSource] = MangaSources.shared.installed
+    @Published private(set) var repositories: [URL] = MangaSources.shared.repositories
     /// Where the shelf below is saved: rows of the main profile's `UserDatabase`, copied once from its JSON files.
     private let shelfStore = MangaShelfStore(database: UserDatabase.mainURL, legacyRoot: MangaLibrary.root)
-    private(set) var favorites: [MangaLibrary.Favorite] = []
-    private(set) var history: [MangaLibrary.Progress] = []
+    @Published private(set) var favorites: [MangaLibrary.Favorite] = []
+    @Published private(set) var history: [MangaLibrary.Progress] = []
     /// New chapters of the favorites (#1105).
-    private(set) var updates = MangaUpdates()
+    @Published private(set) var updates = MangaUpdates()
     private var checkingUpdates = false
     /// Shown on the page that started it: a message from a source (UI.showMessage).
-    var notice: String?
+    @Published var notice: String?
     /// Until when a site makes requests wait (拷贝漫画's "too many requests").
-    var throttledUntil: Date?
+    @Published var throttledUntil: Date?
     /// The source the Browse page shows.
-    var selectedSource: String? {
+    @Published var selectedSource: String? {
         didSet { UserDefaults.standard.set(selectedSource, forKey: "manga.source") }
     }
-    var readerMode: MangaReaderMode {
+    @Published var readerMode: MangaReaderMode {
         didSet { UserDefaults.standard.set(readerMode.rawValue, forKey: "manga.readerMode") }
     }
-    var autoAdvancePagesPerMinute = MangaStore.initialAutoAdvancePagesPerMinute {
+    @Published var autoAdvancePagesPerMinute = MangaStore.initialAutoAdvancePagesPerMinute {
         didSet { UserDefaults.standard.set(autoAdvancePagesPerMinute, forKey: "manga.autoAdvancePagesPerMinute") }
     }
     /// Paged reading on a portrait screen shows a double-page spread as its two halves, one after the other.
-    var splitsSpreads = UserDefaults.standard.object(forKey: "manga.splitSpreads") as? Bool ?? true {
+    @Published var splitsSpreads = UserDefaults.standard.object(forKey: "manga.splitSpreads") as? Bool ?? true {
         didSet { UserDefaults.standard.set(splitsSpreads, forKey: "manga.splitSpreads") }
     }
     /// Paged reading in a landscape view (an iPad turned, a wide Mac window) shows two facing pages at a time (#3844).
-    var pagesSideBySide = UserDefaults.standard.object(forKey: "manga.twoPages") as? Bool ?? true {
+    @Published var pagesSideBySide = UserDefaults.standard.object(forKey: "manga.twoPages") as? Bool ?? true {
         didSet { UserDefaults.standard.set(pagesSideBySide, forKey: "manga.twoPages") }
     }
     /// Two pages at a time: the first page (the cover) stands alone, so the printed spreads after it pair. Off for a
     /// chapter with no cover page, whose pairs come out a page off.
-    var coverAlone = UserDefaults.standard.object(forKey: "manga.coverAlone") as? Bool ?? true {
+    @Published var coverAlone = UserDefaults.standard.object(forKey: "manga.coverAlone") as? Bool ?? true {
         didSet { UserDefaults.standard.set(coverAlone, forKey: "manga.coverAlone") }
     }
     /// Pages lose their blank paper margins, so the picture fills the screen.
-    var trimsMargins = UserDefaults.standard.object(forKey: "manga.trimMargins") as? Bool ?? true {
+    @Published var trimsMargins = UserDefaults.standard.object(forKey: "manga.trimMargins") as? Bool ?? true {
         didSet { UserDefaults.standard.set(trimsMargins, forKey: "manga.trimMargins") }
     }
     /// Comics whose reading direction differs from the default, by comic.
-    private var modes: [String: String] = UserDefaults.standard.dictionary(forKey: "manga.readerModes") as? [String: String] ?? [:]
+    @Published private var modes: [String: String] = UserDefaults.standard.dictionary(forKey: "manga.readerModes") as? [String: String] ?? [:]
 
     private static var initialAutoAdvancePagesPerMinute: Double {
         if let stored = UserDefaults.standard.object(forKey: "manga.autoAdvancePagesPerMinute") as? Double {
@@ -492,7 +493,7 @@ struct MangaShelfRow<Content: View>: View {
             .padding(.vertical, 24)
             #endif
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
     }
 }
 
@@ -597,7 +598,7 @@ struct MangaComicGrid: View {
 
 /// A source's message, shown briefly at the bottom of the page.
 struct MangaNoticeBanner: ViewModifier {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottom) {
             if let notice = store.notice {
@@ -659,7 +660,7 @@ extension Error {
 
 /// While a site makes requests wait (拷贝漫画's 210), how long is left, under a page's spinner.
 struct MangaWaitNote: View {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     var body: some View {
         if let until = store.throttledUntil {
             TimelineView(.periodic(from: .now, by: 1)) { context in

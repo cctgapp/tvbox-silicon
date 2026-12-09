@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 #if os(macOS)
@@ -46,6 +47,7 @@ struct MusicFloatingLyricsContent: Equatable {
     private var panel: NSPanel?
     private var store: Store?
     private var hideTask: Task<Void, Never>?
+    private var changes: Set<AnyCancellable> = []
 
     func start(_ store: Store) {
         guard self.store == nil else { return }
@@ -67,9 +69,13 @@ struct MusicFloatingLyricsContent: Equatable {
     }
 
     private func observe() {
-        withObservationTracking { _ = state } onChange: { [weak self] in
-            Task { @MainActor [weak self] in self?.update(); self?.observe() }
+        guard let store else { return }
+        let changed: () -> Void = { [weak self] in
+            Task { @MainActor [weak self] in self?.update() }
         }
+        store.objectWillChange.sink { _ in changed() }.store(in: &changes)
+        store.music.objectWillChange.sink { _ in changed() }.store(in: &changes)
+        MusicLyricsLook.shared.objectWillChange.sink { _ in changed() }.store(in: &changes)
         update()
     }
 
@@ -114,7 +120,7 @@ struct MusicFloatingLyricsContent: Equatable {
         panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
         panel.title = L10n.text("Floating Lyrics")
-        let host = NSHostingView(rootView: MusicFloatingLyricsView().environment(store))
+        let host = NSHostingView(rootView: MusicFloatingLyricsView().environmentObject(store))
         host.frame = NSRect(origin: .zero, size: Self.size)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
@@ -147,8 +153,9 @@ struct MusicFloatingLyricsContent: Equatable {
 
 /// Floating Lyrics on and off, and Lock, for the song's menu and the Window menu.
 struct MusicFloatingLyricsMenuItems: View {
+    @ObservedObject private var look = MusicLyricsLook.shared
+
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
         Toggle(L10n.text("Floating Lyrics"), isOn: $look.floating.enabled)
         if look.floating.enabled {
             Toggle(L10n.text("Lock Floating Lyrics"), isOn: $look.floating.locked)
@@ -159,11 +166,11 @@ struct MusicFloatingLyricsMenuItems: View {
 /// The floating window's lines: large, centred, with a dark outline so they read over any window; the line being sung
 /// lights word by word when its lyrics are timed that way.
 struct MusicFloatingLyricsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
+    @ObservedObject private var look = MusicLyricsLook.shared
     @State private var hovering = false
 
     var body: some View {
-        let look = MusicLyricsLook.shared
         let music = store.music
         let content = MusicFloatingLyricsContent.make(store)
         let size = 30 * look.scale

@@ -40,7 +40,7 @@ private struct MusicVideoLookup: ViewModifier {
 
 /// Play Music Video in Now Playing's menu, once the song's video is found.
 struct MusicVideoButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let video: MusicVideo
     let track: MusicTrack
     var body: some View {
@@ -53,7 +53,7 @@ struct MusicVideoButton: View {
 
 /// Play Music Video in a song's menu: it looks for the video when chosen, and says so when the song has none.
 struct MusicVideoMenuItem: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
     var body: some View {
         if track.source == nil {

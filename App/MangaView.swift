@@ -3,7 +3,7 @@ import TVCore
 
 /// The Manga section: what the viewer is reading and saved, then the chosen Venera source's explore pages.
 struct MangaView: View {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     @Environment(\.openRoute) private var openRoute
 
     var body: some View {
@@ -115,7 +115,7 @@ private struct MangaWelcome: View {
 
 /// The installed sources as chips; the chosen one fills the page under it.
 private struct MangaSourceBar: View {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     var body: some View {
         VStack(alignment: .leading, spacing: Layout.headerSpacing) {
             SectionHeader(title: L10n.text("Comic Sources")).padding(.horizontal, Layout.gutter)
@@ -139,7 +139,7 @@ private struct MangaSourceBar: View {
 /// One source's explore pages (shelves or a grid), with its categories and ranking a tap away.
 struct MangaSourceBrowse: View {
     let source: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @State private var info: MangaSourceInfo?
     @State private var failure: String?
@@ -477,7 +477,7 @@ struct MangaCategoryComicsView: View {
 
 struct MangaRankingView: View {
     let source: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var info: MangaSourceInfo?
     @State private var option = ""
 
@@ -534,7 +534,7 @@ struct MangaRankingView: View {
 
 /// Searches every installed source at once: one shelf per source, best first.
 struct MangaSearchView: View {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     @State private var query = ""
     @State private var submitted = ""
     var body: some View {
@@ -675,7 +675,7 @@ struct MangaSourceResults: View {
 struct MangaLibraryView: View {
     enum Kind { case favorites, history, bookmarks }
     let kind: Kind
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     var body: some View {
         ScrollView {
             LazyVGrid(columns: MangaLayout.columns, alignment: .leading, spacing: Layout.gridRowSpacing) {
@@ -774,7 +774,7 @@ struct MangaFlow: SwiftUI.Layout {
 #if !os(tvOS)
 /// The switch beside the source, as Watch Now's: another installed source (they are managed in Settings).
 private struct MangaSourceSwitch: View {
-    @State private var store = MangaStore.shared
+    @StateObject private var store = MangaStore.shared
     var body: some View {
         Menu {
             Picker(L10n.text("Comic Sources"), selection: Binding(get: { store.currentSource?.key ?? "" }, set: { store.selectedSource = $0 })) {

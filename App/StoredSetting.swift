@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import SwiftUI
 
 /// `@AppStorage` for a setting whose key has a dot in it (`player.showsTags`, `subscriptions.autoUpdate`), so a change
@@ -12,20 +12,20 @@ import SwiftUI
 /// (`player` › `showsTags`) and never reports it, which is what iOS 17 relies on there. iOS 18 and macOS 15 are fine.
 ///
 /// This stores through `@AppStorage` as before (same keys, same stored values), which still redraws the declaring view.
-/// Every read also reads a per-key signal that Observation tracks wherever the read happens, and takes the value from
+/// Every read also observes a per-key publisher, and takes the value from
 /// UserDefaults itself: a closure holds a copy of the view from its last redraw, whose `@AppStorage` value can be the
 /// old one. The signal changes when the setting is set here or anywhere else in the app (another page, the assistant's
 /// settings tool).
 @propertyWrapper
+@MainActor
 struct StoredSetting<Value>: DynamicProperty {
     @AppStorage private var storage: Value
-    private let signal: StoredSettingSignal
+    @ObservedObject private var signal: StoredSettingSignal
     /// The stored value, or the default when there is none.
     private let read: (UserDefaults) -> Value
 
     var wrappedValue: Value {
         get {
-            signal.track()
             return read(signal.store)
         }
         nonmutating set {
@@ -40,7 +40,7 @@ struct StoredSetting<Value>: DynamicProperty {
 
     private init(_ storage: AppStorage<Value>, key: String, store: UserDefaults?, read: @escaping (UserDefaults) -> Value) {
         _storage = storage
-        signal = StoredSettingSignal.signal(for: key, in: store ?? .standard)
+        _signal = ObservedObject(wrappedValue: StoredSettingSignal.signal(for: key, in: store ?? .standard))
         self.read = read
     }
 }
@@ -87,23 +87,20 @@ extension StoredSetting {
     }
 }
 
-/// One setting's change counter, shared by every `@StoredSetting` on the same key and defaults. Reading `version` in
-/// a view's body (or any closure SwiftUI runs to draw it) makes Observation redraw that part when it changes.
-@Observable
-final class StoredSettingSignal: @unchecked Sendable {
-    private var version = 0
-    @ObservationIgnored private let key: String
-    @ObservationIgnored let store: UserDefaults
+/// One setting's change counter, shared by every `@StoredSetting` on the same key and defaults. Its publisher redraws
+/// every view holding the wrapper when the stored value changes.
+final class StoredSettingSignal: ObservableObject, @unchecked Sendable {
+    @Published private var version = 0
+    private let key: String
+    let store: UserDefaults
     /// The stored object last seen, so a write that leaves it the same redraws nothing. Main thread only.
-    @ObservationIgnored private var last: NSObject?
+    private var last: NSObject?
 
     private init(key: String, store: UserDefaults) {
         self.key = key
         self.store = store
         last = store.object(forKey: key) as? NSObject
     }
-
-    func track() { _ = version }
 
     /// Bumps the counter if the stored value changed since last seen.
     func refresh() {
@@ -130,13 +127,13 @@ final class StoredSettingSignal: @unchecked Sendable {
             // Any write to any defaults (another page's own @AppStorage, the assistant, iCloud sync, a QA flag) lands
             // here; each signal checks its own key. Writes from another thread are looked at on the main thread.
             observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
-                if Thread.isMainThread { refreshAll() } else { DispatchQueue.main.async { refreshAll() } }
+                Task { @MainActor in refreshAll() }
             }
         }
         return signal
     }
 
-    private static func refreshAll() {
+    @MainActor private static func refreshAll() {
         lock.lock()
         let all = Array(signals.values)
         lock.unlock()

@@ -181,9 +181,9 @@ enum MoreLayout: String, CaseIterable, Identifiable {
 }
 
 struct MoreView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
+    @EnvironmentObject private var announcements: Announcements
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     /// Tiles or one list of rows (#2849); remembered.
     @AppStorage(Self.layoutKey) private var layout = MoreLayout.tiles
@@ -389,7 +389,7 @@ private struct MoreTile: View {
 
 /// Settings' row for the tab bar editor. On an iPad's sidebar, which has no More, the editor is one list.
 struct EditTabBarRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass

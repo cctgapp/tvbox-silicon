@@ -4,7 +4,7 @@ options:
   developmentLanguage: en
   knownRegions: [en, zh-Hans, zh-Hant, ja, ko]
   deploymentTarget:
-    macOS: '15.0'
+    macOS: '13.0'
     iOS: '17.0'
     tvOS: '17.0'
 settings:
@@ -469,6 +469,7 @@ targets:
     templates: [WidgetExtension]
     platform: macOS
     settings:
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
       YINGXIA_APP_ID: com.jo32.yingxia.macos
       YINGXIA_APP_GROUP: WWNM49L69R.$(YINGXIA_APP_ID)
       CODE_SIGN_ENTITLEMENTS: Config/macOS/Widgets.entitlements

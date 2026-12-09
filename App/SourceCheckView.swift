@@ -48,7 +48,7 @@ extension Store {
 /// source is listed again at the end of the Sources page and comes back from there (the owner's rule: nothing is
 /// hidden automatically).
 struct SourceCheckView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var confirmsHiding = false
 
     var body: some View {

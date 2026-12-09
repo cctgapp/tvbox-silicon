@@ -1,24 +1,24 @@
 import Foundation
-import Observation
+import Combine
 
 /// Which sources a search asks (#1552), apart from hiding them: a hidden source leaves browsing too, one left out here
 /// only leaves search. Two rules, and they differ for the sources a subscription adds later:
 /// - `.except`: every source but the listed ones (a blacklist). A new source is searched.
 /// - `.only`: just the listed ones (a whitelist). A new source waits until it is ticked.
 /// Keys are subscription-qualified, as `HiddenSources`'s.
-@MainActor @Observable public final class SearchSources {
+@MainActor public final class SearchSources: ObservableObject {
     public enum Mode: String, Sendable, CaseIterable { case except, only }
 
-    public private(set) var mode: Mode
+    @Published public private(set) var mode: Mode
     /// Left out (`.except`) or the only ones asked (`.only`), in the order they were listed.
-    private var keys: [String] { didSet { lookup = Set(keys) } }
+    @Published private var keys: [String] { didSet { lookup = Set(keys) } }
     /// The same keys for `includes`, which runs for every source on every search.
-    private var lookup: Set<String>
+    @Published private var lookup: Set<String>
     /// Bumps on every change, so a cached count can be reused until then.
-    public private(set) var revision = 0
+    @Published public private(set) var revision = 0
     private let defaults: UserDefaults
     /// Called after the viewer changes it (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private static let keysKey = "searchSources.keys.v1"
     private static let modeKey = "searchSources.mode.v1"
 

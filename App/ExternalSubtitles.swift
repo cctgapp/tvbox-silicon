@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// They load after the picture starts, never before it. One that fails says why and can be tried again; it never
 /// stops the video. Choosing a primary file turns the item's own subtitles off, and choosing one of those turns
 /// the primary file off. Secondary files leave the primary subtitles alone.
-@MainActor @Observable final class ExternalSubtitles {
+@MainActor final class ExternalSubtitles: ObservableObject {
     enum Slot: Hashable { case primary, secondary }
     struct Entry: Identifiable, Equatable {
         enum State: Equatable { case loading, ready(SubtitleDocument), failed(String) }
@@ -64,32 +64,32 @@ import UniformTypeIdentifiers
     private(set) var hasSources = false
     /// The sources' names by id, in their order, for the search's status lines.
     private(set) var sourceNames: [(id: String, name: String)] = []
-    @ObservationIgnored private var searching: Task<Void, Never>?
-    @ObservationIgnored private var sources: [SubtitleSearchSource] = []
+    private var searching: Task<Void, Never>?
+    private var sources: [SubtitleSearchSource] = []
     /// The playing file's OpenSubtitles hash, worked out once a subtitle source is on (#576 M2).
-    @ObservationIgnored private var hashing: Task<Void, Never>?
-    @ObservationIgnored private var fileHash: SubtitleFileHash?
-    @ObservationIgnored private var hashTarget: (url: URL, headers: [String: String])?
+    private var hashing: Task<Void, Never>?
+    private var fileHash: SubtitleFileHash?
+    private var hashTarget: (url: URL, headers: [String: String])?
     /// The catalog's TMDB match for a channel, as the video's page keeps it (`TMDBMatchStore`); set by the player.
-    @ObservationIgnored var tmdbKey: ((Channel) -> String?)?
+    var tmdbKey: ((Channel) -> String?)?
     /// The playing video's file name or title, for picking an archive's files and a drive folder's.
-    @ObservationIgnored private var video: String?
+    private var video: String?
 
     /// The player shows what is chosen; set by the session.
-    @ObservationIgnored var cues: SubtitleCues?
-    @ObservationIgnored var secondaryCues: SubtitleCues?
-    @ObservationIgnored weak var player: AVPlayer?
+    var cues: SubtitleCues?
+    var secondaryCues: SubtitleCues?
+    weak var player: AVPlayer?
     /// Runs when a file is chosen or put away, for the session's clock.
-    @ObservationIgnored var changed: () -> Void = {}
-    @ObservationIgnored private var headers: [String: String] = [:]
-    @ObservationIgnored private var scope: String?
-    @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var retries: [String: Task<Void, Never>] = [:]
+    var changed: () -> Void = {}
+    private var headers: [String: String] = [:]
+    private var scope: String?
+    private var loading: Task<Void, Never>?
+    private var retries: [String: Task<Void, Never>] = [:]
     /// The first file that loads comes on by itself, unless the viewer chose (or the video has its own on).
-    @ObservationIgnored private var automatic = true
-    @ObservationIgnored private var generation = UUID()
+    private var automatic = true
+    private var generation = UUID()
     /// A late download may populate the shared list, but only the latest choice may select it in a slot.
-    @ObservationIgnored private var selectionRevisions: [Slot: UUID] = [:]
+    private var selectionRevisions: [Slot: UUID] = [:]
     /// Source files the repackager made tracks of; observed, so the menus drop them when the stream takes them.
     private var streamedSources: Set<URL> = []
     /// At most this many of a source's files, three at a time.

@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 /// Where a download came from: enough to resolve the episode again when its links expire.
 public struct DownloadSource: Codable, Hashable, Sendable {
@@ -130,12 +129,12 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
 /// Downloaded episodes and the queue that fetches them. A fixed number of downloads run at once
 /// (`simultaneous`); the rest wait in order. Progress survives pausing, quitting and expired links:
 /// each download keeps its finished pieces on disk and resolves the episode again when needed.
-@MainActor @Observable public final class DownloadLibrary {
+@MainActor public final class DownloadLibrary: ObservableObject {
     public static let shared = DownloadLibrary()
     /// Addresses of downloaded episodes for the player: `tvbox-download://<id>`.
     nonisolated public static let scheme = "tvbox-download"
 
-    public private(set) var items: [DownloadItem] = [] {
+    @Published public private(set) var items: [DownloadItem] = [] {
         didSet {
             if updatingProgress {
                 let pending = items.filter(\.isPending)
@@ -146,25 +145,25 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
         }
     }
     /// Downloads still running, waiting, paused or failed.
-    public private(set) var pendingItems: [DownloadItem] = []
+    @Published public private(set) var pendingItems: [DownloadItem] = []
     /// Finished downloads on this device. Updated only when completed downloads actually change, so progress ticks
     /// don't invalidate views showing cached videos.
-    public private(set) var completedItems: [DownloadItem] = []
+    @Published public private(set) var completedItems: [DownloadItem] = []
     /// Whether the library has no downloads at all, so views don't observe progress ticks just to check emptiness.
-    public private(set) var isEmpty = true
+    @Published public private(set) var isEmpty = true
     /// Bytes per second for each running download, smoothed over a few seconds.
-    public private(set) var rates: [String: Double] = [:]
+    @Published public private(set) var rates: [String: Double] = [:]
     /// Disk use, refreshed by `measure()`.
-    public private(set) var usage = Usage()
+    @Published public private(set) var usage = Usage()
     public struct Usage: Sendable, Equatable {
         public var downloads: Int64 = 0
         public var available: Int64?
         public var capacity: Int64?
     }
     /// How many downloads run at once, 1 to 4.
-    public var simultaneous: Int {
+    @Published public var simultaneous: Int {
         didSet {
-            // @Observable runs didSet again for an assignment made inside it, so only assign when clamping.
+            // 只在需要限縮時指派，避免每次 didSet 都寫回使用者設定。
             let clamped = min(max(simultaneous, 1), 4)
             guard clamped == simultaneous else { simultaneous = clamped; return }
             defaults.set(simultaneous, forKey: "downloadsSimultaneous")
@@ -172,7 +171,7 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
         }
     }
     /// Cache on Wi-Fi only: off Wi-Fi, downloads wait for Wi-Fi instead of spending mobile data (#2746).
-    public var wifiOnly: Bool {
+    @Published public var wifiOnly: Bool {
         didSet {
             guard wifiOnly != oldValue else { return }
             defaults.set(wifiOnly, forKey: "downloadsWifiOnly")
@@ -187,28 +186,28 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
         }
     }
     /// Resolves an episode to its current media address; set by the app, which knows the sources.
-    @ObservationIgnored public var resolver: (@MainActor @Sendable (DownloadItem) async throws -> Channel)?
+    public var resolver: (@MainActor @Sendable (DownloadItem) async throws -> Channel)?
     /// Called each time a download starts running. The iOS app uses it to keep downloads going in the background.
-    @ObservationIgnored public var onStart: (@MainActor () -> Void)?
+    public var onStart: (@MainActor () -> Void)?
     /// While it is on, watching a download leaves its resume position as it was (#3021).
-    @ObservationIgnored public var incognito = Incognito.shared
+    public var incognito = Incognito.shared
 
     public let root: URL
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let anyNetwork: URLSession
-    @ObservationIgnored private let wifiNetwork: URLSession
+    private let defaults: UserDefaults
+    private let anyNetwork: URLSession
+    private let wifiNetwork: URLSession
     /// What new transfers fetch with: the Wi-Fi Only one waits for Wi-Fi rather than use mobile data.
     private var session: URLSession { wifiOnly ? wifiNetwork : anyNetwork }
-    @ObservationIgnored private var running: [String: (run: UUID, task: Task<Void, Never>, meter: DownloadMeter)] = [:]
-    @ObservationIgnored private var samples: [String: (date: Date, bytes: Int64)] = [:]
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var savedAt = Date.distantPast
+    private var running: [String: (run: UUID, task: Task<Void, Never>, meter: DownloadMeter)] = [:]
+    private var samples: [String: (date: Date, bytes: Int64)] = [:]
+    private var ticker: Task<Void, Never>?
+    private var savedAt = Date.distantPast
     /// The list's rows (`DownloadIndex`); nil keeps it in `downloads.json`.
-    @ObservationIgnored private var indexFile: Database?
-    @ObservationIgnored private let indexRows = DownloadIndex.List<DownloadItem>("downloads", id: \.id)
-    @ObservationIgnored private var indexByID: [String: Int] = [:]
-    @ObservationIgnored private var indexBySource: [SourceKey: Int] = [:]
-    @ObservationIgnored private var updatingProgress = false
+    private var indexFile: Database?
+    private let indexRows = DownloadIndex.List<DownloadItem>("downloads", id: \.id)
+    private var indexByID: [String: Int] = [:]
+    private var indexBySource: [SourceKey: Int] = [:]
+    private var updatingProgress = false
 
     private struct SourceKey: Hashable {
         let siteKey: String

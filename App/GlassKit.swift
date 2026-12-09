@@ -178,7 +178,7 @@ private struct MacChromeButton: ViewModifier {
                 .playerBarButton()
                 .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
         } else {
-            content.controlButton().buttonBorderShape(.circle).appControlSize(.large)
+            content.controlButton().compatButtonBorderShape(.roundedRectangle).appControlSize(.large)
         }
     }
 }
@@ -254,8 +254,10 @@ extension View {
         let base = background { DetailToolbarAppearance(scheme: scheme) }
         if #available(macOS 26, *) {
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar).scrollEdgeEffectStyle(.soft, for: .top)
-        } else {
+        } else if #available(macOS 15, *) {
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            base
         }
     }
 
@@ -277,8 +279,10 @@ extension View {
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollEdgeEffectHidden(underHero, for: .top)
-        } else {
+        } else if #available(macOS 15, *) {
             base.toolbarBackgroundVisibility(underHero ? .hidden : .automatic, for: .windowToolbar)
+        } else {
+            base
         }
     }
     #endif
@@ -307,7 +311,11 @@ extension View {
     /// so a drag on the scroll view stands in.
     @ViewBuilder func onScrollByHand(_ action: @escaping () -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
+            #if os(macOS)
+            self
+            #else
             onScrollPhaseChange { _, phase in if phase == .interacting { action() } }
+            #endif
         } else {
             #if os(tvOS)
             self
@@ -321,7 +329,11 @@ extension View {
     /// against its scroll view's.
     @ViewBuilder func onScrolledIntoView(threshold: Double, _ action: @escaping (Bool) -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
+            #if os(macOS)
+            self
+            #else
             onScrollVisibilityChange(threshold: threshold, action)
+            #endif
         } else {
             onGeometryChange(for: Bool.self) { geometry in
                 let own = CGRect(origin: .zero, size: geometry.size)
@@ -336,9 +348,9 @@ extension View {
     /// `searchFocused`; before iOS 18 a search field can't be focused from code, so it keeps the viewer's focus.
     @ViewBuilder func searchFieldFocused(_ focused: FocusState<Bool>.Binding) -> some View {
         #if os(macOS)
-        searchFocused(focused)
+        if #available(macOS 15, *) { searchFocused(focused) } else { self }
         #else
-        if #available(iOS 18, *) { searchFocused(focused) } else { self }
+        if #available(iOS 18, macOS 15, *) { searchFocused(focused) } else { self }
         #endif
     }
     #endif
@@ -356,11 +368,16 @@ extension View {
 
     /// The breathing symbol effect; iOS 17 and tvOS 17 have no breathe, so the symbol pulses instead.
     @ViewBuilder func breathingSymbol() -> some View {
-        if #available(iOS 18, tvOS 18, *) {
+        #if os(macOS)
+        if #available(macOS 15, *) { symbolEffect(.breathe, options: .repeat(.periodic(delay: 2.5))) }
+        else { self }
+        #else
+        if #available(iOS 18, tvOS 18, macOS 15, *) {
             symbolEffect(.breathe, options: .repeat(.periodic(delay: 2.5)))
         } else {
             symbolEffect(.pulse, options: .repeating.speed(0.4))
         }
+        #endif
     }
 }
 
@@ -581,7 +598,10 @@ private struct DetailToolbarAppearance: NSViewRepresentable {
 extension Color {
     /// `mix(with:by:)`; before iOS 18 and tvOS 18 a plain blend in sRGB.
     func blend(with other: Color, by fraction: Double) -> Color {
-        if #available(iOS 18, tvOS 18, *) { return mix(with: other, by: fraction) }
+        if #available(iOS 18, tvOS 18, macOS 15, *) { return mix(with: other, by: fraction) }
+        #if os(macOS)
+        guard #available(macOS 14, *) else { return self }
+        #endif
         let environment = EnvironmentValues()
         let from = resolve(in: environment), to = other.resolve(in: environment)
         // Resolved components are linear; blending gamma-encoded values looks closer to mix's perceptual default.
@@ -752,7 +772,7 @@ extension View {
     /// A cover with captions under it. On Apple TV it takes Discover's focus: the cover itself lifts with the
     /// system's Liquid Glass rim and parallax (the first image in the label, rounded by `shape`) while the captions
     /// stay; there is no plate around the card. Covers inside use `posterClip`, as a clip would cut the rim off.
-    @ViewBuilder func cardButton(_ shape: ButtonBorderShape = .roundedRectangle(radius: 12)) -> some View {
+    @ViewBuilder func cardButton(_ shape: ButtonBorderShape = .roundedRectangle) -> some View {
         #if os(tvOS)
         modifier(TVCardButton(shape: shape))
         #else
@@ -853,7 +873,7 @@ private struct TVCardButton: ViewModifier {
     let shape: ButtonBorderShape
     @State private var cover: CGFloat = 0
     func body(content: Content) -> some View {
-        content.buttonStyle(.borderless).buttonBorderShape(shape)
+        content.buttonStyle(.borderless).compatButtonBorderShape(shape)
             .environment(\.inCardButton, true).environment(\.cardCoverHeight, cover)
             .onPreferenceChange(CardCoverHeightKey.self) { cover = $0 }
     }
@@ -969,7 +989,7 @@ struct LiftButtonStyle: ButtonStyle {
                 .onHover { hovering = $0 }
                 #endif
                 #if os(macOS)
-                .pointerStyle(.link)
+                // pointerStyle 需要 macOS 15；舊系統保留原視圖。
                 #endif
         }
     }
@@ -1110,7 +1130,7 @@ struct ChipRow<Content: View>: View {
     var body: some View {
         #if os(tvOS)
         // Unclipped so a focused chip's lift and glow aren't cut at the row's ends.
-        ScrollView(.horizontal, showsIndicators: false) { content.padding(.vertical, 8) }.scrollClipDisabled()
+        ScrollView(.horizontal, showsIndicators: false) { content.padding(.vertical, 8) }.compatScrollClipDisabled()
         #else
         // Room inside the strip's clip for the glass chips' edges and hover growth, given back
         // outside so the first chip still lines up with the page.
@@ -1704,7 +1724,7 @@ struct PosterCard: View {
                             if let row = Int(exactly: proxy.frame(in: .named(PosterTitleRows.space)).minY.rounded()) {
                                 Color.clear.preference(key: PosterTitleRows.self, value: [row: proxy.size.height])
                                     .onAppear { titleRow = row }
-                                    .onChange(of: row) { _, row in titleRow = row }
+                                    .compatOnChange(of: row) { _, row in titleRow = row }
                             }
                         }
                     }
@@ -2042,7 +2062,7 @@ extension View {
         #elseif os(macOS)
         modifier(MacChromeButton())
         #else
-        controlButton().buttonBorderShape(.circle).appControlSize(.large)
+        controlButton().compatButtonBorderShape(.circle).appControlSize(.large)
         #endif
     }
 
@@ -2210,8 +2230,17 @@ extension View {
         searchable(text: text, placement: placement, prompt: Text(prompt))
         #else
         if let isPresented {
+            #if os(macOS)
+            if #available(macOS 14, *) {
+                searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt))
+                    .searchFieldWidth()
+            } else {
+                searchable(text: text, prompt: Text(prompt))
+            }
+            #else
             searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()
+            #endif
         } else {
             searchable(text: text, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()

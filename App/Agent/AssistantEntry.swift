@@ -16,7 +16,7 @@ extension View {
 
 private struct AssistantEntry: ViewModifier {
     let section: AppSection
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     #if os(macOS)
     private let isMac = true
@@ -57,7 +57,7 @@ private struct AssistantEntry: ViewModifier {
 #if !os(tvOS)
 /// The toolbar's sparkles: opens and closes the panel. ⌘⇧A on the Mac.
 struct AssistantToolbarButton: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     var body: some View {
         Button { assistant.toggle() } label: {
             Label(L10n.text("Assistant"), systemImage: "sparkles")
@@ -82,7 +82,7 @@ extension View {
 private struct AssistantPushedPage: ViewModifier {
     /// Optional: the Mac's player window carries the Store but not the assistant, and a page pushed in one of its sheets
     /// (the subtitle search's Subtitle Sources) stopped the app with "No Observable object of type AssistantController" (#4539).
-    @Environment(AssistantController.self) private var assistant: AssistantController?
+    @Environment(\.assistantController) private var assistant
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     #if os(macOS)
     private let isMac = true
@@ -105,12 +105,12 @@ private struct AssistantPushedPage: ViewModifier {
 extension View {
     /// The panel as the Mac's inspector, beside the page.
     fileprivate func assistantInspector(enabled: Bool, assistant: AssistantController) -> some View {
-        inspector(isPresented: Binding(get: { enabled && assistant.isOpen }, set: { assistant.isOpen = $0 })) {
+        compatInspector(isPresented: Binding(get: { enabled && assistant.isOpen }, set: { assistant.isOpen = $0 })) {
             AssistantPanel()
                 // Result cards are a wide horizontal strip. Without this, their ideal width becomes the inspector's
                 // minimum and AppKit loops on Update Constraints in Window when a search fills the panel.
                 .frame(minWidth: 0, maxWidth: .infinity)
-                .inspectorColumnWidth(min: 320, ideal: 380, max: 560)
+                .compatInspectorColumnWidth(min: 320, ideal: 380, max: 560)
         }
     }
 }
@@ -119,7 +119,7 @@ extension View {
 #if os(tvOS)
 /// Apple TV's round button at the top of Watch Now and Discover, as Discover's search button is.
 struct AssistantTVButton: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     var body: some View {
         if enabled { button }
@@ -137,8 +137,8 @@ struct AssistantTVButton: View {
 #endif
 
 private struct AssistantHost: ViewModifier {
-    @Environment(AssistantController.self) private var assistant
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var assistant: AssistantController
+    @EnvironmentObject private var store: Store
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -146,7 +146,6 @@ private struct AssistantHost: ViewModifier {
     #endif
 
     func body(content: Content) -> some View {
-        @Bindable var assistant = assistant
         #if os(iOS)
         // iPad: a 400 pt panel. It docks beside the page when the page keeps room for its own layout (landscape),
         // and floats over it otherwise (portrait, Split View). iPhone: the whole width.
@@ -197,7 +196,7 @@ private struct AssistantHost: ViewModifier {
         content
             .onAppear { assistant.attach(store) }
             .fullScreenCover(isPresented: Binding(get: { enabled && assistant.isOpen }, set: { assistant.isOpen = $0 })) {
-                AssistantTVPage().environment(assistant).environment(store)
+                AssistantTVPage().environmentObject(assistant).environmentObject(store)
             }
         #endif
     }
@@ -301,7 +300,7 @@ private struct AssistantEdgeSwipe: UIViewRepresentable {
 /// Clear Conversation on Apple TV: the first press asks (the row says so for a few seconds), the second clears. A
 /// dialog would be the usual way, but SwiftUI dialogs on pushed tvOS pages never finish presenting (#272).
 struct AssistantTVClearRow: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @State private var armed = false
     var body: some View {
         TVSettingsAction(title: L10n.text(armed ? "Press Again to Clear" : "Clear Conversation"), destructive: true) {
@@ -318,7 +317,7 @@ struct AssistantTVClearRow: View {
 
 /// The page's round Clear button: the first press arms it (it widens to say so), a second within four seconds clears.
 struct AssistantTVClearButton: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @State private var armed = false
     var body: some View {
         Button { if armed { armed = false; assistant.clear() } else { armed = true } } label: {
@@ -344,10 +343,9 @@ struct AssistantTVClearButton: View {
 }
 
 struct AssistantTVPage: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @Namespace private var scope
     var body: some View {
-        @Bindable var assistant = assistant
         NavigationStack {
             // One column, as the chat on iPhone: a slim header (who's talking, and the page's two buttons) over the
             // conversation. A column of its own on the left only took width from the chat.

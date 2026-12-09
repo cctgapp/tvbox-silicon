@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 
@@ -6,7 +7,7 @@ import TVCore
 // actions are in the bar at the top of the list and in a picked row's long-press menu, where the remote is.
 
 /// The songs picked on one list, and what the list is, which decides what Remove means.
-@MainActor @Observable final class MusicSongPicker {
+@MainActor final class MusicSongPicker: ObservableObject {
     enum Context: Equatable {
         /// One of the listener's playlists: Remove takes songs out of it, and they can move to another.
         case playlist(String)
@@ -19,8 +20,8 @@ import TVCore
     }
 
     let context: Context
-    private(set) var active = false
-    private(set) var ids: Set<String> = []
+    @Published private(set) var active = false
+    @Published private(set) var ids: Set<String> = []
 
     init(_ context: Context) { self.context = context }
 
@@ -59,15 +60,15 @@ struct MusicPickMark: View {
         Image(systemName: on ? "checkmark.circle.fill" : "circle")
             .font(.system(size: MusicLayout.pickMark, weight: .regular))
             .foregroundStyle(on ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.tertiary))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .accessibilityHidden(true)
     }
 }
 
 /// What can be done with the picked songs, as buttons and menus: the bar's, and a picked row's long press on Apple TV.
 struct MusicPickerActions: View {
-    @Environment(Store.self) private var store
-    let picker: MusicSongPicker
+    @EnvironmentObject private var store: Store
+    @ObservedObject var picker: MusicSongPicker
     /// The list's songs in its order.
     let tracks: [MusicTrack]
 
@@ -148,7 +149,7 @@ struct MusicPickerActions: View {
 /// The bar a list shows in edit mode: how many are picked, Select All, Done, and the actions. Along the bottom on iPhone
 /// and iPad, along the top on the Mac (its player bar is at the bottom), and at the head of the list on Apple TV.
 struct MusicPickerBar: View {
-    let picker: MusicSongPicker
+    @ObservedObject var picker: MusicSongPicker
     let tracks: [MusicTrack]
 
     var body: some View {
@@ -238,12 +239,12 @@ extension View {
         safeAreaInset(edge: .top, spacing: 0) {
             if picker.active { MusicPickerBar(picker: picker, tracks: tracks) }
         }
-        .onChange(of: tracks.map(\.id)) { picker.keep(tracks) }
+        .compatOnChange(of: tracks.map(\.id)) { picker.keep(tracks) }
         #else
         safeAreaInset(edge: .bottom, spacing: 0) {
             if picker.active { MusicPickerBar(picker: picker, tracks: tracks) }
         }
-        .onChange(of: tracks.map(\.id)) { picker.keep(tracks) }
+        .compatOnChange(of: tracks.map(\.id)) { picker.keep(tracks) }
         #endif
     }
 }

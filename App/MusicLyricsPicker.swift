@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @MainActor struct MusicLyricsPicker: View {
     private enum Source: Hashable { case platforms, ttml }
 
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var source = Source.platforms
     @State private var query = ""
@@ -132,8 +132,7 @@ import UniformTypeIdentifiers
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: [UTType(filenameExtension: "ttml", conformingTo: .xml) ?? .xml, .xml],
                       allowsMultipleSelection: false,
-                      onCompletion: importFile,
-                      onCancellation: { choosingFile = false; importSongID = nil })
+                      onCompletion: importFile)
         .alert(L10n.text("Unable to Import Lyrics"), isPresented: $importFailed) {
             Button(L10n.text("OK"), role: .cancel) {}
         } message: {
@@ -144,8 +143,8 @@ import UniformTypeIdentifiers
             // Returning from a full-screen document picker must not reset an import already in flight.
             if !initialized { initialized = true; resetForSong() }
         }
-        .onChange(of: music.track?.id) { _, _ in resetForSong() }
-        .onChange(of: source) { _, _ in
+        .compatOnChange(of: music.track?.id) { _, _ in resetForSong() }
+        .compatOnChange(of: source) { _, _ in
             cancelRequests()
             if source == .platforms { search() }
         }

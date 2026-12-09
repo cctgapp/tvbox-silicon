@@ -1,4 +1,5 @@
 import CoreText
+import Combine
 import SwiftUI
 import TVCore
 #if os(macOS)
@@ -85,9 +86,19 @@ extension Color {
 extension MusicLyricsColor {
     /// The colour a colour well picked, in sRGB.
     init?(_ color: Color) {
-        let resolved = color.resolve(in: EnvironmentValues())
+        let source: CGColor
+        #if os(macOS)
+        if #available(macOS 14, *) {
+            source = color.resolve(in: EnvironmentValues()).cgColor
+        } else {
+            guard let convertedColor = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+            source = convertedColor.cgColor
+        }
+        #else
+        source = color.resolve(in: EnvironmentValues()).cgColor
+        #endif
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let converted = resolved.cgColor.converted(to: space, intent: .defaultIntent, options: nil),
+              let converted = source.converted(to: space, intent: .defaultIntent, options: nil),
               let parts = converted.components, parts.count >= 3 else { return nil }
         self.init(red: Double(parts[0]), green: Double(parts[1]), blue: Double(parts[2]), alpha: Double(converted.alpha))
     }
@@ -95,17 +106,17 @@ extension MusicLyricsColor {
 
 /// The listener's lyrics options, read by every lyrics view: one copy, so a change in Music Settings shows at once in
 /// whatever is on screen, including the preview beside it. Saved as it changes.
-@MainActor @Observable final class MusicLyricsLook {
+@MainActor final class MusicLyricsLook: ObservableObject {
     static let shared = MusicLyricsLook()
 
-    var appearance: MusicLyricsAppearance {
+    @Published var appearance: MusicLyricsAppearance {
         didSet {
             guard appearance != oldValue else { return }
             appearance.save()
             if appearance.font != oldValue.font { face.prepare() }
         }
     }
-    var floating: MusicFloatingLyricsSettings {
+    @Published var floating: MusicFloatingLyricsSettings {
         didSet { if floating != oldValue { floating.save() } }
     }
 

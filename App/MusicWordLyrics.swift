@@ -1,6 +1,9 @@
 import CoreText
 import SwiftUI
 import TVCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// A singer's side is independent of text direction: CoreText still sweeps Hebrew/Arabic right to left.
 enum MusicLyricAlignment: Hashable {
@@ -190,12 +193,27 @@ struct MusicLyricText: View {
     private func canvas(time: Double, active: Bool) -> some View {
         Canvas { context, _ in
             guard let drawing else { return }
-            let resolved = color.resolve(in: context.environment)
-            let idle = dim?.resolve(in: context.environment).cgColor
-            let sweep = highlight?.resolve(in: context.environment).cgColor
+            let resolved: CGColor
+            let idle: CGColor?
+            let sweep: CGColor?
+            #if os(macOS)
+            if #available(macOS 14, *) {
+                resolved = color.resolve(in: context.environment).cgColor
+                idle = dim?.resolve(in: context.environment).cgColor
+                sweep = highlight?.resolve(in: context.environment).cgColor
+            } else {
+                resolved = NSColor(color).cgColor
+                idle = dim.map { NSColor($0).cgColor }
+                sweep = highlight.map { NSColor($0).cgColor }
+            }
+            #else
+            resolved = color.resolve(in: context.environment).cgColor
+            idle = dim?.resolve(in: context.environment).cgColor
+            sweep = highlight?.resolve(in: context.environment).cgColor
+            #endif
             context.withCGContext { cg in
                 drawing.draw(in: cg, time: time, active: active,
-                             color: resolved.cgColor, dim: idle, sweep: sweep, reduceMotion: reduceMotion)
+                             color: resolved, dim: idle, sweep: sweep, reduceMotion: reduceMotion)
             }
         }
     }

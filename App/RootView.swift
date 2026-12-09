@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import TVCore
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
@@ -52,9 +53,9 @@ enum TVBack {
 #endif
 
 struct RootView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
+    @EnvironmentObject private var announcements: Announcements
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -139,7 +140,7 @@ struct RootView: View {
         return busy
     }
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         Group {
             #if os(macOS)
             NavigationSplitView(columnVisibility: $columns) {
@@ -159,13 +160,13 @@ struct RootView: View {
             // The assistant's inspector belongs to the window, beside every page: on the detail stack it was only
             // drawn beside the root page, and with it open the stack stopped showing pages pushed past the second.
             .assistantHost()
-            .onChange(of: store.section) {
+            .compatOnChange(of: store.section) {
                 // Editing ends first. Send Feedback puts the cursor in its message, and on macOS 15 its page stayed over the
                 // section picked in the sidebar, which showed only after Back (#3692; macOS 26 pops it either way).
                 NSApp.keyWindow?.makeFirstResponder(nil)
                 // Each section keeps its own stack now, so switching sections no longer clears it.
             }
-            .onChange(of: store.hidesSidebar) { _, hide in
+            .compatOnChange(of: store.hidesSidebar) { _, hide in
                 if hide { columnsBefore = columns }
                 withAnimation(.smooth(duration: 0.3)) { columns = hide ? .detailOnly : columnsBefore }
             }
@@ -174,12 +175,12 @@ struct RootView: View {
             }
             .background { NowPlayingWindowChrome(active: hidesToolbar, store: store) }
             .background { MusicMiniPlayerTrigger() }
-            .onChange(of: store.music.presentsPlayer && store.music.track != nil) { _, show in
+            .compatOnChange(of: store.music.presentsPlayer && store.music.track != nil) { _, show in
                 // Hiding the toolbar moves the page under it. The player slides up over the window
                 // first and the toolbar goes once it is covered; closing brings the toolbar back
                 // before the player slides away.
                 if show {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.92)) { nowPlayingShown = true } completion: {
+                    compatWithAnimation(.spring(response: 0.45, dampingFraction: 0.92)) { nowPlayingShown = true } completion: {
                         if nowPlayingShown { hidesToolbar = true }
                     }
                 } else {
@@ -193,7 +194,7 @@ struct RootView: View {
             platformTabs.assistantHost()
             #endif
         }
-        .onChange(of: store.section) { _, section in
+        .compatOnChange(of: store.section) { _, section in
             if section != .search { store.searchModel.suspend() }
         }
         // A Baidu or Aliyun line waiting for its plugin's sign-in code to be scanned.
@@ -206,7 +207,7 @@ struct RootView: View {
         // A video and a song never play over each other. The song stops rather than pausing, so its strip
         // doesn't stay over the video and every page after it (#289); where it was stays saved, and
         // Music's Continue Playing picks it up.
-        .onChange(of: store.playing) { _, channel in if channel != nil { store.music.stop() } }
+        .compatOnChange(of: store.playing) { _, channel in if channel != nil { store.music.stop() } }
         .modifier(PlayerPresentation(playing: $store.playing))
         #if os(tvOS) || os(macOS)
         // What another device sent, while it opens.
@@ -569,7 +570,7 @@ extension EnvironmentValues {
 /// selected. One the phone keeps in More is pushed onto the page's own stack, so Back returns to the page: selecting it
 /// moved the app to the More tab with the section on top, and Back from there landed on More's list (#700).
 @MainActor struct SectionOpener: DynamicProperty {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.sectionsInMore) private var inMore
     func callAsFunction(_ section: AppSection) {
@@ -608,7 +609,7 @@ struct PlayerSlot: Identifiable {
 #endif
 
 private struct PlayerPresentation: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var playing: Channel?
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -625,7 +626,7 @@ private struct PlayerPresentation: ViewModifier {
                                               set: { if $0 == nil, !store.playsInWatchPage(playing) { playing = nil } })) {
             // Handed in: the iPad app on a Mac presents a full-screen cover without the presenter's environment
             // objects, and every video stopped the app there ("No Observable object of type Store found").
-            PlaybackView(channel: $0.channel).environment(store)
+            PlaybackView(channel: $0.channel).environmentObject(store)
             #if os(iOS)
             // The standalone cover sits outside the main tab controller on iOS 17/18 (#3070).
                 .background { HoldTabBarHidden(usesPresentingTabBar: true) }
@@ -638,8 +639,8 @@ private struct PlayerPresentation: ViewModifier {
 #if os(macOS)
 /// Content-first sidebar: grouped rows, neutral selection, and ⌘1–⌘8 to switch sections.
 private struct MacSidebar: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
     /// The section on screen was chosen again: setting the same section changes nothing, so the pushed pages stayed.
     let reselect: () -> Void
     private var groups: [(title: String, items: [AppSection])] {
@@ -812,8 +813,8 @@ extension EnvironmentValues {
 /// A tab's stack. Its path is owned by RootView's `SectionPaths`, not by this view's `@State`: `TabView`
 /// rebuilds its pages when the tab set changes, which dropped the path on the way back from a video.
 private struct RouteStack<Root: View>: View {
-    @Environment(Store.self) private var store
-    @Bindable var stack: RoutePath
+    @EnvironmentObject private var store: Store
+    @ObservedObject var stack: RoutePath
     /// The tab's section, whose pages the assistant opens here (`agentPages`).
     private let section: AppSection
     private let root: Root
@@ -827,14 +828,14 @@ private struct RouteStack<Root: View>: View {
             .environment(\.openRoute, stack.opener)
             .agentPages(accepts: { [section] in $0 == section }) { stack.path.append($0) }
             // A search for a video shows its results, not a page left pushed on Search's stack (`Store.videoSearches`).
-            .onChange(of: store.videoSearches) { if section == .search { stack.path = NavigationPath() } }
+            .compatOnChange(of: store.videoSearches) { if section == .search { stack.path = NavigationPath() } }
     }
 }
 
 /// A stack's path, and the one `openRoute` that pushes onto it for the stack's whole life.
-@MainActor @Observable fileprivate final class RoutePath {
-    var path = NavigationPath()
-    @ObservationIgnored private(set) lazy var opener = RouteOpener { [weak self] in self?.path.append($0) }
+@MainActor fileprivate final class RoutePath: ObservableObject {
+    @Published var path = NavigationPath()
+    private(set) lazy var opener = RouteOpener { [weak self] in self?.path.append($0) }
 }
 
 /// Every section's navigation path, kept in RootView so switching tabs does not throw away the pages left on

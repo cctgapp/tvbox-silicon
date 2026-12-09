@@ -2,14 +2,14 @@
 import CryptoKit
 import Foundation
 import Network
-import Observation
+import Combine
 import Security
 
 /// OpenAI's "Sign in with ChatGPT" for open-source apps (developers.openai.com/siwc/token-sharing-open-source): the
 /// viewer signs in in a browser, the answer comes back to a listener on 127.0.0.1:1455, and the tokens it gives call
 /// the Responses API on the viewer's ChatGPT plan. Tokens stay in the Keychain; nothing here is logged but statuses
 /// and error codes. Not on Apple TV, which has no browser.
-@MainActor @Observable public final class ChatGPTSignIn {
+@MainActor public final class ChatGPTSignIn: ObservableObject {
     public enum Status: Equatable, Sendable {
         case signedOut
         case signedIn(email: String)
@@ -40,21 +40,21 @@ import Security
     nonisolated static let clientIDKey = "assistant.chatGPT.clientID"
     nonisolated static let credentialsAccount = "chatgpt credentials"
 
-    public private(set) var status: Status = .signedOut
-    public private(set) var isSigningIn = false
+    @Published public private(set) var status: Status = .signedOut
+    @Published public private(set) var isSigningIn = false
 
-    @ObservationIgnored private let endpoints: Endpoints
-    @ObservationIgnored private let secrets: any AgentSecretStore
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let session: URLSession
-    @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private var credentials: Credentials?
-    @ObservationIgnored private var refreshing: Task<Credentials, Error>?
-    @ObservationIgnored private var discovery: Discovery?
-    @ObservationIgnored private var listener: LoopbackListener?
-    @ObservationIgnored private var attempt = 0
+    private let endpoints: Endpoints
+    private let secrets: any AgentSecretStore
+    private let defaults: UserDefaults
+    private let session: URLSession
+    private let now: @Sendable () -> Date
+    private var credentials: Credentials?
+    private var refreshing: Task<Credentials, Error>?
+    private var discovery: Discovery?
+    private var listener: LoopbackListener?
+    private var attempt = 0
     /// The attempt `cancelSignIn()` last stopped.
-    @ObservationIgnored private var cancelled = 0
+    private var cancelled = 0
 
     public init(endpoints: Endpoints = .openAI, secrets: any AgentSecretStore = AgentKeychain(), defaults: UserDefaults = .standard,
                 session: URLSession = .shared, now: @escaping @Sendable () -> Date = { Date() }) {

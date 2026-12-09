@@ -5,7 +5,7 @@ import TVCore
 /// on top decides what a source the subscription adds later does: searched too (leave out the unticked ones), or not
 /// until it is ticked (search only the ticked ones). Each change is saved at once.
 struct SearchSourcesEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// Groups opened, by group id. Every group starts folded (#3870): a subscription can list dozens of sources in each,
     /// and open lists buried the groups below the first; each header still shows how many of its sources are ticked.
@@ -181,7 +181,7 @@ struct SearchSourcesEditor: View {
                                 .accessibilityIdentifier("search.sources.none")
                         }
                         .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
+                        .compatCapsuleButtonBorder()
                         .controlSize(.small)
                         filterField
                     }
@@ -216,7 +216,7 @@ struct SearchSourcesEditor: View {
             Spacer(minLength: 8)
             Button { dismiss() } label: { Text(L10n.text("Done")).fontWeight(.semibold).padding(.horizontal, 6) }
                 .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .compatCapsuleButtonBorder()
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("search.sources.done")

@@ -9,7 +9,7 @@ struct PlayerChannelsButton<Label: View>: View {
     let session: PlaybackSession
     @Binding var isPresented: Bool
     @ViewBuilder let label: () -> Label
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if PlayerChannelsSheet.offered(for: channel, session: session, in: store) {
@@ -33,7 +33,7 @@ extension View {
 struct PlayerChannelsSheet: View {
     let channel: Channel
     let session: PlaybackSession
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var group: String?
     /// The viewer chose a channel here: the sheet closes once it plays.
@@ -52,7 +52,7 @@ struct PlayerChannelsSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .environment(store.guide(for: playing))
+                .environmentObject(LiveGuideHolder(store.guide(for: playing)))
                 .navigationTitle(store.lineup(for: playing)?.title ?? playing.name)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -68,7 +68,7 @@ struct PlayerChannelsSheet: View {
         #else
         .frame(minWidth: 520, idealWidth: 620, minHeight: 460, idealHeight: 560)
         #endif
-        .onChange(of: store.playing) { _, _ in if picked { dismiss() } }
+        .compatOnChange(of: store.playing) { _, _ in if picked { dismiss() } }
     }
 
     private var content: some View {
@@ -100,7 +100,7 @@ struct PlayerChannelsSheet: View {
                                         selection: "\(session.line)") { id in
                                 if let index = Int(id) { session.choose(line: index) }
                             }
-                            .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+                            .compatContentMargins(.horizontal, 16, for: .scrollContent).compatScrollClipDisabled()
                             .padding(.horizontal, -16)
                         }
                     }
@@ -108,7 +108,7 @@ struct PlayerChannelsSheet: View {
                         SourceStrip(items: groups.map { .init(id: $0, name: $0.isEmpty ? L10n.text("Ungrouped") : $0) }, selection: shown) {
                             group = $0
                         }
-                        .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+                        .compatContentMargins(.horizontal, 16, for: .scrollContent).compatScrollClipDisabled()
                         .padding(.horizontal, -16)
                     }
                 }
@@ -122,7 +122,7 @@ struct PlayerChannelsSheet: View {
                     .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 4)
                 }
                 .onAppear { proxy.scrollTo(playing.id, anchor: .center) }
-                .onChange(of: shown) { _, _ in
+                .compatOnChange(of: shown) { _, _ in
                     if items.contains(where: { $0.id == playing.id }) { proxy.scrollTo(playing.id, anchor: .center) }
                     else if let first = items.first { proxy.scrollTo(first.id, anchor: .top) }
                 }
@@ -163,7 +163,7 @@ struct PlayerGuideButton<Label: View>: View {
     let channel: Channel
     @Binding var isPresented: Bool
     @ViewBuilder let label: () -> Label
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if PlayerGuideSheet.offered(for: channel, in: store) {
@@ -180,7 +180,7 @@ struct PlayerGuideButton<Label: View>: View {
 struct PlayerBackToLiveButton<Label: View>: View {
     let channel: Channel
     @ViewBuilder let label: () -> Label
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     @MainActor static func offered(for channel: Channel, in store: Store) -> Bool {
         channel.replay != nil && store.liveChannel(for: channel) != nil
@@ -207,7 +207,7 @@ extension View {
 struct PlayerGuideSheet: View {
     let channel: Channel
     let session: PlaybackSession
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
 
     static let symbol = "calendar"
@@ -248,7 +248,7 @@ struct PlayerGuideSheet: View {
         .frame(minWidth: 520, idealWidth: 620, minHeight: 460, idealHeight: 560)
         #endif
         // A program picked here, or live again: the sheet makes way for the picture.
-        .onChange(of: store.playing) { _, _ in dismiss() }
+        .compatOnChange(of: store.playing) { _, _ in dismiss() }
     }
 }
 
@@ -259,7 +259,7 @@ private struct PlayerGuideList: View {
     let playing: Channel
     /// The line playing, whose catchup template replays when it has one.
     let line: Int
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var day: Date?
     /// A per-channel address's answer for the day shown; an XMLTV guide's schedule is read as it loads.
     @State private var fetched: (request: ScheduleRequest, programmes: [Programme])?
@@ -318,7 +318,7 @@ private struct PlayerGuideList: View {
                             selection: Self.key(request.day)) { id in
                     day = days.first { Self.key($0) == id }; expired = false
                 }
-                .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+                .compatContentMargins(.horizontal, 16).compatScrollClipDisabled()
                 .padding(.top, 12).padding(.bottom, 4)
             }
             TimelineView(.everyMinute) { context in list(at: context.date) }

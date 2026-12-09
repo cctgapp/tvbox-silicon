@@ -405,8 +405,21 @@ struct BreathingField: View {
     @State private var clockTime: Double = 0
 
     var body: some View {
+        #if os(macOS)
+        if #available(macOS 14, *) {
+            renderedPattern
+        } else {
+            Rectangle().fill(Color.primary.opacity(0.08))
+        }
+        #else
+        renderedPattern
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private var renderedPattern: some View {
         let tuning = self.tuning ?? .current(pattern)
-        GeometryReader { proxy in
+        return GeometryReader { proxy in
             let box = CGSize(width: proxy.size.width / shrink, height: proxy.size.height / shrink)
             let scale = DotTuning.frameScale(box.width)
             let grid = HeroDotGrid(box: box, pitch: Float(tuning.pitch * scale), noiseScale: Float(tuning.noiseScale * scale))
@@ -421,7 +434,7 @@ struct BreathingField: View {
                     .scaleEffect(shrink, anchor: .topLeading)
             }
         }
-        .onChange(of: tuning.breathing) { old, _ in
+        .compatOnChange(of: tuning.breathing) { old, _ in
             let now = Date()
             clockTime += now.timeIntervalSince(clock) * old
             clock = now
@@ -441,12 +454,22 @@ struct DotLeave: ViewModifier {
     let duration: TimeInterval
     let tuning: DotTuning
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         // The design's curve, as on the heroes: fast in, a long settle.
         let eased = Float(HeroCoverLook.ease(progress)), kind = Float(reveal.index)
         let seconds = Float(progress * duration), on = progress > 0
         let pitch = Float(tuning.pitch), noise = Float(tuning.noiseScale)
-        return content.visualEffect { view, proxy in
+        #if os(macOS)
+        if #available(macOS 14, *) { rendered(content, eased: eased, kind: kind, seconds: seconds, pitch: pitch, noise: noise, on: on) }
+        else { content }
+        #else
+        rendered(content, eased: eased, kind: kind, seconds: seconds, pitch: pitch, noise: noise, on: on)
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private func rendered(_ content: Content, eased: Float, kind: Float, seconds: Float, pitch: Float, noise: Float, on: Bool) -> some View {
+        content.visualEffect { view, proxy in
             let frame = Float(DotTuning.frameScale(proxy.size.width))
             return view.layerEffect(ShaderLibrary.dotLeave(.float2(proxy.size), .float(eased), .float(kind), .float(seconds),
                                                            .float(pitch * frame), .float(noise * frame)),
@@ -497,7 +520,7 @@ struct PlaybackWaitLayer<Start: View, Stall: View>: View {
             }
             if let waiting, !waiting.starting { stall(waiting).transition(.opacity) }
         }
-        .onChange(of: starting, initial: true) { _, now in
+        .compatOnChange(of: starting, initial: true) { _, now in
             if now {
                 kept = waiting
                 leftAt = nil

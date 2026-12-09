@@ -25,25 +25,38 @@ struct WidgetCards: View {
     private var columns: Int { portrait ? 4 : 2 }
 
     var body: some View {
-        switch family {
-        case .systemMedium:
+#if os(macOS)
+        if #available(macOS 14, *), WidgetMetrics.isExtraLarge(family) {
+            extraLarge
+        } else {
+            regular
+        }
+#else
+        if WidgetMetrics.isExtraLarge(family) { extraLarge } else { regular }
+#endif
+    }
+
+    private var extraLarge: some View {
+        HStack(spacing: 14) {
+            if let first = items.first { hero(first) }
+            VStack(spacing: 12) {
+                let across = portrait ? 3 : 2
+                ForEach(0..<2, id: \.self) { line in
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(0..<across, id: \.self) { card(1 + line * across + $0, fills: true, detail: true) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder private var regular: some View {
+        if family == .systemMedium {
             HStack(alignment: .top, spacing: portrait ? 10 : 12) {
                 ForEach(0..<columns, id: \.self) { card($0, fills: true, detail: portrait) }
             }
-        case .systemExtraLarge:
-            HStack(spacing: 14) {
-                if let first = items.first { hero(first) }
-                VStack(spacing: 12) {
-                    let across = portrait ? 3 : 2
-                    ForEach(0..<2, id: \.self) { line in
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach(0..<across, id: \.self) { card(1 + line * across + $0, fills: true, detail: true) }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            }
-        default:
+        } else {
             VStack(spacing: 12) {
                 if let first = items.first { hero(first) }
                 if items.count > 1 {

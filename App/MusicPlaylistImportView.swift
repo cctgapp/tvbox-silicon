@@ -8,9 +8,9 @@ import TVCore
 /// The page: what to import, then the review.
 struct MusicPlaylistImportView: View {
     var initialText = ""
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var text = ""
-    @State private var session = MusicPlaylistImportSession()
+    @StateObject private var session = MusicPlaylistImportSession()
     @State private var filter: MusicImportMatchState?
     @State private var name = ""
     @State private var saving = false
@@ -52,17 +52,17 @@ struct MusicPlaylistImportView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
         .onPlayPauseCommand { store.music.toggle() }
-        .onChange(of: focusTarget) { _, target in
+        .compatOnChange(of: focusTarget) { _, target in
             Task { try? await Task.sleep(for: .milliseconds(150)); focus = target }
         }
         #endif
         #if DEBUG
-        .navigationDestination(item: $qaChoice) { MusicImportChoiceView(id: $0, session: session) }
+        .compatNavigationDestination(item: $qaChoice) { MusicImportChoiceView(id: $0, session: session) }
         #endif
         .task {
             guard !started else { return }
@@ -130,7 +130,7 @@ struct MusicPlaylistImportView: View {
                     Spacer(minLength: 0)
                     if text.isEmpty {
                         PasteButton(payloadType: String.self) { strings in if let pasted = strings.first { text = pasted } }
-                            .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).appControlSize(.small)
+                            .labelStyle(.titleAndIcon).compatCapsuleButtonBorderShape().appControlSize(.small)
                     } else {
                         Button { text = "" } label: { Label(L10n.text("Clear"), systemImage: "xmark.circle") }
                             .buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -232,7 +232,7 @@ struct MusicPlaylistImportView: View {
                     Button { session.cancel() } label: { Label(L10n.text("Stop"), systemImage: "stop.fill").padding(.horizontal, 6) }.controlButton()
                         .focused($focus, equals: .stop)
                 } else {
-                    Button { session = MusicPlaylistImportSession(); filter = nil; name = "" } label: {
+                    Button { session.reset(); filter = nil; name = "" } label: {
                         Label(L10n.text("Start Over"), systemImage: "arrow.counterclockwise").padding(.horizontal, 6)
                     }
                     .controlButton()
@@ -342,7 +342,7 @@ struct MusicPlaylistImportView: View {
                 .controlButton(prominent: true)
                 .focused($focus, equals: .open)
                 Button {
-                    saved = nil; text = ""; session = MusicPlaylistImportSession(); filter = nil
+                    saved = nil; text = ""; session.reset(); filter = nil
                 } label: { Label(L10n.text("Import Another"), systemImage: "plus").padding(.horizontal, 8) }
                 .controlButton()
             }
@@ -357,7 +357,7 @@ struct MusicPlaylistImportView: View {
 /// the mark beside it puts the song in or leaves it out.
 private struct MusicImportRow: View {
     let item: MusicPlaylistImportSession.Item
-    let session: MusicPlaylistImportSession
+    @ObservedObject var session: MusicPlaylistImportSession
     let matching: Bool
 
     static func name(_ state: MusicImportMatchState) -> String {
@@ -466,7 +466,7 @@ private struct MusicImportRow: View {
 /// A song's match, and the other songs found for it: pick one, or put the song in or leave it out.
 struct MusicImportChoiceView: View {
     let id: Int
-    let session: MusicPlaylistImportSession
+    @ObservedObject var session: MusicPlaylistImportSession
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -515,7 +515,7 @@ struct MusicImportChoiceView: View {
         .screenBackdrop()
         .screenTitle(session.items.indices.contains(id) ? session.items[id].song.title : "")
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
     }
 

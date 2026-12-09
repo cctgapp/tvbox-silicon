@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -151,37 +152,37 @@ private protocol EnhancementEngine: AnyObject, Sendable {
 }
 
 /// One per playback session: follows the player's item and owns the layer the surfaces show.
-@MainActor @Observable final class VideoEnhancer {
+@MainActor final class VideoEnhancer: ObservableObject {
     /// What is on screen now: processed frames drawn over AVKit's picture.
-    private(set) var status = VideoEnhancementStatus()
+    @Published private(set) var status = VideoEnhancementStatus()
     /// A line for logs and QA: the processors running, frame counts and timing.
-    private(set) var summary = "off"
-    @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
-    @ObservationIgnored private weak var player: AVPlayer?
-    @ObservationIgnored private weak var surface: EnhancedVideoSurface.SurfaceView?
-    @ObservationIgnored private var engine: (any EnhancementEngine)?
-    @ObservationIgnored private var item: AVPlayerItem?
-    @ObservationIgnored private var output: AVPlayerItemVideoOutput?
-    @ObservationIgnored private var inspectedItem: AVPlayerItem?
-    @ObservationIgnored private var inspectingHDR: Task<Void, Never>?
-    @ObservationIgnored private var sourceHDR: Bool?
-    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
-    @ObservationIgnored private var jumpObserver: NSObjectProtocol?
-    @ObservationIgnored private var options = VideoEnhancementOptions()
-    @ObservationIgnored private var displaySize = CGSize.zero
+    @Published private(set) var summary = "off"
+    let layer = AVSampleBufferDisplayLayer()
+    private weak var player: AVPlayer?
+    private weak var surface: EnhancedVideoSurface.SurfaceView?
+    private var engine: (any EnhancementEngine)?
+    private var item: AVPlayerItem?
+    private var output: AVPlayerItemVideoOutput?
+    private var inspectedItem: AVPlayerItem?
+    private var inspectingHDR: Task<Void, Never>?
+    private var sourceHDR: Bool?
+    private var itemObservation: NSKeyValueObservation?
+    private var jumpObserver: NSObjectProtocol?
+    private var options = VideoEnhancementOptions()
+    private var displaySize = CGSize.zero
     /// The frames' format, for asking the TV for a display mode.
-    @ObservationIgnored private var format: CMFormatDescription?
-    @ObservationIgnored private var announced: String?
-    @ObservationIgnored private var displayState = ""
+    private var format: CMFormatDescription?
+    private var announced: String?
+    private var displayState = ""
     /// Called when what the screen should do changes: smoothing, its rate, or the first known format.
-    @ObservationIgnored var onDisplayChange: (() -> Void)?
+    var onDisplayChange: (() -> Void)?
     /// True while Picture in Picture owns the video: the floating window shows AVPlayer's own layer, so the
     /// enhancement surface steps aside instead of drawing a second picture or running ML frames off screen (#2318, #1847).
-    @ObservationIgnored var suspended = false { didSet { if suspended != oldValue { refresh() } } }
+    var suspended = false { didSet { if suspended != oldValue { refresh() } } }
 
     /// The rate converted frames ask the screen for, fixed once known: the measured rate wobbles in its last digits,
     /// and every change would switch the TV's mode again.
-    @ObservationIgnored private var convertedRate: Double?
+    private var convertedRate: Double?
 
     /// Smoothed frames need the screen at `rate`, and frames made HDR need an HDR mode at the video's own rate;
     /// nil when the screen should follow the video as usual.

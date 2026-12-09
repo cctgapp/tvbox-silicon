@@ -10,7 +10,7 @@ import PhotosUI
 /// requests, their account ID for pull requests, the ways they sign in, Sign Out and Delete Account. On Apple TV the
 /// card takes the left column.
 struct AccountView: View {
-    @State private var accounts = AccountStore.shared
+    @StateObject private var accounts = AccountStore.shared
     @State private var error: String?
     @State private var notice: String?
     @State private var code = ""
@@ -832,7 +832,7 @@ struct AccountHeaderRow: View {
 #endif
 
 struct AccountSettingsRow: View {
-    @State private var accounts = AccountStore.shared
+    @StateObject private var accounts = AccountStore.shared
     var body: some View {
         Group {
             #if os(tvOS)

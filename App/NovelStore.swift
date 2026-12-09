@@ -1,32 +1,33 @@
 import SwiftUI
+import Combine
 import TVCore
 
 /// The Novels section's state: subscribed Legado book source lists, the bookshelf and the reader's settings.
-@MainActor @Observable final class NovelStore {
+@MainActor final class NovelStore: ObservableObject {
     static let shared = NovelStore()
 
-    private(set) var lists: [NovelSourceList] = NovelSources.shared.lists
+    @Published private(set) var lists: [NovelSourceList] = NovelSources.shared.lists
     /// Lists a page of lists offered, to add one by one in Book Sources.
-    private(set) var offers: [NovelSourceOffer] = NovelSources.shared.offers
-    private(set) var sources: [NovelSource] = NovelSources.shared.all
-    private(set) var enabledKeys: Set<String> = Set(NovelSources.shared.enabled.map(\.key))
-    private(set) var shelf: [NovelLibrary.ShelfBook] = NovelLibrary.distinct(NovelLibrary.load("shelf.json", as: [NovelLibrary.ShelfBook].self) ?? [])
+    @Published private(set) var offers: [NovelSourceOffer] = NovelSources.shared.offers
+    @Published private(set) var sources: [NovelSource] = NovelSources.shared.all
+    @Published private(set) var enabledKeys: Set<String> = Set(NovelSources.shared.enabled.map(\.key))
+    @Published private(set) var shelf: [NovelLibrary.ShelfBook] = NovelLibrary.distinct(NovelLibrary.load("shelf.json", as: [NovelLibrary.ShelfBook].self) ?? [])
     /// What the last search found, kept while the app runs so Back to the search shows it again.
-    var lastSearch: (keyword: String, hits: [NovelSearchHit]) = ("", [])
+    @Published var lastSearch: (keyword: String, hits: [NovelSearchHit]) = ("", [])
     /// What a change-source search found for each book title, kept while the app runs so reopening the picker after
     /// picking an unusable source reuses it instead of searching again (#2971).
-    var sourceAlternatives: [String: [NovelBook]] = [:]
+    @Published var sourceAlternatives: [String: [NovelBook]] = [:]
     /// The group search is limited to (nil: every source that is on). Big lists hold thousands of sources.
-    var searchGroup: String? {
+    @Published var searchGroup: String? {
         didSet { UserDefaults.standard.set(searchGroup, forKey: "novel.searchGroup"); recomputeScope() }
     }
     /// What a novel search matches: the title, or the author (#2974).
-    var searchDimension: NovelSearchDimension = NovelSearchDimension(rawValue: UserDefaults.standard.string(forKey: "novel.searchDimension") ?? "") ?? .title {
+    @Published var searchDimension: NovelSearchDimension = NovelSearchDimension(rawValue: UserDefaults.standard.string(forKey: "novel.searchDimension") ?? "") ?? .title {
         didSet { UserDefaults.standard.set(searchDimension.rawValue, forKey: "novel.searchDimension") }
     }
     /// Search only the source the section is currently exploring (#2873): the picker cannot list every source
     /// (big lists hold thousands), but the one being browsed is the one the viewer wants to search in.
-    var searchSourceKey: String? {
+    @Published var searchSourceKey: String? {
         didSet { UserDefaults.standard.set(searchSourceKey, forKey: "novel.searchSourceKey"); recomputeScope() }
     }
     /// The source a "current source" search asks: the one being explored, when it is searchable.
@@ -36,50 +37,50 @@ import TVCore
         currentExplore.flatMap { explore in searchable.first { $0.key == explore.key } }
     }
     /// The source whose explore page the section shows.
-    var exploreSource: String? {
+    @Published var exploreSource: String? {
         didSet { UserDefaults.standard.set(exploreSource, forKey: "novel.exploreSource"); recomputeExplore() }
     }
-    var exploreRevisions: [String: Int] = [:]
+    @Published var exploreRevisions: [String: Int] = [:]
 
     // Reader settings.
-    var fontSize: Double { didSet { UserDefaults.standard.set(fontSize, forKey: "novel.fontSize") } }
+    @Published var fontSize: Double { didSet { UserDefaults.standard.set(fontSize, forKey: "novel.fontSize") } }
     /// Line pitch as a multiple of the font size.
-    var lineHeight: Double { didSet { UserDefaults.standard.set(lineHeight, forKey: "novel.lineHeight") } }
-    var autoAdvancePagesPerMinute: Double { didSet { UserDefaults.standard.set(autoAdvancePagesPerMinute, forKey: "novel.autoAdvancePagesPerMinute") } }
+    @Published var lineHeight: Double { didSet { UserDefaults.standard.set(lineHeight, forKey: "novel.lineHeight") } }
+    @Published var autoAdvancePagesPerMinute: Double { didSet { UserDefaults.standard.set(autoAdvancePagesPerMinute, forKey: "novel.autoAdvancePagesPerMinute") } }
     /// Space at the sides of the page, in points.
-    var margin: Double { didSet { UserDefaults.standard.set(margin, forKey: "novel.margin") } }
-    var font: NovelFontChoice { didSet { UserDefaults.standard.set(font.rawValue, forKey: "novel.font") } }
-    var theme: NovelTheme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "novel.theme") } }
+    @Published var margin: Double { didSet { UserDefaults.standard.set(margin, forKey: "novel.margin") } }
+    @Published var font: NovelFontChoice { didSet { UserDefaults.standard.set(font.rawValue, forKey: "novel.font") } }
+    @Published var theme: NovelTheme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "novel.theme") } }
     /// The theme to follow when Automatic turns to dark (#3230); nil keeps `theme` for both halves of the day.
-    var darkTheme: NovelTheme? {
+    @Published var darkTheme: NovelTheme? {
         didSet {
             if let darkTheme { UserDefaults.standard.set(darkTheme.rawValue, forKey: "novel.darkTheme") }
             else { UserDefaults.standard.removeObject(forKey: "novel.darkTheme") }
         }
     }
-    var appearance: NovelAppearance { didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "novel.appearance") } }
-    var pageTurn: NovelPageTurn { didSet { UserDefaults.standard.set(pageTurn.rawValue, forKey: "novel.pageTurn") } }
+    @Published var appearance: NovelAppearance { didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "novel.appearance") } }
+    @Published var pageTurn: NovelPageTurn { didSet { UserDefaults.standard.set(pageTurn.rawValue, forKey: "novel.pageTurn") } }
     /// Space after each paragraph as a multiple of the font size (#1430).
-    var paragraphSpacing: Double { didSet { UserDefaults.standard.set(paragraphSpacing, forKey: "novel.paragraphSpacing") } }
+    @Published var paragraphSpacing: Double { didSet { UserDefaults.standard.set(paragraphSpacing, forKey: "novel.paragraphSpacing") } }
     /// Space above and below the text, in points, on top of the bands for the title and the page count (#1430).
-    var verticalMargin: Double { didSet { UserDefaults.standard.set(verticalMargin, forKey: "novel.verticalMargin") } }
+    @Published var verticalMargin: Double { didSet { UserDefaults.standard.set(verticalMargin, forKey: "novel.verticalMargin") } }
     /// iPhone and iPad: pages turn with a curl as in Books (仿真翻页, #1437/#1452) instead of sliding.
-    var curl: Bool { didSet { UserDefaults.standard.set(curl, forKey: "novel.curl") } }
+    @Published var curl: Bool { didSet { UserDefaults.standard.set(curl, forKey: "novel.curl") } }
     /// A tap in the outer zones turns a page (#3175): in scroll mode the top and bottom 30%, in
     /// pages mode the left and right 30%. Off, a tap only shows or hides the chrome, so a tap near
     /// the top or bottom never jumps a page by mistake.
-    var tapToTurn: Bool { didSet { UserDefaults.standard.set(tapToTurn, forKey: "novel.tapToTurn") } }
+    @Published var tapToTurn: Bool { didSet { UserDefaults.standard.set(tapToTurn, forKey: "novel.tapToTurn") } }
     /// The script chapters are shown in (#1007).
-    var script: NovelScript { didSet { UserDefaults.standard.set(script.rawValue, forKey: "novel.script") } }
+    @Published var script: NovelScript { didSet { UserDefaults.standard.set(script.rawValue, forKey: "novel.script") } }
     /// How strongly the background picture shows through the page colour (#1265).
-    var backgroundOpacity: Double { didSet { UserDefaults.standard.set(backgroundOpacity, forKey: "novel.backgroundOpacity") } }
+    @Published var backgroundOpacity: Double { didSet { UserDefaults.standard.set(backgroundOpacity, forKey: "novel.backgroundOpacity") } }
     /// The text colour set apart from the theme (#3204); `.theme` follows the theme.
-    var textColor: NovelTextColor { didSet { UserDefaults.standard.set(textColor.rawValue, forKey: "novel.textColor") } }
+    @Published var textColor: NovelTextColor { didSet { UserDefaults.standard.set(textColor.rawValue, forKey: "novel.textColor") } }
     /// The page colour set apart from the theme (#3231); `.theme` follows the theme.
-    var pageColor: NovelPageColor { didSet { UserDefaults.standard.set(pageColor.rawValue, forKey: "novel.pageColor") } }
+    @Published var pageColor: NovelPageColor { didSet { UserDefaults.standard.set(pageColor.rawValue, forKey: "novel.pageColor") } }
     /// The picture behind the page, decoded off the main thread when the reader first opens; nil when none is set.
-    private(set) var backgroundImage: CGImage?
-    @ObservationIgnored private var backgroundLoaded = false
+    @Published private(set) var backgroundImage: CGImage?
+    private var backgroundLoaded = false
 
     static let lineHeightRange: ClosedRange<Double> = 1.3...2.4
     static let autoAdvanceRange: ClosedRange<Double> = 2...20
@@ -199,15 +200,15 @@ import TVCore
         currentExplore = explorable.first { $0.key == exploreSource } ?? explorable.first
     }
 
-    private(set) var enabledSources: [NovelSource] = []
-    private(set) var searchable: [NovelSource] = []
-    private(set) var explorable: [NovelSource] = []
+    @Published private(set) var enabledSources: [NovelSource] = []
+    @Published private(set) var searchable: [NovelSource] = []
+    @Published private(set) var explorable: [NovelSource] = []
     /// The sources a search asks: the switched-on ones, in the chosen group.
-    private(set) var searchScope: [NovelSource] = []
+    @Published private(set) var searchScope: [NovelSource] = []
     /// The groups of the searchable sources, biggest first.
-    private(set) var searchGroups: [(name: String, count: Int)] = []
-    private(set) var currentExplore: NovelSource?
-    @ObservationIgnored private var names: [String: String] = [:]
+    @Published private(set) var searchGroups: [(name: String, count: Int)] = []
+    @Published private(set) var currentExplore: NovelSource?
+    private var names: [String: String] = [:]
     func name(of key: String) -> String { names[key] ?? URL(string: key)?.host() ?? key }
 
     // MARK: Lists and sources
@@ -627,7 +628,7 @@ struct NovelShelfRow<Item: Identifiable, Content: View>: View {
                 }
                 .padding(.horizontal, DiscoverLayout.gutter)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         #endif
     }

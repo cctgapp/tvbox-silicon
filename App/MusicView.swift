@@ -8,7 +8,7 @@ import UIKit
 /// found. With no search, the page offers to continue where listening stopped, then shelves of
 /// charts, playlists and new albums as Discover has for video, then what played recently.
 struct MusicView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     /// The query Return was pressed for: its direct hit plays once the search knows it. Typing
     /// something else clears it.
@@ -16,7 +16,7 @@ struct MusicView: View {
     @State private var showsSettings = false
     /// Several songs found at once (#4486): added to a playlist, queued or liked together. Not on Apple TV, whose
     /// results sit under the keyboard; a song's long press adds it there.
-    @State private var picker = MusicSongPicker(.list)
+    @StateObject private var picker = MusicSongPicker(.list)
     /// The searches this open profile ran, newest first, so the page can offer them again (#1362).
     @AppStorage("musicSearchHistory", store: Profiles.shared.currentDefaults) private var historyData = Data()
     #if DEBUG
@@ -82,7 +82,7 @@ struct MusicView: View {
         #if os(macOS)
         .searchBackButton(!search.query.isEmpty) { query = ""; search.clear() }
         #endif
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines) != autoPlayQuery { autoPlayQuery = nil }
             #if os(tvOS)
             // As in Global Search: typing only edits the query, and results change when it is
@@ -97,7 +97,7 @@ struct MusicView: View {
             remember(query)
             search.search(query, kind: Self.searchKind, immediately: true); playDirectHitIfReady()
         }
-        .onChange(of: search.busy) {
+        .compatOnChange(of: search.busy) {
             playDirectHitIfReady()
             #if DEBUG
             if !search.busy, UserDefaults.standard.bool(forKey: "qaMusicOpen"), qaOpened == nil { qaOpened = search.collections.first }
@@ -111,7 +111,7 @@ struct MusicView: View {
         #if DEBUG && os(tvOS)
         // `-qaNowPlayingTab 1` (with `-qaMusicPlay 1 -qaMusicStayOnPage 1`) moves to the sidebar's
         // Now Playing once the song is loaded, for screenshots.
-        .onChange(of: store.music.track != nil) { _, loaded in
+        .compatOnChange(of: store.music.track != nil) { _, loaded in
             if loaded, UserDefaults.standard.bool(forKey: "qaNowPlayingTab") { store.section = .nowPlaying }
         }
         #endif
@@ -125,7 +125,7 @@ struct MusicView: View {
         }
         #endif
         #if DEBUG
-        .navigationDestination(item: $qaPage) { page in
+        .compatNavigationDestination(item: $qaPage) { page in
             Group {
                 switch page {
                 case "artists": MusicLikedArtistsView()
@@ -145,10 +145,10 @@ struct MusicView: View {
             let demo = UserDefaults.standard.string(forKey: "qaImportDemo")
             if demo != nil || UserDefaults.standard.string(forKey: "qaImportText") != nil, qaImportPage == nil { qaImportPage = demo == "playlists" ? "playlists" : "import" }
         }
-        .navigationDestination(item: $qaImportPage) { page in
+        .compatNavigationDestination(item: $qaImportPage) { page in
             if page == "playlists" { MusicPlaylistsView() } else { MusicPlaylistImportView() }
         }
-        .navigationDestination(item: $qaOpened) {
+        .compatNavigationDestination(item: $qaOpened) {
             #if os(macOS)
             MusicCollectionView(collection: $0).musicBar()
             #else
@@ -157,8 +157,8 @@ struct MusicView: View {
         }
         #endif
         .musicPickerBar(picker, tracks: search.results)
-        .onChange(of: search.query) { picker.end() }
-        .onChange(of: search.kind) { picker.end() }
+        .compatOnChange(of: search.query) { picker.end() }
+        .compatOnChange(of: search.kind) { picker.end() }
         .musicPlayerInset()
         // What a lock in the Player Style menu means, once a locked style is picked there (#5373).
         .modifier(MusicSkinRefusalToast(picks: true))
@@ -394,7 +394,7 @@ enum MusicLayout {
 
 /// The Music page with nothing searched: continue listening, shelves to browse, and what played recently.
 private struct MusicHome: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let openSettings: () -> Void
 
     var body: some View {
@@ -492,7 +492,7 @@ private struct MusicHome: View {
 }
 
 private struct MusicContinueCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let point: MusicResumePoint
     let track: MusicTrack
 
@@ -519,7 +519,7 @@ private struct MusicContinueCard: View {
 }
 
 struct MusicTrackRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
     /// Its place in an album or playlist, shown instead of the cover.
     var number: Int?
@@ -637,7 +637,7 @@ struct MusicTrackRow: View {
 /// The heart at a song row's end (#3182, #5108): likes the song where it is listed, in charts, search results and every
 /// list, without opening its menu. Quiet until liked, then rose.
 struct MusicRowHeart: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
     /// Whether a song not liked shows its outline; a Mac table shows it only under the pointer.
     var revealed = true
@@ -655,7 +655,7 @@ struct MusicRowHeart: View {
             Image(systemName: on ? "heart.fill" : "heart")
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(on ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.tertiary))
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
                 .opacity(on || revealed ? 1 : 0)
                 .frame(width: side, height: MusicRowHeart.height)
                 .contentShape(.rect)
@@ -746,7 +746,7 @@ extension EnvironmentValues {
 /// Kuwo listed, finds it by an album search first.
 struct MusicTrackAlbumView: View {
     let track: MusicTrack
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var album: MusicCollection?
     @State private var searched = false
 
@@ -782,7 +782,7 @@ struct MusicTrackAlbumView: View {
 
 /// Likes an album or playlist, or unlikes it: Liked Albums & Playlists on the Music page keeps them (#720).
 struct MusicCollectionLikeButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let collection: MusicCollection
     /// Only the heart, for a row of round buttons, in a square this wide when given.
     var iconOnly = false
@@ -856,7 +856,7 @@ private struct MusicLikedCollectionsLink: View {
 
 /// Albums and playlists liked from their pages, newest first (#720). Unlike one from its menu, or on its page.
 struct MusicLikedCollectionsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("Liked Albums & Playlists") }
 
@@ -882,7 +882,7 @@ struct MusicLikedCollectionsView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -894,12 +894,12 @@ struct MusicLikedCollectionsView: View {
 /// An artist's songs (#1755): what searching the catalogs by the artist's name finds, the best known first.
 struct MusicArtistView: View {
     let name: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// Its own search, so the Music page keeps what was searched there. Made when the page first shows.
     @State private var search: MusicSearchModel?
     /// The artist in Apple Music's catalog: picture, notes, and which songs are their best known.
     @State private var apple: AppleMusicCatalog.Artist?
-    @State private var picker = MusicSongPicker(.list)
+    @StateObject private var picker = MusicSongPicker(.list)
 
     var body: some View {
         let tracks = AppleMusicCatalog.ranked(search?.results ?? [], top: apple?.topSongs ?? [])
@@ -942,7 +942,7 @@ struct MusicArtistView: View {
         .screenTitle(name)
         .musicPickerBar(picker, tracks: tracks)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -991,14 +991,14 @@ struct MusicArtistView: View {
 /// An album or playlist: its tracks, Play and Shuffle. Playing a track queues the whole list from it.
 struct MusicCollectionView: View {
     let collection: MusicCollection
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var tracks: [MusicTrack] = []
     @State private var loading = false
     @State private var error: String?
     /// The album in Apple Music's catalog, for its notes, release date and label.
     @State private var apple: AppleMusicCatalog.Album?
     /// Several songs at once (#4486): a chart's songs added to a playlist together.
-    @State private var picker = MusicSongPicker(.list)
+    @StateObject private var picker = MusicSongPicker(.list)
 
     static func details(_ collection: MusicCollection) -> String {
         [collection.subtitle, collection.trackCount.map { L10n.text("%lld songs", $0) }, collection.year, collection.platform.name]
@@ -1047,14 +1047,14 @@ struct MusicCollectionView: View {
         .musicPickerBar(picker, tracks: tracks)
         #if DEBUG
         // `-qaSelect <n>` picks the first n songs once they're loaded, for screenshots.
-        .onChange(of: tracks.count) {
+        .compatOnChange(of: tracks.count) {
             let count = UserDefaults.standard.integer(forKey: "qaSelect")
             if count > 0, !picker.active, !tracks.isEmpty { picker.begin(); for track in tracks.prefix(count) { picker.toggle(track) } }
         }
         #endif
         #if os(macOS)
         // The header already names it in large type.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -1170,7 +1170,7 @@ struct MusicLikedLink: View {
 /// The songs saved with Like, newest first, or sorted by title, artist or album and narrowed to one artist (#5536). Play,
 /// Shuffle and Add to Up Next treat what shows as one list, so liking songs is all it takes to build a playlist.
 struct MusicLikedView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("Liked Songs") }
     /// Narrows the list by title, artist or album (#1854); Play and Shuffle then take what shows.
@@ -1179,7 +1179,7 @@ struct MusicLikedView: View {
     @AppStorage("musicLikedOrder", store: Profiles.shared.currentDefaults) private var orderKey = MusicLikedOrder.added.rawValue
     /// The artist the list is narrowed to, by `MusicLikedArtist.key`.
     @State private var artist: String?
-    @State private var picker = MusicSongPicker(.liked)
+    @StateObject private var picker = MusicSongPicker(.liked)
 
     var body: some View {
         let liked = store.favorites.musicTracks
@@ -1227,7 +1227,7 @@ struct MusicLikedView: View {
         .screenTitle(Self.title)
         #if os(macOS)
         // The header names it in large type, as on the other Music pages.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         .musicPickerBar(picker, tracks: tracks)
@@ -1236,7 +1236,7 @@ struct MusicLikedView: View {
         #endif
         .task { await MusicLikedCovers.fill(store.favorites) }
         // An artist no longer among the liked songs isn't a filter any more.
-        .onChange(of: liked.count) {
+        .compatOnChange(of: liked.count) {
             if let artist, !liked.contains(where: { $0.artists.contains { MusicLikedArtist.key($0) == artist } }) { self.artist = nil }
         }
         #if DEBUG
@@ -1465,7 +1465,7 @@ private struct MusicLikedSearchBar: View {
 /// so a long history stops pushing the rest of the page down (#2004). The rows are the home's, each
 /// removable from its menu, and Clear empties the list as it always did.
 struct MusicRecentlyPlayedView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let library = store.music.library
@@ -1493,7 +1493,7 @@ struct MusicRecentlyPlayedView: View {
         .screenTitle(L10n.text("Recently Played"))
         #if os(macOS)
         // The section header names it, as on the other Music pages.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)

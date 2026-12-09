@@ -23,11 +23,11 @@ struct SubtitleStyleView: View {
 
     var body: some View {
         page
-            .onChange(of: primary) { _, new in if !adjusting { new.save(for: .primary) } }
-            .onChange(of: secondary) { _, new in if !adjusting { new.save(for: .secondary) } }
-            .onChange(of: adjusting) { _, now in if !now { selectedStyle.wrappedValue.save(for: slot) } }
-            .onChange(of: delay) { _, new in SubtitleDelay.save(new) }
-            .onChange(of: slot) { _, _ in
+            .compatOnChange(of: primary) { _, new in if !adjusting { new.save(for: .primary) } }
+            .compatOnChange(of: secondary) { _, new in if !adjusting { new.save(for: .secondary) } }
+            .compatOnChange(of: adjusting) { _, now in if !now { selectedStyle.wrappedValue.save(for: slot) } }
+            .compatOnChange(of: delay) { _, new in SubtitleDelay.save(new) }
+            .compatOnChange(of: slot) { _, _ in
                 // An unsaved secondary style still inherits the primary appearance. Read it when selected.
                 if slot == .secondary { secondary = SubtitleStyle.load(for: .secondary) }
             }
@@ -186,13 +186,11 @@ struct SubtitlePreview: View {
                     .subtitlePlacement(shown, in: CGRect(origin: .zero, size: size))
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .coordinateSpace(.named(Self.picture))
+            .coordinateSpace(name: Self.picture)
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        #if !os(tvOS)
-        .sensoryFeedback(.alignment, trigger: style.x == 0.5) { _, centred in centred && start != nil }
-        #endif
+
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.text("Subtitle Style"))
         .accessibilityValue(style.positionTitle)
@@ -653,7 +651,7 @@ private struct TVSubtitleStylePage: View {
                 .glassRowInsets()
                 .padding(.vertical, 40)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .tvFocusSection()
         }
         .padding(.horizontal, Layout.gutter)

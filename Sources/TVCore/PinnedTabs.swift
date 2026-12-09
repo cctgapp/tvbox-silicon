@@ -1,15 +1,15 @@
 import Foundation
-import Observation
+import Combine
 
 /// Category chips the viewer keeps at the front of their scrolling row: a long press on a chip pins it.
 /// Keys pair the row's owner — a source under its subscription, a live playlist, a live platform or a
 /// comic or book source — with the chip's id, so a pin on one row never moves another. A subscription
 /// source's owner scope is EpisodeSkipSettings', so `moveOrigin` follows an address change (#982).
-@MainActor @Observable public final class PinnedTabs {
-    private var keys: [String]
+@MainActor public final class PinnedTabs: ObservableObject {
+    @Published private var keys: [String]
     private let defaults: UserDefaults
     /// Called after the list changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         keys = defaults.stringArray(forKey: "pinnedTabs.v1") ?? []

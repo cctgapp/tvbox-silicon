@@ -1,6 +1,6 @@
 import Foundation
 import Network
-import Observation
+import Combine
 
 /// The subscription's `doh` provider the viewer picked (#3661), in force for the requests the app makes itself.
 ///
@@ -15,7 +15,7 @@ import Observation
 /// Required encryption is strict: with the provider unreachable, names don't resolve at all. So a provider is only put
 /// in force once it has answered a query, and it is off by default, as in TVBox players, where the configuration's
 /// list is only what the viewer may choose from. A VPN's or a DNS profile's own resolver still wins over it.
-@MainActor @Observable public final class EncryptedDNS {
+@MainActor public final class EncryptedDNS: ObservableObject {
     public static let shared = EncryptedDNS()
     public static let choiceKey = "dohProvider"
 
@@ -29,17 +29,17 @@ import Observation
         case unreachable(DohProvider)
     }
 
-    public private(set) var state: State = .off
+    @Published public private(set) var state: State = .off
     /// The chosen provider's address, kept across launches. Nil for system DNS.
-    public private(set) var choice: String?
+    @Published public private(set) var choice: String?
     /// The providers of the current subscription that can be used: DNS-over-HTTPS needs an https address.
-    public private(set) var providers: [DohProvider] = []
+    @Published public private(set) var providers: [DohProvider] = []
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let probe: @Sendable (DohProvider) async -> Bool
-    @ObservationIgnored private let apply: @MainActor (DohProvider?) -> Void
-    @ObservationIgnored private var applied: DohProvider?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private let defaults: UserDefaults
+    private let probe: @Sendable (DohProvider) async -> Bool
+    private let apply: @MainActor (DohProvider?) -> Void
+    private var applied: DohProvider?
+    private var task: Task<Void, Never>?
 
     public init(defaults: UserDefaults = .standard,
                 probe: @escaping @Sendable (DohProvider) async -> Bool = { await DohQuery.answers($0) },

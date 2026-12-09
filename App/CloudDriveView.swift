@@ -4,7 +4,7 @@ import TVCore
 import WebKit
 
 struct CloudDriveView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var accounts = CloudDriveAccounts()
     @State private var login: CloudProvider?
     /// Baidu and Aliyun sign in with a code to scan, as on Apple TV.
@@ -344,7 +344,7 @@ private struct CloudLoginBrowser: NSViewRepresentable {
 /// drive's own sign-in page, with the code for another phone as the alternative. Plugins read the
 /// saved sign-in on their next request.
 struct CloudDriveView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var accounts = CloudDriveAccounts()
     @State private var login: CloudProvider?
     @State private var error: String?
@@ -622,8 +622,13 @@ struct CloudCodeSignIn: View {
         if let drive = provider.qrDrive {
             CloudQRLoginView(drive: drive, signedIn: signedIn)
         } else {
-            ContentUnavailableView(provider.name, systemImage: provider.symbol,
-                                   description: Text(L10n.text("Signing in to %@ isn't available on this device yet.", provider.name)))
+            VStack(spacing: 12) {
+                Image(systemName: provider.symbol).font(.largeTitle).foregroundStyle(.secondary)
+                Text(provider.name).font(.headline)
+                Text(L10n.text("Signing in to %@ isn't available on this device yet.", provider.name))
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

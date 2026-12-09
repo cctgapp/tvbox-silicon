@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// How sure an import is that a catalog song is the playlist's song.
 public enum MusicImportMatchState: String, Sendable, Hashable, CaseIterable {
@@ -227,7 +227,7 @@ public actor MusicPlaylistMatcher {
 
 /// One import, from reading the link or list to the review: songs are matched a few at a time with progress, results
 /// reach the screen in batches, and Cancel stops it with what was matched kept.
-@MainActor @Observable public final class MusicPlaylistImportSession {
+@MainActor public final class MusicPlaylistImportSession: ObservableObject {
     public enum Phase: Equatable { case idle, reading, matching, finished, failed(String) }
 
     public struct Item: Identifiable, Hashable, Sendable {
@@ -238,18 +238,18 @@ public actor MusicPlaylistMatcher {
         public var id: Int { song.id }
     }
 
-    public private(set) var phase: Phase = .idle
-    public private(set) var playlist: MusicImportedPlaylist?
-    public private(set) var items: [Item] = []
+    @Published public private(set) var phase: Phase = .idle
+    @Published public private(set) var playlist: MusicImportedPlaylist?
+    @Published public private(set) var items: [Item] = []
     /// Songs judged so far.
-    public private(set) var done = 0
+    @Published public private(set) var done = 0
     /// Matching was stopped before every song was judged.
-    public private(set) var stopped = false
+    @Published public private(set) var stopped = false
 
     private let reader: MusicPlaylistReader
     private let matcher: MusicPlaylistMatcher
     /// Ended when the page goes away and the session with it: the task holds the session only weakly.
-    @ObservationIgnored nonisolated(unsafe) private var task: Task<Void, Never>?
+    nonisolated(unsafe) private var task: Task<Void, Never>?
     static let concurrency = 3
     static let flushInterval: Duration = .milliseconds(300)
 
@@ -300,6 +300,11 @@ public actor MusicPlaylistMatcher {
         case .matching: stopped = true; phase = .finished
         default: break
         }
+    }
+
+    public func reset() {
+        task?.cancel(); task = nil
+        phase = .idle; playlist = nil; items = []; done = 0; stopped = false
     }
 
     /// Matches `songs` a few at a time, handing results over in batches; `deliver` answers false once nobody listens.

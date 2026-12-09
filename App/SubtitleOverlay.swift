@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 import TVCore
 
@@ -6,63 +7,63 @@ import TVCore
 /// legible output that stops AVPlayer drawing them (its renderer keeps the system's box behind the letters whatever
 /// the item's text style rules say) and hands over the text of the cues as they come and go. Nothing runs between
 /// cues, and nothing at all while no subtitle is chosen.
-@MainActor @Observable final class SubtitleCues: NSObject, AVPlayerItemLegibleOutputPushDelegate {
-    private(set) var lines: [String] = []
+@MainActor final class SubtitleCues: NSObject, ObservableObject, AVPlayerItemLegibleOutputPushDelegate {
+    @Published private(set) var lines: [String] = []
     /// The picture's size, to place the lines on the picture rather than on the whole view.
-    private(set) var pictureSize: CGSize = .zero
-    private(set) var style: SubtitleStyle
-    @ObservationIgnored let slot: SubtitleStyle.Slot
+    @Published private(set) var pictureSize: CGSize = .zero
+    @Published private(set) var style: SubtitleStyle
+    let slot: SubtitleStyle.Slot
     /// How late the lines show (#599). 0 keeps AVPlayer's own timing.
-    private(set) var delay = SubtitleDelay.load()
+    @Published private(set) var delay = SubtitleDelay.load()
     /// What AVPlayer handed over, waiting for its turn while `delay` is on.
-    @ObservationIgnored private var schedule = SubtitleSchedule()
+    private var schedule = SubtitleSchedule()
     /// The playback time `advance(to:)` saw last: what is due there when the delay is turned off.
-    @ObservationIgnored private var lastAdvanced: Double?
+    private var lastAdvanced: Double?
     /// A subtitle file the app shows itself (`ExternalSubtitles`, #576), at the player's clock: while there is one,
     /// what AVPlayer hands over is ignored (its own subtitles are off then).
-    private(set) var document: SubtitleDocument?
+    @Published private(set) var document: SubtitleDocument?
     /// A second independent renderer, advanced by the same player clock and drawn by every player surface.
-    @ObservationIgnored var secondary: SubtitleCues?
-    private(set) var secondaryTrackID: String?
-    @ObservationIgnored private var secondaryText: ((Int64) -> [String])?
+    var secondary: SubtitleCues?
+    @Published private(set) var secondaryTrackID: String?
+    private var secondaryText: ((Int64) -> [String])?
     /// The repackaged track drawn here (`showSecondaryTrack`), for its cues ahead and its styled renderer.
-    @ObservationIgnored private var secondaryTrack: SecondaryTrack?
+    private var secondaryTrack: SecondaryTrack?
     /// The assistant translating what this renderer draws (`AssistantSubtitles`): a file, or a repackaged text track.
-    @ObservationIgnored private var translator: LiveSubtitleTranslator?
+    private var translator: LiveSubtitleTranslator?
     /// Translate with Assistant is on for this slot; it applies to whatever file or track is drawn here.
-    private(set) var translates: Bool
+    @Published private(set) var translates: Bool
     /// What the translation is doing, for the menu.
-    private(set) var translationState: LiveSubtitleTranslator.State?
+    @Published private(set) var translationState: LiveSubtitleTranslator.State?
     /// The video's name, which the model is told.
-    @ObservationIgnored var videoTitle: () -> String? = { nil }
+    var videoTitle: () -> String? = { nil }
     /// Whether what is drawn here can be translated: a file, or a repackaged text track whose cues are at hand.
     var canTranslate: Bool { document != nil || (secondaryTrackID != nil && secondaryTrack?.window != nil) }
-    @ObservationIgnored var timing = SubtitleTiming() {
+    var timing = SubtitleTiming() {
         didSet { if let lastAdvanced, document != nil || secondaryTrackID != nil { advance(to: lastAdvanced) } }
     }
     /// Refreshes menu checkmarks when AVKit or automatic restoration changes the selected track.
-    @ObservationIgnored var mediaSelectionChanged: () -> Void = {}
+    var mediaSelectionChanged: () -> Void = {}
     /// Runs when one of the item's own subtitles is chosen while a file shows: the file makes way.
-    @ObservationIgnored var nativeChosen: () -> Void = {}
+    var nativeChosen: () -> Void = {}
     /// ASS/SSA the app draws itself through libass (#576 M3): a chosen ASS file, or the item's own ASS track of a
     /// repackaged Matroska file. While it shows, `lines` stays empty.
-    @ObservationIgnored let styled = StyledSubtitles()
+    let styled = StyledSubtitles()
     /// Whether the player's clock must tick for the subtitles (`advance`): a file or styled subtitles show.
     var needsClock: Bool { document != nil || styled.isActive || secondaryTrackID != nil || secondary?.needsClock == true }
     /// Runs when `needsClock` may have changed without a file being chosen (an ASS track came or went).
-    @ObservationIgnored var clockChanged: () -> Void = {}
+    var clockChanged: () -> Void = {}
     /// Whether the item's ASS tracks were looked for since it began to play.
-    @ObservationIgnored private var lookedForStyled = false
+    private var lookedForStyled = false
     /// AVPlayer draws the subtitles itself while the picture is somewhere the app's overlay isn't: Picture in Picture.
-    var native = false {
+    @Published var native = false {
         didSet {
             guard native != oldValue else { return }
             for output in outputs.allObjects { output.suppressesPlayerRendering = !native }
         }
     }
-    @ObservationIgnored private let outputs = NSHashTable<AVPlayerItemLegibleOutput>.weakObjects()
-    @ObservationIgnored private weak var item: AVPlayerItem?
-    @ObservationIgnored private var sizeObservation: NSKeyValueObservation?
+    private let outputs = NSHashTable<AVPlayerItemLegibleOutput>.weakObjects()
+    private weak var item: AVPlayerItem?
+    private var sizeObservation: NSKeyValueObservation?
 
     init(slot: SubtitleStyle.Slot = .primary) {
         self.slot = slot
@@ -513,7 +514,7 @@ extension View {
             let gain = style.clamped.hdrBrightness
             colorMultiply(Color(.sRGBLinear, red: gain, green: gain, blue: gain))
                 .drawingGroup(opaque: false, colorMode: .extendedLinear)
-                .allowedDynamicRange(.high)
+                .compatAllowedDynamicRangeHigh()
         } else { self }
     }
 
@@ -559,7 +560,7 @@ extension View {
 }
 
 /// The item's audio tracks and subtitles, for the options menu.
-@MainActor @Observable final class MediaTracks {
+@MainActor final class MediaTracks: ObservableObject {
     struct Group {
         let group: AVMediaSelectionGroup
         let options: [AVMediaSelectionOption]
@@ -588,11 +589,11 @@ extension View {
         }
         func name(_ option: AVMediaSelectionOption) -> String { names[option] ?? option.displayName }
     }
-    private(set) var audio: Group?
-    private(set) var legible: Group?
+    @Published private(set) var audio: Group?
+    @Published private(set) var legible: Group?
     /// Bumped by a selection, so the menus show the new choice.
-    private var revision = 0
-    @ObservationIgnored private weak var item: AVPlayerItem?
+    @Published private var revision = 0
+    private weak var item: AVPlayerItem?
 
     func follow(_ item: AVPlayerItem?) {
         self.item = item

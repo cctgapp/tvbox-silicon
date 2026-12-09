@@ -36,7 +36,7 @@ struct MobilePlayerView: View {
     /// On a watch page: Full Screen, or back to the page.
     var toggleFullScreen: (() -> Void)? = nil
 
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -129,7 +129,7 @@ struct MobilePlayerView: View {
                 set: { frozenOpacity = $0; session.catalogDanmaku.opacity = $0 })
     }
     /// Devices with Yingxia open, for the Play On button; and the one the video was sent to.
-    @State private var tvBrowser = PlayOnBrowser()
+    @StateObject private var tvBrowser = PlayOnBrowser()
     @State private var playingOn: String?
 
     /// Stops the TV and carries on here from where it reached (#749).
@@ -415,7 +415,7 @@ struct MobilePlayerView: View {
         // the status bar above it.
         .statusBarHidden(!inline)
         // A failure, or a watch page's player back from full screen, has controls to reach.
-        .onChange(of: session.error != nil || inline) { _, unlock in if unlock { setLocked(false) } }
+        .compatOnChange(of: session.error != nil || inline) { _, unlock in if unlock { setLocked(false) } }
         .modifier(MobilePlayerKeyboard(enabled: keyboardEnabled, canPlay: showsTransport,
                                        canSeek: seekable, canBoost: boosts && !holding, item: clock.item.map(ObjectIdentifier.init),
                                        action: keyboardAction))
@@ -442,12 +442,12 @@ struct MobilePlayerView: View {
         #endif
         .sheet(isPresented: $showsDanmakuList) {
             DanmakuListView(player: session.player, comments: session.danmaku) { showsDanmakuList = false }
-                .danmakuListPresentation().environment(store)
+                .danmakuListPresentation().environmentObject(store)
         }
         .sheet(isPresented: $showsDanmakuSettings) {
-            CatalogDanmakuSettingsView(model: session.catalogDanmaku, channelName: channel.name).playerSheet().environment(store)
+            CatalogDanmakuSettingsView(model: session.catalogDanmaku, channelName: channel.name).playerSheet().environmentObject(store)
         }
-        .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environment(store) }
+        .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environmentObject(store) }
         .sheet(isPresented: $showsSubtitleSettings) { SubtitleSettingsSheet() }
         // A sheet or prompt over the player holds the controls, as the seek bar does while held (#2341).
         .onChange(of: presentationOpen) { _, open in hold(open) }
@@ -932,7 +932,7 @@ struct MobilePlayerView: View {
             // in a player that seemed frozen (#729, #731).
             HStack(spacing: 8) {
                 Image(systemName: locked ? "lock.fill" : "lock.open.fill").font(.playerGlyph).frame(width: 24, height: 24)
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                 if locked { Text(L10n.text("Unlock Controls")).font(.subheadline.weight(.semibold)).fixedSize() }
             }
         }
@@ -1546,7 +1546,7 @@ struct MobilePlayerView: View {
             }
             Button { session.togglePlayback() } label: {
                 // Swapped as the music player's is.
-                Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
+                Image(systemName: session.paused ? "play.fill" : "pause.fill").compatSymbolReplaceTransition()
             }
                 .buttonStyle(PlayerCircleStyle(size: inline ? 50 : 68))
                 .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
@@ -2006,10 +2006,12 @@ struct SeekBar<Accessory: View>: View {
             if drag == nil && !sliding { accessory().frame(height: Self.timeRow).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.15), value: drag == nil && !sliding)
+        #if !os(macOS)
         .sensoryFeedback(.selection, trigger: fineness)
         // The handle taken hold of, then a tick at each chapter and at either end (#1600): nothing while it only slides.
         .sensoryFeedback(trigger: drag != nil) { _, held in held ? .impact(flexibility: .soft, intensity: 0.6) : nil }
         .sensoryFeedback(.selection, trigger: ticks)
+        #endif
     }
 
     /// How often the playing bar is drawn: each time its handle moves about half a point, at most 60 times a second, and
@@ -2592,7 +2594,7 @@ struct PlayerStatusBadge: View {
     static let macKey = "player.mac.showsTimeAndBattery"
     /// In the buttons' glass capsule, or bare on the title's row.
     var grouped = true
-    @State private var battery = PlayerBattery()
+    @StateObject private var battery = PlayerBattery()
     @StoredSetting(BatteryPercentage.key) private var showsPercentage = false
 
     var body: some View {
@@ -2687,13 +2689,13 @@ struct PlayerStatusCorner: View {
 private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesChanged")
 #endif
 
-@MainActor @Observable final class PlayerBattery {
+@MainActor final class PlayerBattery: ObservableObject {
     /// 0 to 1; nil where the device has no battery to report.
-    private(set) var level: Double?
-    private(set) var charging = false
+    @Published private(set) var level: Double?
+    @Published private(set) var charging = false
     #if os(iOS)
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var watching = false
+    private var observers: [NSObjectProtocol] = []
+    private var watching = false
     /// The controls' readout and the corner's (#3061) can show at once: the first one on turns the device's battery
     /// monitoring on, and only the last one off turns it off again (if it was off before).
     private static var watchers = 0
@@ -2737,8 +2739,8 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
     }
     #else
     /// A Mac's internal battery from IOKit's power sources (#3327); a Mac without one shows the time alone.
-    @ObservationIgnored private var source: CFRunLoopSource?
-    @ObservationIgnored private var observer: NSObjectProtocol?
+    private var source: CFRunLoopSource?
+    private var observer: NSObjectProtocol?
 
     func start() {
         guard source == nil else { return }
@@ -2810,9 +2812,9 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
         get { avKit.observation }
         set { avKit.observation = newValue }
     }
-    @ObservationIgnored private let avKit = AVKitParts()
+    private let avKit = AVKitParts()
     /// Settings › Playback › Picture in Picture: off, leaving the app doesn't start it.
-    @ObservationIgnored var startsWhenLeaving = PictureInPicturePreference.startsWhenLeaving() {
+    var startsWhenLeaving = PictureInPicturePreference.startsWhenLeaving() {
         didSet {
             controller?.canStartPictureInPictureAutomaticallyFromInline = startsWhenLeaving
             applyPreference()
@@ -3101,20 +3103,20 @@ private final class AVKitParts: @unchecked Sendable {
 #if !os(tvOS)
 
 /// The playing item's position and duration, four times a second while it plays.
-@MainActor @Observable final class PlayerClock {
-    private(set) var position: Double = 0
+@MainActor final class PlayerClock: ObservableObject {
+    @Published private(set) var position: Double = 0
     /// Zero until the item has a finite duration.
-    private(set) var duration: Double = 0
-    private(set) var item: AVPlayerItem?
+    @Published private(set) var duration: Double = 0
+    @Published private(set) var item: AVPlayerItem?
     /// Where the seek bar is held, until the precise seek it ends with lands.
-    private(set) var scrubbing: Double?
+    @Published private(set) var scrubbing: Double?
     /// Where the loaded part around the position ends: the seek bar shows it ahead of the played part (#900).
-    private(set) var buffered: Double = 0
-    @ObservationIgnored private weak var player: AVPlayer?
-    @ObservationIgnored private var token: Any?
+    @Published private(set) var buffered: Double = 0
+    private weak var player: AVPlayer?
+    private var token: Any?
     /// The item's loaded ranges, which grow while it is paused too.
-    @ObservationIgnored private var loading: NSKeyValueObservation?
-    @ObservationIgnored private var durationObservation: NSKeyValueObservation?
+    private var loading: NSKeyValueObservation?
+    private var durationObservation: NSKeyValueObservation?
 
     func attach(_ player: AVPlayer) {
         detach()
@@ -3144,33 +3146,33 @@ private final class AVKitParts: @unchecked Sendable {
 
     /// The frame the seek bar shows above its handle while dragged; nil until one is made, or where none can be.
     private(set) var preview: CGImage?
-    @ObservationIgnored private var generator: AVAssetImageGenerator?
-    @ObservationIgnored private var generatorItem: ObjectIdentifier?
+    private var generator: AVAssetImageGenerator?
+    private var generatorItem: ObjectIdentifier?
     /// The generator's asset when it is a drive file's preview asset (`dropPreviewAsset`).
-    @ObservationIgnored private var previewAsset: AVAsset?
+    private var previewAsset: AVAsset?
     /// An item AVFoundation made no frame from (an HLS stream, say): no more tries for it.
-    @ObservationIgnored private var previewless: ObjectIdentifier?
-    @ObservationIgnored private var generating = false
-    @ObservationIgnored private var nextPreview: Double?
+    private var previewless: ObjectIdentifier?
+    private var generating = false
+    private var nextPreview: Double?
     /// A stream's frames come from a second reader of it (`StreamPreviewReader`, #1600): made at the first drag of an
     /// item the generator made nothing from, kept a moment after the drag for the next one, then let go.
-    @ObservationIgnored private var reader: (item: ObjectIdentifier, reader: StreamPreviewReader)?
-    @ObservationIgnored private var readerIdle: Task<Void, Never>?
+    private var reader: (item: ObjectIdentifier, reader: StreamPreviewReader)?
+    private var readerIdle: Task<Void, Never>?
     /// The item the generator made no frame from, whose frames the reader makes.
-    @ObservationIgnored private var streamed: ObjectIdentifier?
+    private var streamed: ObjectIdentifier?
     /// The time of the stream's frame showing or being fetched, so a finger that barely moves fetches nothing.
-    @ObservationIgnored private var streamFrame: Double?
+    private var streamFrame: Double?
     /// A finger is on the bar or the picture: a frame that arrives after it lifts isn't shown.
-    @ObservationIgnored private var held = false
+    private var held = false
     /// False while the video plays elsewhere (another device, Picture in Picture): no second reader then.
-    @ObservationIgnored var streamPreviews = true { didSet { if !streamPreviews { dropReader() } } }
+    var streamPreviews = true { didSet { if !streamPreviews { dropReader() } } }
 
     /// Off with Settings › Playback › Scrub Preview Thumbnails (#4280): a drag makes no frame and opens no second reader.
-    @ObservationIgnored var makesPreviews = true
+    var makesPreviews = true
 
     /// How much time one point of the drag moves (at its scrubbing speed): how close to the target the seek it ends
     /// with has to land (`SeekTolerance.release`).
-    @ObservationIgnored private var scrubPrecision = 0.0
+    private var scrubPrecision = 0.0
 
     /// While dragging, only the bar, the time and the preview follow the finger; the playing video is left alone
     /// until the finger lifts (Telegram).

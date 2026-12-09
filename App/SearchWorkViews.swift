@@ -61,7 +61,7 @@ struct SearchCard: Identifiable, Sendable {
 /// Every source's copy of one work, best first: the sharpest picture the source admits to, then the healthy
 /// sources. Choosing one opens it as the results page would.
 struct SearchWorkSourcesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let card: SearchCard
     let config: Subscription
     /// Copies whose source the viewer hasn't hidden; hiding one from its row (#4385) takes it off this page too.

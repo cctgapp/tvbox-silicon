@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// A TMDB movie the viewer favorited from Discover (#2782): enough to list it and open its Discover page without
 /// asking TMDB, and the title itself rather than one source's copy of it.
@@ -33,12 +33,12 @@ public struct FollowedTitle: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// The movies the viewer favorited, newest first, kept in user defaults and synced through iCloud like followed shows.
-@MainActor @Observable public final class FollowedTitles {
-    public private(set) var titles: [FollowedTitle] = []
+@MainActor public final class FollowedTitles: ObservableObject {
+    @Published public private(set) var titles: [FollowedTitle] = []
     private let defaults: UserDefaults
     static let storageKey = "followedTitles"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

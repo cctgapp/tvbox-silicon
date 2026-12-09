@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// A tool call waiting for the viewer's yes or no (`AgentConversation.confirm`).
 public struct AgentConfirmation: Equatable, Sendable, Identifiable {
@@ -22,31 +22,31 @@ public protocol AgentDescribedTool: AgentTool {
 
 /// One conversation with the assistant: sends the viewer's words, streams the answer, runs the tools the model asks
 /// for (asking first where `AgentToolEffect` says so), and loops until the model answers in words.
-@MainActor @Observable public final class AgentConversation {
+@MainActor public final class AgentConversation: ObservableObject {
     /// Tool rounds one message may take before the loop stops and says so.
     nonisolated public static let maxRounds = 12
     /// A tool result longer than this (UTF-8 bytes) is cut before it goes to the model.
     nonisolated public static let resultLimit = 8192
 
-    public private(set) var messages: [AgentMessage] = []
+    @Published public private(set) var messages: [AgentMessage] = []
     /// The answer arriving now, before it becomes a message.
-    public private(set) var streamingText = ""
+    @Published public private(set) var streamingText = ""
     /// The tool running now, for a "Searching…" line.
-    public private(set) var runningTool: AgentToolCall?
-    public private(set) var isRunning = false
-    public private(set) var pendingConfirmation: AgentConfirmation?
-    public private(set) var failure: AgentFailure?
+    @Published public private(set) var runningTool: AgentToolCall?
+    @Published public private(set) var isRunning = false
+    @Published public private(set) var pendingConfirmation: AgentConfirmation?
+    @Published public private(set) var failure: AgentFailure?
 
-    public var model: String
-    public var asksBeforeChanges: Bool
+    @Published public var model: String
+    @Published public var asksBeforeChanges: Bool
     public let toolbox: AgentToolbox
     private let client: any AgentModelClient
     private let instructions: @MainActor () -> String
-    @ObservationIgnored private let store: AgentConversationStore?
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var confirmation: CheckedContinuation<Bool, Never>?
+    private let store: AgentConversationStore?
+    private var task: Task<Void, Never>?
+    private var confirmation: CheckedContinuation<Bool, Never>?
     /// Bumped by `stop()`: a run from before it leaves the conversation alone when it wakes up.
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
 
     /// `instructions` is read at each turn so it can carry the app's current state (page, playing item). With no
     /// `messages`, the conversation `store` keeps is restored; pass a nil `store` to keep nothing.

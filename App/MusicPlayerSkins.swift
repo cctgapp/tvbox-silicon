@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 #if os(macOS)
@@ -53,18 +54,18 @@ enum MusicPlayerSkin: String, CaseIterable, Identifiable, Sendable {
 /// one of them uses one of its tries (switching back to a style already shown in this opening doesn't use another).
 /// After that, Now Playing shows Standard, says why once, and the choice goes back to Standard so it doesn't say so
 /// every time.
-@MainActor @Observable final class MusicSkinAccess {
+@MainActor final class MusicSkinAccess: ObservableObject {
     static let shared = MusicSkinAccess()
     static let freeTries = 3
     private static func usedKey(_ skin: MusicPlayerSkin) -> String { "music.playerSkin.freeTriesUsed.\(skin.rawValue)" }
 
     /// What Now Playing shows while it's open.
-    private(set) var showing = MusicPlayerSkin.standard
+    @Published private(set) var showing = MusicPlayerSkin.standard
     /// A try refused, for the toast (MusicSkinRefusalToast), and the style it was for.
-    private(set) var refusal: UUID?
-    private(set) var refused = MusicPlayerSkin.glass
+    @Published private(set) var refusal: UUID?
+    @Published private(set) var refused = MusicPlayerSkin.glass
     /// Free tries used so far per style, kept in UserDefaults.
-    private(set) var used: [MusicPlayerSkin: Int] = Dictionary(uniqueKeysWithValues: MusicPlayerSkin.allCases.filter(\.proOnly).map {
+    @Published private(set) var used: [MusicPlayerSkin: Int] = Dictionary(uniqueKeysWithValues: MusicPlayerSkin.allCases.filter(\.proOnly).map {
         ($0, UserDefaults.standard.integer(forKey: MusicSkinAccess.usedKey($0)))
     })
     func triesLeft(_ skin: MusicPlayerSkin) -> Int { max(0, Self.freeTries - (used[skin] ?? 0)) }
@@ -81,8 +82,8 @@ enum MusicPlayerSkin: String, CaseIterable, Identifiable, Sendable {
     }
     /// A locked style picked in the Music page's Player Style menu, for the notice there (MusicSkinRefusalToast with
     /// `picks`): the menu shows only a lock, so picking says what the lock means (#5373).
-    private(set) var pick: UUID?
-    private(set) var picked = MusicPlayerSkin.glass
+    @Published private(set) var pick: UUID?
+    @Published private(set) var picked = MusicPlayerSkin.glass
     /// The notice's second line: the tries left of the style picked, or that they're used up.
     func triesNote(_ skin: MusicPlayerSkin) -> String {
         triesLeft(skin) > 0 ? L10n.text("Free tries left: %@", L10n.text("%@ %d", skin.name, triesLeft(skin)))
@@ -92,12 +93,20 @@ enum MusicPlayerSkin: String, CaseIterable, Identifiable, Sendable {
         guard skin.proOnly, MusicPlayerSkin.offered.contains(skin), !AccountStore.shared.isPro else { pick = nil; return }
         picked = skin
         pick = UUID()
-        AccessibilityNotification.Announcement(L10n.text("Glass and Studio are for Pro members.") + " " + triesNote(skin)).post()
+        announce(L10n.text("Glass and Studio are for Pro members.") + " " + triesNote(skin))
     }
     func clearPick(_ id: UUID) { if pick == id { pick = nil } }
-    @ObservationIgnored private var open = false
+    private var open = false
     /// The styles this opening already used a try on: switching back to one is free until Now Playing closes.
-    @ObservationIgnored private var triedThisOpening: Set<MusicPlayerSkin> = []
+    private var triedThisOpening: Set<MusicPlayerSkin> = []
+
+    private func announce(_ text: String) {
+        #if os(macOS)
+        if #available(macOS 14, *) { AccessibilityNotification.Announcement(text).post() }
+        #else
+        AccessibilityNotification.Announcement(text).post()
+        #endif
+    }
 
     private var chosen: MusicPlayerSkin {
         MusicPlayerSkin(rawValue: UserDefaults.standard.string(forKey: MusicPlayerSkin.key) ?? "") ?? .standard
@@ -137,8 +146,7 @@ enum MusicPlayerSkin: String, CaseIterable, Identifiable, Sendable {
         }
         refused = skin
         refusal = UUID()
-        AccessibilityNotification.Announcement(
-            L10n.text("Glass and Studio are for Pro members.") + " " + L10n.text("Your free tries of %@ are used up.", skin.name)).post()
+        announce(L10n.text("Glass and Studio are for Pro members.") + " " + L10n.text("Your free tries of %@ are used up.", skin.name))
         UserDefaults.standard.set(MusicPlayerSkin.standard.rawValue, forKey: MusicPlayerSkin.key)
         return .standard
     }
@@ -207,7 +215,7 @@ struct MusicPlayerStyleChoices: View {
 /// line, and the tries left of that style.
 struct MusicSkinRefusalToast: ViewModifier {
     var picks = false
-    @State private var access = MusicSkinAccess.shared
+    @StateObject private var access = MusicSkinAccess.shared
 
     #if os(tvOS)
     private static let icon: CGFloat = 40, title: CGFloat = 28, hint: CGFloat = 24, height: CGFloat = 76, spacing: CGFloat = 14, inset: CGFloat = 70
@@ -322,6 +330,7 @@ struct MusicPlayerStyleSection: View {
     @StoredSetting(MusicPlayerSkin.key) private var skin = MusicPlayerSkin.standard
     @StoredSetting(LiquidGlass.lightTintKey) private var lightTint = 1.0
     @StoredSetting(LiquidGlass.darkTintKey) private var darkTint = 1.0
+    @ObservedObject private var access = MusicSkinAccess.shared
 
     var body: some View {
         Section {
@@ -344,7 +353,7 @@ struct MusicPlayerStyleSection: View {
                     Text(L10n.text("How Now Playing looks. It's also in the song's More menu."))
                     #endif
                 }
-                if !AccountStore.shared.isPro { Text(MusicSkinAccess.shared.note) }
+                if !AccountStore.shared.isPro { Text(access.note) }
             }
         }
     }
@@ -365,7 +374,7 @@ struct MusicPlayerStyleSection: View {
 /// when Show Translation is on), the others dimmed; click a line to go to it. Lyrics without times show from the top,
 /// unlit. While they load, and when there are none, one quiet line says so.
 struct MusicSkinLyrics: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("musicShowsTranslation") private var showsTranslation = true
     @AppStorage(MusicLyricRomanization.key) private var showsRomanization = false
@@ -434,8 +443,9 @@ struct MusicSkinLyrics: View {
 
 /// Play or pause in a filled circle, with a spinner while a channel is found and Retry after a failure.
 struct MusicSkinPlayButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.self) private var environment
+    @Environment(\.colorScheme) private var colorScheme
     var diameter: CGFloat = 58
     var fill: Color
     var ink: Color
@@ -453,9 +463,19 @@ struct MusicSkinPlayButton: View {
                     // it was drawn dark and vanished. The app's breathing dots take the ink; Classic keeps a spinner, in the
                     // look that shows on this fill.
                     if LoadingStyle.isClassic {
+                        #if os(macOS)
+                        if #available(macOS 14, *) {
+                            let resolved = ink.resolve(in: environment)
+                            ProgressView().appControlSize(.small)
+                                .environment(\.colorScheme, resolved.red + resolved.green + resolved.blue > 1.5 ? .dark : .light)
+                        } else {
+                            ProgressView().appControlSize(.small).environment(\.colorScheme, colorScheme)
+                        }
+                        #else
                         let resolved = ink.resolve(in: environment)
                         ProgressView().appControlSize(.small)
                             .environment(\.colorScheme, resolved.red + resolved.green + resolved.blue > 1.5 ? .dark : .light)
+                        #endif
                     } else {
                         BreathingDots(size: diameter * 0.36, color: ink)
                     }
@@ -464,7 +484,7 @@ struct MusicSkinPlayButton: View {
                         .font(.system(size: diameter * 0.36, weight: .bold))
                         .foregroundStyle(ink)
                         .offset(x: !failed && !music.isPlaying ? diameter * 0.03 : 0)
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
             }
             .frame(width: diameter, height: diameter)
@@ -483,7 +503,7 @@ struct MusicSkinPlayButton: View {
 /// with the song, what is read and Up Next; the right is a dark panel with the time in red, the bar, the controls,
 /// the volume and the line being sung.
 struct MusicGlassNowPlaying<Menu: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     let menu: Menu
     @State private var cover: CGImage?
@@ -559,7 +579,7 @@ struct MusicGlassNowPlaying<Menu: View>: View {
             }
         }
         #endif
-        .onChange(of: store.music.presentsPlayer) { _, shown in if !shown { ripples.removeAll() } }
+        .compatOnChange(of: store.music.presentsPlayer) { _, shown in if !shown { ripples.removeAll() } }
         .task(id: ripples.last?.start) {
             // Stop the clock once the last ripple has faded.
             try? await Task.sleep(for: .seconds(LiquidGlass.rippleLife + 0.1))
@@ -806,14 +826,13 @@ struct MusicGlassNowPlaying<Menu: View>: View {
     }
 
     private func volume(_ music: MusicPlaybackSession) -> some View {
-        @Bindable var music = music
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: MusicMacVolume.symbol(music.volume)).font(.system(size: 15)).foregroundStyle(.secondary)
                 .frame(width: 22).padding(.top, 1)
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(L10n.text("Volume")) \(Int((music.volume * 100).rounded()))%")
                     .font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                Slider(value: $music.volume, in: 0...1).appControlSize(.small)
+                Slider(value: Binding(get: { music.volume }, set: { music.volume = $0 }), in: 0...1).appControlSize(.small)
                     .accessibilityLabel(L10n.text("Volume"))
             }
         }
@@ -837,6 +856,16 @@ private struct GlassDotField: View {
     @State private var clock = Date()
 
     var body: some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { renderedField }
+        else { Color.clear }
+        #else
+        renderedField
+        #endif
+    }
+
+    @available(macOS 14, *)
+    private var renderedField: some View {
         GeometryReader { proxy in
             let grid = HeroDotGrid(box: proxy.size, pitch: pitch, noiseScale: noiseScale)
             // Only the dots move: the blurred cover is drawn once, outside the clock (inside it, it was blurred again each frame).
@@ -877,7 +906,7 @@ private struct GlassDotField: View {
 /// next; the bottom is a dark panel with the time in red, the bar, the controls, the system volume and the line being sung.
 /// A tap on the slab ripples it like water, as a click does on the Mac.
 struct MusicGlassPhone<Menu: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
@@ -953,7 +982,7 @@ struct MusicGlassPhone<Menu: View>: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
-                .environment(store)
+                .environmentObject(store)
         }
         .onChange(of: store.music.presentsPlayer) { _, shown in if !shown { ripples.removeAll() } }
         .task(id: ripples.last?.start) {
@@ -1199,7 +1228,7 @@ struct MusicGlassPhone<Menu: View>: View {
                 .frame(width: frame, height: frame)
                 .background(Color.white.opacity(on ? 0.16 : 0), in: Circle())
                 .contentShape(Circle())
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.text(label))
@@ -1290,7 +1319,7 @@ private struct GlassRoutePicker: UIViewRepresentable {
 /// and a thick glass slab floats over it, the song, what is read and Up Next on its clear left, the time in red, the bar
 /// and the lyrics on its dark right. Nothing on it takes focus.
 struct MusicGlassTV: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     /// The transport bar's Lyrics switch.
     let showsLyrics: Bool

@@ -10,6 +10,7 @@ import WidgetKit
 /// (Widgets/Shared); the app draws them, since a simulator can't screenshot a widget on its own.
 /// `-qaWidgetGallerySource snapshot` draws the App Group's real snapshot (what the app wrote) instead of samples, and
 /// `-qaWidgetGalleryLanguage zh-Hans` (or any of the five) picks the widgets' language.
+@available(macOS 14, *)
 @MainActor enum WidgetGalleryQA {
     static func runIfAsked() async -> Bool {
         guard let folder = UserDefaults.standard.string(forKey: "qaWidgetGallery") else { return false }

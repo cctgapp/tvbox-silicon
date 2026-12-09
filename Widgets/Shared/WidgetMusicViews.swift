@@ -4,6 +4,7 @@ import WidgetData
 import WidgetKit
 
 /// Now Playing: the song, its cover and Previous / Play-Pause / Next, which work without opening the app.
+@available(macOS 14, *)
 struct WidgetNowPlayingView: View {
     let entry: YingxiaEntry
     let family: WidgetFamily
@@ -173,6 +174,7 @@ struct WidgetNowPlayingView: View {
 }
 
 /// Liked Songs: covers to start from, and Shuffle / Play.
+@available(macOS 14, *)
 struct WidgetLikedSongsView: View {
     let entry: YingxiaEntry
     let family: WidgetFamily
@@ -319,6 +321,7 @@ struct WidgetLikedSongsView: View {
 }
 
 /// Quick Actions: Search and three sections, the ones this build shows.
+@available(macOS 14, *)
 struct WidgetQuickActionsView: View {
     let entry: YingxiaEntry
     let family: WidgetFamily

@@ -1,17 +1,18 @@
+import Combine
 import SwiftUI
 import TVCore
 
 /// The days and ended programs a channel can replay (#2386), shared by the replay sheet, the Apple TV page and the
 /// Apple TV player's strip. A program guide alone never offers it: the playlist must declare a catchup template.
-@MainActor @Observable final class ProgrammeCatchupModel {
+@MainActor final class ProgrammeCatchupModel: ObservableObject {
     let channel: Channel
     let guide: LiveGuide
-    var line: Int
-    var day: Date
-    private(set) var programmes: [Programme] = []
-    private(set) var loading = true
+    @Published var line: Int
+    @Published var day: Date
+    @Published private(set) var programmes: [Programme] = []
+    @Published private(set) var loading = true
     /// The picked program left the provider's replay window while the list was open.
-    private(set) var expired = false
+    @Published private(set) var expired = false
 
     init(channel: Channel, guide: LiveGuide, line: Int) {
         self.channel = channel; self.guide = guide
@@ -76,13 +77,13 @@ struct ProgrammeCatchupButton: View {
     let channel: Channel
     var line = 0
     let play: (Channel) -> Void
-    @Environment(LiveGuide.self) private var guide: LiveGuide?
+    @EnvironmentObject private var guideHolder: LiveGuideHolder
     #if !os(tvOS)
     @State private var showing = false
     #endif
 
     var body: some View {
-        if let guide, ProgramCatchup.supports(channel) {
+        if let guide = guideHolder.value, ProgramCatchup.supports(channel) {
             #if os(tvOS)
             RouteLink { ProgrammeCatchupPage(model: ProgrammeCatchupModel(channel: channel, guide: guide, line: line), play: play) } label: { label }
             #else
@@ -105,7 +106,7 @@ struct ProgrammeCatchupButton: View {
 #if os(tvOS)
 /// Apple TV: the channel's replayable programs as rows, with the day (and line) on pages of their own.
 struct ProgrammeCatchupPage: View {
-    @State var model: ProgrammeCatchupModel
+    @ObservedObject var model: ProgrammeCatchupModel
     let play: (Channel) -> Void
 
     var body: some View {
@@ -169,20 +170,19 @@ private struct ProgrammeCatchupChoices<Option: Hashable>: View {
 #else
 /// iPhone, iPad and Mac: the day (and line) to replay, then its programs.
 struct ProgrammeCatchupSheet: View {
-    @State var model: ProgrammeCatchupModel
+    @ObservedObject var model: ProgrammeCatchupModel
     let play: (Channel) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
             List {
                 Section {
-                    Picker(L10n.text("Date"), selection: $model.day) {
+                    Picker(L10n.text("Date"), selection: Binding(get: { model.day }, set: { model.day = $0 })) {
                         ForEach(model.days, id: \.self) { day in Text(model.title(of: day)).tag(day) }
                     }
                     if model.supportedLines.count > 1 {
-                        Picker(L10n.text("Lines"), selection: $model.line) {
+                        Picker(L10n.text("Lines"), selection: Binding(get: { model.line }, set: { model.line = $0 })) {
                             ForEach(model.supportedLines, id: \.self) { index in Text(L10n.text("Line %@", "\(index + 1)")).tag(index) }
                         }
                     }

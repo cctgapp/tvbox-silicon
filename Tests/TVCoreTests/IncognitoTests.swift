@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import Testing
 @testable import TVCore
 
@@ -35,9 +35,10 @@ private func context(_ episode: String = "1") -> PlaybackHistoryContext {
     // onChange runs synchronously, on this thread, as the switch changes.
     final class Flag: @unchecked Sendable { var raised = false }
     let changed = Flag()
-    withObservationTracking { _ = incognito.isOn } onChange: { changed.raised = true }
+    let cancellation = incognito.objectWillChange.sink { changed.raised = true }
     incognito.isOn = true
     #expect(changed.raised)
+    withExtendedLifetime(cancellation) {}
 }
 
 @Test @MainActor func incognitoPlaybackLeavesHistoryResumeAndSyncAsTheyWere() async throws {

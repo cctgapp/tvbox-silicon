@@ -1,11 +1,11 @@
 import Foundation
-import Observation
+import Combine
 
 /// Other sites' scores for the viewer's own titles (followed series, favorited movies), which are kept without any, so
 /// Discover's rows of them showed none. The Worker's `POST /v1/ratings` answers for up to 60 at once from what it has
 /// kept for the lists (Trakt's, and Douban's for titles nobody else scores) and asks those sites for a few more each
 /// time; titles still without scores are asked again shortly, then after 10 minutes. Answers are kept a day, on disk.
-@MainActor @Observable public final class LibraryRatings {
+@MainActor public final class LibraryRatings: ObservableObject {
     public static let shared = LibraryRatings()
 
     public struct Title: Codable, Hashable, Sendable {
@@ -20,13 +20,13 @@ import Observation
         }
     }
 
-    public private(set) var ratings: [String: ExternalRatings] = [:]
-    @ObservationIgnored private var checked: [String: Date] = [:]
-    @ObservationIgnored private var asking: Set<String> = []
-    @ObservationIgnored private let file: URL?
-    @ObservationIgnored private let session: URLSession
-    @ObservationIgnored private let base: URL
-    @ObservationIgnored var retryDelay: Duration = .seconds(4)
+    @Published public private(set) var ratings: [String: ExternalRatings] = [:]
+    private var checked: [String: Date] = [:]
+    private var asking: Set<String> = []
+    private let file: URL?
+    private let session: URLSession
+    private let base: URL
+    var retryDelay: Duration = .seconds(4)
 
     static let keep: TimeInterval = 86400
     static let missKeep: TimeInterval = 600

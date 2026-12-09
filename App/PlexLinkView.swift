@@ -1,10 +1,11 @@
+import Combine
 import SwiftUI
 import TVCore
 
 /// Signing in to Plex with a link code (#3658): the code to enter at plex.tv/link, then the account's servers to pick
 /// from. On Apple TV, where typing a token with the remote is the hard way, a QR code opens plex.tv/link on a phone.
 /// Shown in place of the server form's fields, not over them: a sheet or alert on a pushed tvOS page loops.
-@MainActor @Observable final class PlexLinkModel {
+@MainActor final class PlexLinkModel: ObservableObject {
     enum Phase: Equatable {
         case starting
         case code(PlexLink.PIN)
@@ -14,7 +15,7 @@ import TVCore
         case failed(String, expired: Bool)
     }
 
-    private(set) var phase: Phase = .starting
+    @Published private(set) var phase: Phase = .starting
     private let link = PlexLink()
     private var task: Task<Void, Never>?
 
@@ -67,7 +68,7 @@ struct PlexLinkView: View {
     /// The entry being edited, whose place the server picked takes.
     let editing: String?
     let finished: (AListServer) -> Void
-    @State private var model = PlexLinkModel()
+    @StateObject private var model = PlexLinkModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -89,7 +90,7 @@ struct PlexLinkView: View {
         .onDisappear { model.cancel() }
         #if DEBUG
         // QA: `-qaPlexPick <n>` picks the nth server once they're listed, for a run without a remote.
-        .onChange(of: model.phase) { _, phase in
+        .compatOnChange(of: model.phase) { _, phase in
             let pick = UserDefaults.standard.integer(forKey: "qaPlexPick")
             if case .servers(let servers) = phase, pick > 0, servers.indices.contains(pick - 1) { self.pick(servers[pick - 1]) }
         }

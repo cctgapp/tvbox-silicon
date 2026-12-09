@@ -348,7 +348,7 @@ struct MangaUpscaleModelBanner: View {
                 if !Task.isCancelled { retry(ids) }
             }
             #endif
-            .onChange(of: state) { old, new in
+            .compatOnChange(of: state) { old, new in
                 dismissed = false
                 // A download that finishes says so for a moment; a model already here says nothing.
                 guard new == .ready, old != .ready else { return }

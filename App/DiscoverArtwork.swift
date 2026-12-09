@@ -361,8 +361,8 @@ struct DiscoverBackdrop: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bleedWidth = $0 }
         .discoverFullBleed()
         .accessibilityHidden(true)
-        .onChange(of: trailer?.key) { _, _ in videoReady = false }
-        .onChange(of: playsTrailer) { _, plays in if !plays { videoReady = false } }
+        .compatOnChange(of: trailer?.key) { _, _ in videoReady = false }
+        .compatOnChange(of: playsTrailer) { _, plays in if !plays { videoReady = false } }
         #endif
     }
 }

@@ -7,7 +7,7 @@ import WebKit
 
 /// Sources › Book Sources: the subscribed Legado lists, and how many of their sources are on.
 struct NovelSourcesView: View {
-    @State private var store = NovelStore.shared
+    @StateObject private var store = NovelStore.shared
     @State private var refreshing = false
     @State private var adding: Set<URL> = []
     @State private var offerErrors: [URL: String] = [:]
@@ -113,7 +113,7 @@ struct NovelSourcesView: View {
             } else if adding.contains(offer.address) {
                 ProgressView().appControlSize(.small)
             } else {
-                Button(L10n.text("Add")) { add(offer) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                Button(L10n.text("Add")) { add(offer) }.buttonStyle(.bordered).compatButtonBorderShape(.roundedRectangle)
             }
         }
     }
@@ -150,7 +150,7 @@ struct NovelSourcesView: View {
 /// One list's sources, each switched on or off; search and explore use the ones that are on.
 struct NovelListView: View {
     let url: URL
-    @State private var store = NovelStore.shared
+    @StateObject private var store = NovelStore.shared
     @State private var filter = ""
     @State private var working = false
     @State private var message: String?
@@ -394,7 +394,7 @@ struct NovelSignInView: View {
             } label: {
                 FormLabel(symbol: "list.bullet", tint: .blue, title: row.name)
             }
-            .onChange(of: values[row.name]) { old, new in
+            .compatOnChange(of: values[row.name]) { old, new in
                 // A toggle's script runs when it changes, as a tap on it does in Legado.
                 if row.type == "toggle", old != nil, old != new, let action = row.action { press(action) }
             }
@@ -533,7 +533,12 @@ private struct NovelWebSignIn: View {
         let bytes = Array(SHA256.hash(data: Data(source.key.utf8)).prefix(16))
         let identifier = UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
                                      bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+        #if os(macOS)
+        if #available(macOS 14, *) { return WKWebsiteDataStore(forIdentifier: identifier) }
+        return .nonPersistent()
+        #else
         return WKWebsiteDataStore(forIdentifier: identifier)
+        #endif
     }
 
     static func clearSession(for source: NovelSource) async {

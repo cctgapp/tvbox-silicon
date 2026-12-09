@@ -2,6 +2,7 @@
 // Not in the Apple TV device SDK, and Apple TV has no Face ID or device passcode to ask for.
 import LocalAuthentication
 #endif
+import Combine
 import SwiftUI
 import TVCore
 #if os(macOS)
@@ -12,20 +13,20 @@ import UIKit
 
 /// App Lock and Profile Lock (#2978, #3000): when the lock screen shows, the passcode screens the app asks for, and Face
 /// ID / Touch ID. The lock only covers the UI: what plays in Picture in Picture or as music keeps playing.
-@MainActor @Observable final class AppLock {
+@MainActor final class AppLock: ObservableObject {
     static let shared = AppLock()
     let settings = AppLockSettings.shared
-    private(set) var session: AppLockSession
+    @Published private(set) var session: AppLockSession
     /// Inactive or in the app switcher: a cover hides what was on screen, so no snapshot shows it.
-    private(set) var covered = false
+    @Published private(set) var covered = false
     /// A passcode the app asked for: a new one, or the owner's say-so to change a lock or open a locked profile.
-    private(set) var request: Request?
+    @Published private(set) var request: Request?
     /// Counts the times the lock screen came up, so each starts afresh (and offers Face ID once).
-    private(set) var episode = 0
-    @ObservationIgnored private(set) weak var store: Store?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @Published private(set) var episode = 0
+    private(set) weak var store: Store?
+    private var observers: [NSObjectProtocol] = []
     /// In front: Face ID and Touch ID are only offered then, as the system asks.
-    private(set) var isActive = true
+    @Published private(set) var isActive = true
 
     struct Request: Identifiable {
         enum Kind: Equatable {
@@ -318,7 +319,7 @@ extension View {
 private struct AppLockModifier: ViewModifier {
     let store: Store
     @Environment(\.scenePhase) private var phase
-    @State private var lock = AppLock.shared
+    @StateObject private var lock = AppLock.shared
     func body(content: Content) -> some View {
         content
             .overlay {

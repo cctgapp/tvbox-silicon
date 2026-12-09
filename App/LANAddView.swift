@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 
@@ -5,22 +6,22 @@ import TVCore
 /// serves a small web form on the local network (`LANDropServer`) while it is open. A phone scans the QR code (or opens
 /// the address), pastes the link and sends it; this page shows what came and adds it only when the viewer says so.
 /// The server stops when the page closes, when the app goes to the background, or after `LANDrop.lifetime`.
-@MainActor @Observable final class LANAddSession {
+@MainActor final class LANAddSession: ObservableObject {
     enum Phase: Equatable {
         case starting
         case listening(URL)
         case stopped(String)
     }
 
-    private(set) var phase = Phase.starting
-    private(set) var deadline: Date?
+    @Published private(set) var phase = Phase.starting
+    @Published private(set) var deadline: Date?
     /// The address a phone sent, waiting for Add or Don't Add.
-    private(set) var received: LANDrop.Submission?
-    private(set) var adding = false
+    @Published private(set) var received: LANDrop.Submission?
+    @Published private(set) var adding = false
     /// What became of the last address received.
-    private(set) var outcome: String?
-    @ObservationIgnored private var server: LANDropServer?
-    @ObservationIgnored private var serverID = UUID()
+    @Published private(set) var outcome: String?
+    private var server: LANDropServer?
+    private var serverID = UUID()
 
     var address: URL? { if case .listening(let url) = phase { url } else { nil } }
     var isStopped: Bool { if case .stopped = phase { true } else { false } }
@@ -141,16 +142,16 @@ import TVCore
 }
 
 struct LANAddView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
-    @State private var session = LANAddSession()
+    @StateObject private var session = LANAddSession()
 
     var body: some View {
         page
             .task { session.start() }
             .onDisappear { session.stop() }
             // Never listens in the background; iOS and tvOS would take the socket back anyway.
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase == .background, !session.isStopped { session.stop(L10n.text("Stopped while Yingxia was in the background.")) }
             }
             #if DEBUG
@@ -252,7 +253,7 @@ private struct LANFieldText: View {
 /// What a phone sent, with Add and Don't Add. Shown in the page itself rather than as an alert or sheet, which loop on
 /// pushed tvOS pages.
 private struct LANReceivedSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let session: LANAddSession
     let received: LANDrop.Submission
 

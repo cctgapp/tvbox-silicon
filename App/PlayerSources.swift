@@ -1,17 +1,25 @@
 #if !os(tvOS)
 import SwiftUI
+import Combine
 import TVCore
 
 /// The title on the other sources, for Change Source in the player (#3981): a search of its own, as Discover's title page
 /// runs (`DiscoverSources`), so the Search tab's results stay as they were. The source playing is left out.
-@MainActor @Observable final class PlayerSources {
+@MainActor final class PlayerSources: ObservableObject {
     let search = SearchModel()
     /// The other sources' copies of the title, best first (`SourceTitleMatch.ranked`).
-    private(set) var matches: [SourceTitleMatch.Candidate] = []
-    @ObservationIgnored private var found: [SourceTitleMatch.Candidate] = []
-    @ObservationIgnored private var order: [String: Int] = [:]
-    @ObservationIgnored private var started = false
+    @Published private(set) var matches: [SourceTitleMatch.Candidate] = []
+    private var found: [SourceTitleMatch.Candidate] = []
+    private var order: [String: Int] = [:]
+    private var started = false
+    private var searchChanges: AnyCancellable?
     var finished: Bool { search.total > 0 && search.completed >= search.total }
+
+    init() {
+        searchChanges = search.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+    }
 
     func start(_ store: Store, name: String, year: String?, playing site: String) {
         guard !started, let config = store.subscription else { return }
@@ -47,9 +55,9 @@ extension View {
 /// view. Search All Sources is still there, for a copy listed under another name.
 struct PlayerSourcesSheet: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var sources = PlayerSources()
+    @StateObject private var sources = PlayerSources()
     @State private var picked = false
 
     /// Only for a source's video: a drive's file or a link has no title to look for.
@@ -108,7 +116,7 @@ struct PlayerSourcesSheet: View {
         }
         .onDisappear { sources.stop() }
         // The other source plays: the sheet has done its job.
-        .onChange(of: store.playing) { _, _ in if picked { dismiss() } }
+        .compatOnChange(of: store.playing) { _, _ in if picked { dismiss() } }
     }
 
     private func row(_ match: SourceTitleMatch.Candidate) -> some View {

@@ -29,11 +29,16 @@ extension View {
 enum WidgetMetrics {
     /// The size the QA gallery draws a family at (an iPhone 17 Pro's, an 11-inch iPad's extra large).
     static func gallerySize(_ family: WidgetFamily) -> CGSize {
-        switch family {
+#if os(macOS)
+        if #available(macOS 14, *), family == .systemExtraLarge { return CGSize(width: 715, height: 342) }
+#endif
+        return switch family {
         case .systemSmall: CGSize(width: 170, height: 170)
         case .systemMedium: CGSize(width: 364, height: 170)
         case .systemLarge: CGSize(width: 364, height: 382)
+        #if os(iOS)
         case .systemExtraLarge: CGSize(width: 715, height: 342)
+        #endif
         #if os(iOS)
         case .accessoryCircular: CGSize(width: 76, height: 76)
         case .accessoryRectangular: CGSize(width: 172, height: 76)
@@ -41,6 +46,15 @@ enum WidgetMetrics {
         #endif
         default: CGSize(width: 170, height: 170)
         }
+    }
+
+    static func isExtraLarge(_ family: WidgetFamily) -> Bool {
+#if os(macOS)
+        if #available(macOS 14, *) { return family == .systemExtraLarge }
+        return false
+#else
+        family == .systemExtraLarge
+#endif
     }
 }
 #endif

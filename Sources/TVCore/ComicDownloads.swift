@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import Observation
+import Combine
 
 /// A comic's chapter kept for reading without a connection (#3700): its page addresses as the source listed them and
 /// each page's bytes as the reader would have received them, fetched through `MangaImages` (the source's onImageLoad
@@ -267,37 +267,37 @@ public enum ComicDownloadRetry {
 /// lists one at a time per source (sites count those requests), failed pages tried again after a wait. Pages are
 /// written as they arrive, so a chapter stopped by Pause, the app closing or a failure goes on from its next missing
 /// page; chapters that were on their way when the app quit start again on the next launch.
-@MainActor @Observable public final class ComicDownloadLibrary {
+@MainActor public final class ComicDownloadLibrary: ObservableObject {
     public static let shared = ComicDownloadLibrary()
     public static let chaptersAtOnce = 2, pagesAtOnce = 4
 
     public nonisolated static var defaultRoot: URL { DownloadLibrary.defaultRoot.appending(path: "Comics", directoryHint: .isDirectory) }
 
-    public private(set) var items: [ComicDownload] = [] {
+    @Published public private(set) var items: [ComicDownload] = [] {
         didSet { positions = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
     }
     /// Comics with cached chapters, most recently added first.
-    public private(set) var comics: [ComicDownloadedComic] = []
+    @Published public private(set) var comics: [ComicDownloadedComic] = []
     public let root: URL
     /// Called each time a chapter starts. The iOS app uses it to keep downloads going in the background.
-    @ObservationIgnored public var onStart: (@MainActor () -> Void)?
+    public var onStart: (@MainActor () -> Void)?
     /// Words a failure for its chapter's row; the app's says what a comic site's refusal means.
-    @ObservationIgnored public var describe: @MainActor (Error) -> String = { $0.localizedDescription }
+    public var describe: @MainActor (Error) -> String = { $0.localizedDescription }
 
-    @ObservationIgnored let index: ComicDownloadIndex
-    @ObservationIgnored private let fetcher: ComicDownloadFetcher
-    @ObservationIgnored private var positions: [String: Int] = [:]
-    @ObservationIgnored private var running: [String: (run: UUID, task: Task<Void, Never>)] = [:]
+    let index: ComicDownloadIndex
+    private let fetcher: ComicDownloadFetcher
+    private var positions: [String: Int] = [:]
+    private var running: [String: (run: UUID, task: Task<Void, Never>)] = [:]
     /// Pages saved by running chapters, shown once a second rather than on every page.
-    @ObservationIgnored private var counts: [String: Int] = [:]
+    private var counts: [String: Int] = [:]
     /// The last page list asked of each source: the next one waits for it.
-    @ObservationIgnored private var listing: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var savedAt = Date.distantPast
+    private var listing: [String: Task<Void, Never>] = [:]
+    private var ticker: Task<Void, Never>?
+    private var savedAt = Date.distantPast
     /// The chapters' and comics' rows (`DownloadIndex`), saved in one transaction; nil keeps them in their JSON files.
-    @ObservationIgnored private var indexFile: Database?
-    @ObservationIgnored private let chapterRows = ComicDownloadPaths.chapterRows()
-    @ObservationIgnored private let comicRows = ComicDownloadPaths.comicRows()
+    private var indexFile: Database?
+    private let chapterRows = ComicDownloadPaths.chapterRows()
+    private let comicRows = ComicDownloadPaths.comicRows()
 
     public init(root: URL = ComicDownloadLibrary.defaultRoot, fetcher: ComicDownloadFetcher = .live, index: ComicDownloadIndex? = nil, starts: Bool = true) {
         self.root = root

@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// accounts are tiles that sign in where they sit; the switches that hide, order and remove sit at the end. Adding
 /// any of it starts from the + (Add a Source), never from Settings.
 struct SourcesLibraryView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     /// Update on Launch. @StoredSetting, not @AppStorage: the row is drawn in the ScrollViewReader's closure, which iOS 17
     /// didn't redraw for this dotted key, so the switch looked stuck (#3926).
@@ -168,7 +168,11 @@ struct SourcesLibraryView: View {
     }
 
     var body: some View {
-        library
+        finalActions(localFileDialogs(accountDialogs(sourceSheets(library))))
+    }
+
+    private func sourceSheets<Content: View>(_ content: Content) -> some View {
+        content
         #if !os(tvOS)
         .toolbar {
             #if os(macOS)
@@ -199,6 +203,10 @@ struct SourcesLibraryView: View {
                 SourceOrderEditor(sites: store.orderedSites(config), automatic: store.automaticSites(config))
             }
         }
+    }
+
+    private func accountDialogs<Content: View>(_ content: Content) -> some View {
+        content
         .cloudSignIn($signingIn, done: reload)
         .confirmationDialog(L10n.text("Sign Out of %@", signingOut?.name ?? ""),
                             isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }),
@@ -214,6 +222,10 @@ struct SourcesLibraryView: View {
             Button(L10n.text("Remove Server"), role: .destructive) { try? AListServers.remove(server.id); reload() }
             Button(L10n.text("Cancel"), role: .cancel) {}
         }
+    }
+
+    private func localFileDialogs<Content: View>(_ content: Content) -> some View {
+        content
         #if !os(tvOS)
         .confirmationDialog(L10n.text("Remove %@ from Cloud Files?", removingFolder?.name ?? ""),
                             isPresented: Binding(get: { removingFolder != nil }, set: { if !$0 { removingFolder = nil } }),
@@ -240,6 +252,10 @@ struct SourcesLibraryView: View {
             }
         }
         #endif
+    }
+
+    private func finalActions<Content: View>(_ content: Content) -> some View {
+        content
         .alert(L10n.text("Remove “%@”", removing?.title ?? ""),
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { entry in
@@ -247,9 +263,9 @@ struct SourcesLibraryView: View {
             Button(L10n.text("Cancel"), role: .cancel) {}
         }
         .sourceFolderNaming($namingFolder)
-        .navigationDestination(item: $pushed) { $0.build() }
+        .compatNavigationDestination(item: $pushed) { $0.build() }
         .onAppear(perform: reload)
-        .onChange(of: store.section) { _, section in if section == .sites { reload() } }
+        .compatOnChange(of: store.section) { _, section in if section == .sites { reload() } }
         #if DEBUG
         // `-qaAddSource 1` opens Add a Source for screenshots; `-qaSourcesFilter <kind>` picks a chip.
         .task {
@@ -1043,14 +1059,14 @@ enum LibraryMetrics {
 /// The Manage row for Check Sources. Its value changes with every answer while a check runs, so it is read in the row's
 /// own body: read in the page's, each answer rebuilt the whole Sources page (#4481, #4507).
 private struct CheckSourcesRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         LibraryRow(symbol: "k-circle-check-green", tint: .green, title: L10n.text("Check Sources"), value: store.sourceCheckSummary)
     }
 }
 
 private struct LibraryHero: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let sourceCount: Int
     let subscriptionCount: Int
     let liveCount: Int
@@ -1474,7 +1490,7 @@ private struct FocusInk {
 /// A subscription as one row: a symbol for its kind, its name, what it is and its file, how many sources and live
 /// playlists it brings, and a dot that says it's fine (refreshed when), off, failed or has sources that stopped answering.
 private struct SubscriptionCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.isFocused) private var isFocused
     let entry: SubscriptionEntry
     let sites: [Site]
@@ -1842,7 +1858,7 @@ private struct KubaiGlyph: View {
                 Image(name).resizable().interpolation(.high).scaledToFit().frame(width: side, height: side)
             }
         }
-        .onChange(of: active) { _, on in
+        .compatOnChange(of: active) { _, on in
             holding = on
             if on { play() }
         }
@@ -2085,7 +2101,7 @@ private struct LibraryEmptyCard: View {
 /// links it holds picked out as you paste, and one button that adds them all. Each link's kind (TVBox, M3U, Venera,
 /// Legado, LX Music, AList) is worked out when it's added. A file, a media server and live plugins sit under it.
 struct AddSourceSheet: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var text = ""
@@ -2190,7 +2206,7 @@ struct AddSourceSheet: View {
                         if let pasted = strings.first { text = pasted }
                     }
                     .labelStyle(.titleAndIcon)
-                    .buttonBorderShape(.capsule)
+                    .compatCapsuleButtonBorder()
                     .appControlSize(.small)
                 } else {
                     Button { text = ""; failure = nil } label: { Label(L10n.text("Clear"), systemImage: "xmark.circle") }
@@ -2399,7 +2415,7 @@ struct FlowLayout: SwiftUI.Layout {
 /// Adding on Apple TV: the address typed with the remote (or from the phone's keyboard), then Add. Cloud drives sign
 /// in from their tiles on the library itself.
 struct TVAddSourcePage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         @Bindable var store = store

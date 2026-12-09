@@ -11,7 +11,7 @@ import AVKit
 /// round Previous, Play and Next; beside it the time, large, the song as a waveform with a red NOW line, Shuffle and Repeat as two
 /// cards with red switches, and the volume on a ruler. Laid out at one size and scaled to the window.
 struct MusicStudioNowPlaying<Menu: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let menu: Menu
     @State private var showsQueue = false
 
@@ -80,7 +80,7 @@ struct MusicStudioNowPlaying<Menu: View>: View {
                 .buttonStyle(.plain)
                 .help(L10n.text("Up Next"))
                 .accessibilityLabel(L10n.text("Up Next"))
-                .popover(isPresented: $showsQueue, arrowEdge: .bottom) { StudioQueue().environment(store) }
+                .popover(isPresented: $showsQueue, arrowEdge: .bottom) { StudioQueue().environmentObject(store) }
                 menu.frame(width: 36, height: 36).background { StudioKnob(diameter: 36) }
             }
             StudioTime(seconds: elapsed)
@@ -201,8 +201,8 @@ private struct StudioTime: View {
     var size: CGFloat = 100
     var body: some View {
         let total = Int(max(0, seconds.isFinite ? seconds : 0).rounded(.down))
-        (Text("\(total / 60)").foregroundStyle(Studio.ink)
-            + Text(String(format: ":%02d", total % 60)).foregroundStyle(Color(white: 0.6)))
+        (Text("\(total / 60)").foregroundColor(Studio.ink)
+            + Text(String(format: ":%02d", total % 60)).foregroundColor(Color(white: 0.6)))
             .font(.system(size: size, weight: .semibold)).monospacedDigit().tracking(-size * 0.045)
             .lineLimit(1)
             .contentTransition(.numericText())
@@ -286,7 +286,7 @@ private struct StudioSwitch: View {
 /// line of dots while paused. The dots left of where the song is are dark and the rest light, so the wave is the song's
 /// progress too. Click or drag across it to move through the song.
 private struct StudioWaveform: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.displayScale) private var displayScale
     /// The lyrics' lines over the wave, the room they take, and the line being sung's size.
     var lyricLines = 3
@@ -310,42 +310,18 @@ private struct StudioWaveform: View {
                             empty: music.track?.album ?? L10n.text("No Lyrics"))
                 .frame(height: lyricsHeight, alignment: .top)
                 .clipped()
-            GeometryReader { proxy in
-                let size = proxy.size
-                let grid = HeroDotGrid(box: size, pitch: Self.pitch, noiseScale: 70)
-                let pixel = Float(1 / max(displayScale, 1))
-                // Every clock in the player stops once it closes, or the closing slide never finishes (see MusicGlassNowPlaying).
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !music.isPlaying || !music.presentsPlayer)) { context in
-                    let now = Self.time(music)
-                    let heard = music.isPlaying ? MusicAudioLevels.shared.recent(endingAt: now, count: 3, span: 0.06)?.max() : nil
-                    // A stream the player's audio can't be read from still moves, at a middling height.
-                    let loud = music.isPlaying ? Float(heard ?? 0.55) : 0
-                    let time = Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
-                    let progress = total > 0 ? CGFloat(min(1, max(0, (dragging ?? now) / total))) : 0
-                    let dots = Rectangle()
-                        .colorEffect(grid.dots(Self.wave(grid, time: time, loud: loud), pixel: pixel, foot: false, dotSize: 0.4, glow: 0.4))
-                    ZStack(alignment: .leading) {
-                        dots.colorMultiply(Color(white: 0.8))
-                        dots.colorMultiply(Studio.ink)
-                            .mask(alignment: .leading) { Rectangle().frame(width: size.width * progress) }
-                    }
-                    .frame(width: size.width, height: size.height)
-                }
-                .contentShape(.rect)
-                #if !os(tvOS)
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard total > 0 else { return }
-                        dragging = total * Double(min(1, max(0, value.location.x / max(1, size.width))))
-                    }
-                    .onEnded { _ in
-                        if let dragging { music.seek(to: dragging) }
-                        dragging = nil
-                    })
-                #endif
+            #if os(macOS)
+            Group {
+                if #available(macOS 14, *) { wave(music: music, total: total) }
+                else { Rectangle().fill(Studio.ink.opacity(0.12)).frame(minHeight: minWave) }
             }
             .frame(minHeight: minWave, maxHeight: .infinity)
             .padding(.top, 2)
+            #else
+            wave(music: music, total: total)
+                .frame(minHeight: minWave, maxHeight: .infinity)
+                .padding(.top, 2)
+            #endif
             if showsTimes {
                 HStack {
                     Text(MusicTime.text(shown))
@@ -362,6 +338,42 @@ private struct StudioWaveform: View {
         .onDisappear { MusicAudioLevels.shared.end() }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.text("Now Playing"))
+    }
+
+    @available(macOS 14, *)
+    private func wave(music: MusicPlaybackSession, total: Double) -> some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let grid = HeroDotGrid(box: size, pitch: Self.pitch, noiseScale: 70)
+            let pixel = Float(1 / max(displayScale, 1))
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !music.isPlaying || !music.presentsPlayer)) { context in
+                let now = Self.time(music)
+                let heard = music.isPlaying ? MusicAudioLevels.shared.recent(endingAt: now, count: 3, span: 0.06)?.max() : nil
+                let loud = music.isPlaying ? Float(heard ?? 0.55) : 0
+                let time = Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
+                let progress = total > 0 ? CGFloat(min(1, max(0, (dragging ?? now) / total))) : 0
+                let dots = Rectangle()
+                    .colorEffect(grid.dots(Self.wave(grid, time: time, loud: loud), pixel: pixel, foot: false, dotSize: 0.4, glow: 0.4))
+                ZStack(alignment: .leading) {
+                    dots.colorMultiply(Color(white: 0.8))
+                    dots.colorMultiply(Studio.ink)
+                        .mask(alignment: .leading) { Rectangle().frame(width: size.width * progress) }
+                }
+                .frame(width: size.width, height: size.height)
+            }
+            .contentShape(.rect)
+            #if !os(tvOS)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard total > 0 else { return }
+                    dragging = total * Double(min(1, max(0, value.location.x / max(1, size.width))))
+                }
+                .onEnded { _ in
+                    if let dragging { music.seek(to: dragging) }
+                    dragging = nil
+                })
+            #endif
+        }
     }
 
     /// The player's own clock, smoother than `position`.
@@ -396,7 +408,7 @@ private struct StudioWaveform: View {
 /// Up Next in the Studio player's light look: the whole queue, the song playing in red and the ones played greyed,
 /// scrolled to the song playing. Click a song to play it.
 private struct StudioQueue: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovered: Int?
 
     var body: some View {
@@ -431,7 +443,7 @@ private struct StudioQueue: View {
         .frame(width: 360, height: 460)
         .foregroundStyle(Studio.ink)
         .environment(\.colorScheme, .light)
-        .presentationBackground(Color(white: 0.975))
+        .compatPresentationBackground(Color(white: 0.975))
         #if os(iOS)
         .presentationCompactAdaptation(.popover)
         #endif
@@ -547,7 +559,7 @@ private struct StudioVolume: View {
 /// and the arm turns about its base from the outer groove to the inner one through the song. Drag across it to move
 /// through the song.
 private struct StudioTurntable: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let side: CGFloat
     /// What the knob turns: the player's own volume on the Mac, the system's on the iPhone.
     @Binding var volume: Double
@@ -739,7 +751,7 @@ private struct StudioTurntable: View {
 /// system volume, as the side buttons do), the time, the lyrics over the dot wave, the transport, and Shuffle and Repeat.
 /// Laid out at one size and scaled to the screen, as on the Mac.
 struct MusicStudioPhone<Menu: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let menu: Menu
     /// Closes Now Playing where it covers the screen; nil in a sheet, which is swiped away.
     let close: (() -> Void)?
@@ -794,7 +806,7 @@ struct MusicStudioPhone<Menu: View>: View {
             MusicLikeCurrentButton(size: 14, frame: 36, on: Studio.red, off: Studio.ink) { StudioKnob(diameter: 36) }
             StudioRoutePicker().frame(width: 36, height: 36).background { StudioKnob(diameter: 36) }
             knob("list.bullet", label: "Up Next") { showsQueue = true }
-                .popover(isPresented: $showsQueue, arrowEdge: .top) { StudioQueue().environment(store) }
+                .popover(isPresented: $showsQueue, arrowEdge: .top) { StudioQueue().environmentObject(store) }
             menu
                 .foregroundStyle(Studio.ink)
                 .tint(Studio.ink)
@@ -894,7 +906,7 @@ private struct StudioRoutePicker: UIViewRepresentable {
 /// song, its time, the lyrics over the dot wave, and Shuffle and Repeat as they're set in the transport bar. Nothing on it
 /// takes focus. Laid out at one size and scaled to the screen, as on the Mac.
 struct MusicStudioTV: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The transport bar's Lyrics switch.
     let showsLyrics: Bool
 

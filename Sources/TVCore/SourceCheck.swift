@@ -1,10 +1,10 @@
 import Foundation
-import Observation
+import Combine
 
 /// Check Sources (#3626): asks every source for its home page once, a few at a time and with a short deadline, so the
 /// ones that stopped answering can be found in one go. Each answer feeds `SourceHealth` like any other request, so
 /// the sources' dots show it. Nothing is hidden here: the page lists the failing sources for the viewer to hide.
-@MainActor @Observable public final class SourceCheck {
+@MainActor public final class SourceCheck: ObservableObject {
     public enum Outcome: Equatable, Sendable {
         case working(seconds: Double)
         case failed(String)
@@ -25,20 +25,20 @@ import Observation
     /// Seconds a source has to answer before it counts as not responding.
     public nonisolated static let timeout = 20
 
-    public private(set) var running = false
+    @Published public private(set) var running = false
     /// The sources of the latest check, in the order they were asked.
-    public private(set) var sites: [Site] = []
+    @Published public private(set) var sites: [Site] = []
     /// By `Site.id`, as answers arrive.
-    public private(set) var outcomes: [String: Outcome] = [:]
-    public private(set) var finishedAt: Date?
+    @Published public private(set) var outcomes: [String: Outcome] = [:]
+    @Published public private(set) var finishedAt: Date?
     /// The sources the current (or latest) round asks: every source of a check, or only the ones asked again (#4418).
-    public private(set) var round: [Site] = []
+    @Published public private(set) var round: [Site] = []
     /// The round's sources still waiting for their answer, by `Site.id`.
-    public private(set) var waiting: Set<String> = []
+    @Published public private(set) var waiting: Set<String> = []
     /// Whether the current (or latest) round asks sources again rather than checking them all.
-    public private(set) var rechecking = false
+    @Published public private(set) var rechecking = false
     /// What the latest round of `recheck` found, once it finished; nil after a full check.
-    public private(set) var rechecked: Rechecked?
+    @Published public private(set) var rechecked: Rechecked?
     private var task: Task<Void, Never>?
     /// Which check is current, so a stopped one's late answers land nowhere.
     private var generation = 0
