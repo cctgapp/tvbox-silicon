@@ -1219,6 +1219,8 @@ struct Chip: View {
 struct RecentSearches: View {
     let history: [String]
     let clear: () -> Void
+    /// Forgetting one of them from its long-press menu, when the place has an answer for it (#5526).
+    var remove: ((String) -> Void)? = nil
     let pick: (String) -> Void
     var body: some View {
         if !history.isEmpty {
@@ -1232,13 +1234,25 @@ struct RecentSearches: View {
                 ChipRow {
                     GlassGroup(spacing: 8) {
                         HStack(spacing: 8) {
-                            ForEach(history.prefix(8), id: \.self) { item in Chip(title: item) { pick(item) } }
+                            ForEach(history.prefix(8), id: \.self) { item in chip(item) }
                         }
                     }.padding(.vertical, 4)
                 }
             }
             .tvFocusSection()
             .padding(.bottom, 8)
+        }
+    }
+
+    /// One past search: a tap runs it again; a long press offers to forget just that one.
+    @ViewBuilder private func chip(_ item: String) -> some View {
+        if let remove {
+            Chip(title: item) { pick(item) }
+                .contextMenu {
+                    Button(role: .destructive) { remove(item) } label: { Label(L10n.text("Delete"), systemImage: "trash") }
+                }
+        } else {
+            Chip(title: item) { pick(item) }
         }
     }
 }
@@ -1475,6 +1489,11 @@ private actor PosterLoader {
             else if inline { data = try await HTTPClient().get(resource.url).0 }
             // Saved songs keep their covers, for listening with no connection.
             else if let saved = try? Data(contentsOf: MusicDownloadLibrary.artworkFile(for: resource.url)) { data = saved }
+            // A cover from the listener's own server (signed in here, never in the address) or from a local file.
+            else if MusicOwnArtwork.handles(resource.url) {
+                guard let own = await MusicOwnArtwork.data(for: resource.url, side: Int(pixels)) else { throw URLError(.fileDoesNotExist) }
+                data = own
+            }
             else {
                 // An Emby, Jellyfin or Plex poster gets its server's token here, as a header: never in the address.
                 let token = await MediaServerArtwork.headers(for: resource.url)

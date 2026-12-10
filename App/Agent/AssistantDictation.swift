@@ -15,15 +15,15 @@ import TVCore
     /// Why listening didn't start or stopped early, for a line under the field; nil when all is well.
     var failure: String?
 
-    @ObservationIgnored private var engine: AVAudioEngine?
-    @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
-    @ObservationIgnored private var task: SFSpeechRecognitionTask?
-    @ObservationIgnored private var quiet: Task<Void, Never>?
-    @ObservationIgnored private var restoredSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
+    private var engine: AVAudioEngine?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var quiet: Task<Void, Never>?
+    private var restoredSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
     /// Counts the times listening started, so a late answer from an earlier time is dropped.
-    @ObservationIgnored private var round = 0
+    private var round = 0
     /// Something was heard since listening started.
-    @ObservationIgnored private var heard = false
+    private var heard = false
 
     /// Starts listening, or stops it. `draft` is what the message holds now; `write` gets it with what was heard after it.
     func toggle(draft: String, write: @escaping @MainActor (String) -> Void) {

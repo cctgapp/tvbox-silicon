@@ -64,7 +64,17 @@ import Foundation
 
     /// Where to fetch a collection's tracks.
     public func source(for platform: MusicPlatform) -> (any MusicCollectionSource)? {
-        catalogs.first { $0.platform == platform } as? any MusicCollectionSource
+        if let own = Self.ownSource(for: platform) { return own }
+        return catalogs.first { $0.platform == platform } as? any MusicCollectionSource
+    }
+
+    /// The listener's own servers and folders, whose albums and playlists open like any catalog's.
+    public nonisolated static func ownSource(for platform: MusicPlatform) -> (any MusicCollectionSource)? {
+        switch platform {
+        case .server: MusicServerCatalog()
+        case .local: MusicLocalCatalog()
+        default: nil
+        }
     }
 
     /// Searches for `text` after the typing pause; `immediately` skips the pause (Return pressed).

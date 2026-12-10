@@ -4,6 +4,23 @@ import TVCore
 import UIKit
 #endif
 
+/// Shows `content` only while the search field is in use (#5030). The state is read here, in a view inside the
+/// page: a view that applies `.searchable` itself never sees `isSearching` turn on. The Mac's field lives in the
+/// window's toolbar and reports no searching, so there the row stays, as a source's page does.
+private struct WhileSearching<Content: View>: View {
+    @ViewBuilder let content: Content
+    #if !os(macOS)
+    @Environment(\.isSearching) private var isSearching
+    #endif
+    var body: some View {
+        #if os(macOS)
+        content
+        #else
+        if isSearching { content }
+        #endif
+    }
+}
+
 /// Music: search songs, albums or playlists by name (and artist), and play from the best channel
 /// found. With no search, the page offers to continue where listening stopped, then shelves of
 /// charts, playlists and new albums as Discover has for video, then what played recently.
@@ -29,6 +46,8 @@ struct MusicView: View {
     @State private var qaDownloads = UserDefaults.standard.bool(forKey: "qaMusicDownloads")
     /// `-qaMusicPage liked|artists|playlists|playlist` opens that page of the library, for screenshots.
     @State private var qaPage = UserDefaults.standard.string(forKey: "qaMusicPage")
+    /// `-qaMusicOwnPage` (App/MusicOwnQA.swift) opens a server's or the local library's page.
+    @State private var qaOwnPage = false
     #endif
 
     private var history: [String] { SearchHistory.decode(historyData) }
@@ -40,14 +59,15 @@ struct MusicView: View {
     }
 
     /// The searches this profile ran, one tap each: a song found yesterday is found again without
-    /// typing it (#1362). Shown while the field is empty, above the page's own shelves.
+    /// typing it (#1362). Shown while the field is empty and in use, above the page's own shelves.
     @ViewBuilder private var recentSearches: some View {
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, store.musicSearch.query.isEmpty {
-            RecentSearches(history: history, clear: { historyData = Data() }) { item in
+            WhileSearching { RecentSearches(history: history, clear: { historyData = Data() },
+                                            remove: { historyData = SearchHistory.encode(SearchHistory.removing($0, from: history)) }) { item in
                 query = item
                 remember(item)
                 store.musicSearch.search(item, kind: Self.searchKind, immediately: true)
-            }
+            } }
         }
     }
 
@@ -123,6 +143,17 @@ struct MusicView: View {
             MusicDownloadsView()
             #endif
         }
+        .navigationDestination(isPresented: $qaOwnPage) {
+            #if os(macOS)
+            MusicOwnQA.destination().musicBar()
+            #else
+            MusicOwnQA.destination()
+            #endif
+        }
+        .task {
+            await MusicOwnQA.setUp()
+            if MusicOwnQA.page != nil { qaOwnPage = true }
+        }
         #endif
         #if DEBUG
         .compatNavigationDestination(item: $qaPage) { page in
@@ -170,9 +201,8 @@ struct MusicView: View {
         .tabTitle(L10n.text("Music"))
         #if !os(tvOS)
         .toolbar {
-            // One group: Player Style beside Music Settings.
+            // Player Style is a row of Music Settings, not a button here too: one way in (#5218).
             ToolbarItemGroup {
-                if MusicPlayerSkin.offered.count > 1 { MusicPlayerStyleButton() }
                 RouteLink { MusicPlaylistImportView() } label: { Image(systemName: "square.and.arrow.down") }
                     .accessibilityLabel(MusicPlaylistImportView.title)
                     .help(MusicPlaylistImportView.title)
@@ -395,6 +425,7 @@ enum MusicLayout {
 /// The Music page with nothing searched: continue listening, shelves to browse, and what played recently.
 private struct MusicHome: View {
     @EnvironmentObject private var store: Store
+    @ObservedObject private var observedOwn = MusicOwnModel.shared
     let openSettings: () -> Void
 
     var body: some View {
@@ -402,7 +433,9 @@ private struct MusicHome: View {
         let browse = store.musicBrowse
         let resumable = store.music.track == nil ? library.resumePoint : nil
         let downloads = !MusicDownloadLibrary.shared.items.isEmpty
+        let own = observedOwn
         let empty = library.history.isEmpty && resumable == nil && !downloads && browse.sections.isEmpty && !browse.loading && store.playlists.playlists.isEmpty
+            && own.servers.isEmpty && !own.showsLocal
         #if os(tvOS)
         // Apple TV has no toolbar button for Music Settings (where music sources are added), so the page offers it
         // here once there is something to show; the empty page below has its own (#1024).
@@ -432,6 +465,8 @@ private struct MusicHome: View {
         let playlists = store.playlists.playlists.count
         if playlists > 0 { MusicPlaylistsLink(count: playlists).padding(.bottom, 20) }
         if downloads { MusicDownloadsLink().padding(.bottom, 20) }
+        // The listener's own servers and folders, once set up in Music Settings (#4817, #4860).
+        MusicOwnLinks()
         if !browse.sections.isEmpty {
             MusicBrowseShelves(sections: browse.sections).padding(.bottom, 28)
         } else if browse.loading {
@@ -704,7 +739,9 @@ struct MusicArtistMenu: View {
     }
 
     private func button(_ artist: String, label: String, _ openRoute: RouteOpener) -> some View {
-        Button { openRoute(Route { AnyView(MusicArtistView(name: artist)) }) } label: { Label(label, systemImage: "music.mic") }
+        // A song of the listener's own server or folder goes to the artist there.
+        let own = MusicOwnArtistPage.view(for: track, artist: artist)
+        return Button { openRoute(Route { own ?? AnyView(MusicArtistView(name: artist)) }) } label: { Label(label, systemImage: "music.mic") }
     }
 }
 
@@ -798,7 +835,7 @@ struct MusicCollectionLikeButton: View {
     }
 }
 
-private struct MusicCollectionRow: View {
+struct MusicCollectionRow: View {
     let collection: MusicCollection
     /// In Recently Played: takes this album or playlist out of it, from the row's menu.
     var removeFromHistory: (() -> Void)?
@@ -842,7 +879,7 @@ private struct MusicLikedCollectionsLink: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(MusicLikedCollectionsView.title).font(.headline).lineLimit(1).foregroundStyle(.primary)
-                    Text(L10n.text("%lld albums and playlists", count)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                    Text(MusicCount.albumsAndPlaylists(count)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary)
@@ -1001,7 +1038,7 @@ struct MusicCollectionView: View {
     @StateObject private var picker = MusicSongPicker(.list)
 
     static func details(_ collection: MusicCollection) -> String {
-        [collection.subtitle, collection.trackCount.map { L10n.text("%lld songs", $0) }, collection.year, collection.platform.name]
+        [collection.subtitle, collection.trackCount.map { MusicCount.songs($0) }, collection.year, collection.platform.name]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -1097,7 +1134,8 @@ struct MusicCollectionView: View {
                         Label(L10n.text("Shuffle"), systemImage: "shuffle")
                     }
                     .controlButton()
-                    MusicDownloadButton(tracks: tracks, collection: collection).controlButton()
+                    // A local album is on this device already.
+                    if collection.platform != .local { MusicDownloadButton(tracks: tracks, collection: collection).controlButton() }
                     MusicCollectionLikeButton(collection: collection, iconOnly: true).controlButton()
                     if !picker.active { MusicSelectButton(picker: picker).labelStyle(.iconOnly).controlButton() }
             }
@@ -1137,7 +1175,7 @@ struct MusicLikedLink: View {
                 #endif
                 VStack(alignment: .leading, spacing: 3) {
                     Text(MusicLikedView.title).font(.headline).lineLimit(1).foregroundStyle(.primary)
-                    Text(L10n.text("%lld songs", count)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                    Text(MusicCount.songs(count)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary)
@@ -1156,7 +1194,7 @@ struct MusicLikedLink: View {
     static let perVisit = 12
 
     static func fill(_ favorites: Favorites) async {
-        let bare = favorites.musicTracks.filter { $0.artwork == nil && $0.source == nil && $0.ids[.ext] == nil && !looked.contains($0.id) }
+        let bare = favorites.musicTracks.filter { $0.artwork == nil && $0.source == nil && $0.ids[.ext] == nil && !$0.isOwn && !looked.contains($0.id) }
         guard !bare.isEmpty else { return }
         let finder = MusicCompanionFinder(catalogs: MusicSearchModel.defaultCatalogs())
         for track in bare.prefix(perVisit) {
@@ -1264,7 +1302,7 @@ struct MusicLikedView: View {
             #if os(macOS)
             Text(Self.title).font(.largeTitle.weight(.bold))
             #endif
-            Text(L10n.text("%lld songs", tracks.count))
+            Text(MusicCount.songs(tracks.count))
                 .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 Group {
@@ -1386,16 +1424,16 @@ struct MusicPlainChip: View {
 #endif
 
 #if os(iOS)
-private extension View {
+extension View {
     /// On iOS 26+, pins a Liquid Glass search bar under the navigation bar instead of a second
     /// `.searchable` drawer, so pushing from or popping back to `MusicView` keeps both search bars'
     /// Liquid Glass capsules visible without UIKit's transition-end delay (#2443).
-    @ViewBuilder func musicLikedSearch(text: Binding<String>) -> some View {
+    @ViewBuilder func musicLikedSearch(text: Binding<String>, prompt: String = L10n.text("Search Liked Songs")) -> some View {
         if #available(iOS 26, *) {
             scrollDismissesKeyboard(.interactively)
-                .topBar { MusicLikedSearchBar(text: text) }
+                .topBar { MusicLikedSearchBar(text: text, prompt: prompt) }
         } else {
-            catalogSearchable(text: text, prompt: L10n.text("Search Liked Songs"), endsWhenIdle: true)
+            catalogSearchable(text: text, prompt: prompt, endsWhenIdle: true)
         }
     }
 }
@@ -1405,6 +1443,7 @@ private extension View {
 @available(iOS 26, *)
 private struct MusicLikedSearchBar: View {
     @Binding var text: String
+    let prompt: String
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -1415,7 +1454,7 @@ private struct MusicLikedSearchBar: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(.primary)
                         .accessibilityHidden(true)
-                    TextField(L10n.text("Search Liked Songs"), text: $text)
+                    TextField(prompt, text: $text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.search)

@@ -248,7 +248,7 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
     @State private var topInset: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
     @AppStorage("musicShowsTranslation") private var showsTranslation = true
-    @StoredSetting(TurntableDeck.key) private var deck = TurntableDeck.classic
+    @StoredSetting(TurntableDeck.key) private var deck = TurntableDeck.standard
 
     var body: some View {
         let music = store.music
@@ -614,7 +614,9 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
             #endif
             case "pause": music.pause()
             // `deck` puts the other record player on the stage.
-            case "deck": deck = deck == .classic ? .walnut : .classic
+            case "deck":
+                let all = TurntableDeck.allCases
+                deck = all[((all.firstIndex(of: deck) ?? 0) + 1) % all.count]
             // `turn` turns the deck round by 120° in steps, as a scroll would.
             case "turn":
                 for _ in 0..<24 {
@@ -641,6 +643,7 @@ extension TurntableDeck {
         switch self {
         case .classic: L10n.text("Classic")
         case .walnut: L10n.text("Walnut")
+        case .graphite: L10n.text("Graphite")
         }
     }
 }
@@ -696,14 +699,19 @@ private struct TurntableDots: View {
     private var renderedDots: some View {
         GeometryReader { proxy in
             let grid = HeroDotGrid(box: proxy.size, pitch: 16, noiseScale: 220)
-            TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing || reduceMotion)) { context in
-                // Half the heroes' breathing pace: a backdrop, not a show.
-                let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * HeroCoverLook.breathing * 0.5)
+            if DotShaders.supported {
+                TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing || reduceMotion)) { context in
+                    // Half the heroes' breathing pace: a backdrop, not a show.
+                    let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * HeroCoverLook.breathing * 0.5)
+                    Rectangle().fill(tint).brightness(0.3)
+                        .mask {
+                            Rectangle().colorEffect(grid.dots(grid.values(time: time), pixel: Float(1 / max(displayScale, 1)),
+                                                              foot: true, dotSize: 0.16, glow: 0.2))
+                        }
+                }
+            } else {
+                // No dots where the shaders cannot run (#5551): the faint tint alone.
                 Rectangle().fill(tint).brightness(0.3)
-                    .mask {
-                        Rectangle().colorEffect(grid.dots(grid.values(time: time), pixel: Float(1 / max(displayScale, 1)),
-                                                          foot: true, dotSize: 0.16, glow: 0.2))
-                    }
             }
         }
         .opacity(0.16)
@@ -1045,7 +1053,7 @@ struct MusicTurntableTV: View {
     @StateObject private var director = TurntableDirector()
     @State private var tint = Color(white: 0.24)
     /// The transport bar's Record Player menu sets it (MusicPlayerScreen).
-    @StoredSetting(TurntableDeck.key) private var deck = TurntableDeck.classic
+    @StoredSetting(TurntableDeck.key) private var deck = TurntableDeck.standard
 
     /// The room the stage keeps clear: the title-safe edge at the top, AVKit's transport bar at the foot.
     private static let top: CGFloat = 80
