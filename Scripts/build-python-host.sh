@@ -13,7 +13,7 @@ else
   uv python install --managed-python "$VERSION" >/dev/null
   PREFIX="$(dirname "$(dirname "$(uv python find --managed-python "$VERSION")")")"
 fi
-if otool -L "$PREFIX/bin/python3" | tail -n +2 | grep -v -E '@executable_path|/System/Library|/usr/lib/' >&2; then
+if otool -L "$PREFIX/bin/python3" | tail -n +2 | grep -v -E '@executable_path|@rpath/|/System/Library|/usr/lib/' >&2; then
   echo "$PREFIX/bin/python3 links to libraries outside the bundle." >&2
   exit 1
 fi

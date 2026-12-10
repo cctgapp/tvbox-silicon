@@ -76,7 +76,17 @@ for rel in sorted(arm_files | x86_files):
         o.symlink_to(os.readlink(a))
         continue
     if is_macho(a) and is_macho(x):
-        if {'arm64', 'x86_64'} <= archs(a):
+        a_archs, x_archs = archs(a), archs(x)
+        if {'arm64', 'x86_64'} <= a_archs:
+            shutil.copy2(a, o)
+            continue
+        # Some wheels ship helpers for only one architecture (pycryptodome's AES-NI/CLMUL modules are
+        # x86_64-only). There is nothing to thin; keep the copy that has the slice, and let the packaging
+        # script drop the architecture it cannot use.
+        if 'arm64' not in a_archs:
+            shutil.copy2(x, o)
+            continue
+        if 'x86_64' not in x_archs:
             shutil.copy2(a, o)
             continue
         with tempfile.TemporaryDirectory() as scratch:
