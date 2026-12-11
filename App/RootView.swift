@@ -923,73 +923,71 @@ private struct MacSwipeBack: NSViewRepresentable {
     var isEnabled: () -> Bool
     var goBack: () -> Void
 
-    func makeNSView(context: Context) -> MonitorView {
-        let view = MonitorView()
-        view.isEnabled = isEnabled
-        view.goBack = goBack
-        return view
+    // The monitor belongs to the app, not to this view: on macOS 13 SwiftUI removes the background
+    // view from its window during navigation, which used to remove the monitor with it and leave the
+    // gesture dead until the next launch. The view only keeps the current page's closures up to date.
+    func makeNSView(context: Context) -> NSView {
+        MacSwipeBackController.shared.update(isEnabled: isEnabled, goBack: goBack)
+        return NSView()
     }
 
-    func updateNSView(_ view: MonitorView, context: Context) {
-        view.isEnabled = isEnabled
-        view.goBack = goBack
+    func updateNSView(_ view: NSView, context: Context) {
+        MacSwipeBackController.shared.update(isEnabled: isEnabled, goBack: goBack)
+    }
+}
+
+private final class MacSwipeBackController: @unchecked Sendable {
+    static let shared = MacSwipeBackController()
+
+    private var isEnabled: () -> Bool = { false }
+    private var goBack: () -> Void = {}
+    private var monitor: Any?
+    private var tracker = SwipeBackTracker()
+
+    func update(isEnabled: @escaping () -> Bool, goBack: @escaping () -> Void) {
+        self.isEnabled = isEnabled
+        self.goBack = goBack
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self else { return event }
+            // The monitor callback runs on the main thread.
+            return self.handle(event)
+        }
     }
 
-    final class MonitorView: NSView {
-        var isEnabled: () -> Bool = { false }
-        var goBack: () -> Void = {}
-        private var monitor: Any?
-        private var tracker = SwipeBackTracker()
-
-        // The page above takes every click; this view only sizes the area a swipe counts in.
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window == nil {
-                if let monitor { NSEvent.removeMonitor(monitor) }
-                monitor = nil
-            } else if monitor == nil {
-                monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                    self?.handle(event) ?? event
-                }
-            }
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        // A sheet or the player in its own window is not this stack; a wheel notch is not a swipe;
+        // a modifier makes it a zoom or the like, which stays the page's.
+        guard isEnabled(), event.window === NSApp.mainWindow, event.hasPreciseScrollingDeltas,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+              !belongsToPage(event)
+        else { return event }
+        let outcome = tracker.swipe(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                                    directionInverted: event.isDirectionInvertedFromDevice,
+                                    starts: !event.phase.isDisjoint(with: [.began, .mayBegin]),
+                                    momentum: !event.momentumPhase.isEmpty)
+        switch outcome {
+        case .ignore:
+            return event
+        case .sideways:
+            return nil
+        case .back:
+            goBack()
+            return nil
         }
+    }
 
-        private func handle(_ event: NSEvent) -> NSEvent? {
-            // A sheet or the player in its own window is not this stack; a wheel notch is not a swipe;
-            // a modifier makes it a zoom or the like, which stays the page's.
-            guard isEnabled(), event.window === window, event.hasPreciseScrollingDeltas,
-                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
-                  bounds.contains(convert(event.locationInWindow, from: nil)),
-                  !belongsToPage(event)
-            else { return event }
-            switch tracker.swipe(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
-                                 directionInverted: event.isDirectionInvertedFromDevice,
-                                 starts: !event.phase.isDisjoint(with: [.began, .mayBegin]),
-                                 momentum: !event.momentumPhase.isEmpty) {
-            case .ignore:
-                return event
-            case .sideways:
-                return nil
-            case .back:
-                goBack()
-                return nil
-            }
+    /// A sideways strip (a row of posters) or a text field under the pointer keeps its own swipe.
+    /// The page's own scroll view only scrolls up and down, so it does not count.
+    private func belongsToPage(_ event: NSEvent) -> Bool {
+        var view = event.window?.contentView?.hitTest(event.locationInWindow)
+        while let current = view {
+            if current is NSTextField || current is NSTextView { return true }
+            if let scroll = current as? NSScrollView, let document = scroll.documentView,
+               document.frame.width > scroll.contentView.bounds.width + 40 { return true }
+            view = current.superview
         }
-
-        /// A sideways strip (a row of posters) or a text field under the pointer keeps its own swipe.
-        /// The page's own scroll view only scrolls up and down, so it does not count.
-        private func belongsToPage(_ event: NSEvent) -> Bool {
-            var view = window?.contentView?.hitTest(event.locationInWindow)
-            while let current = view {
-                if current is NSTextField || current is NSTextView { return true }
-                if let scroll = current as? NSScrollView, let document = scroll.documentView,
-                   document.frame.width > scroll.contentView.bounds.width + 40 { return true }
-                view = current.superview
-            }
-            return false
-        }
+        return false
     }
 }
 #endif
