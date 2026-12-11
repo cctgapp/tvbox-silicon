@@ -165,8 +165,12 @@ struct RootView: View {
                     // such gesture of its own on the Mac. Not while a video or Now Playing is up, where
                     // a sideways swipe scrubs instead.
                     .background {
-                        MacSwipeBack(enabled: !detailPath.wrappedValue.isEmpty && store.playing == nil
-                                        && !(store.music.presentsPlayer && store.music.track != nil),
+                        // Asked at event time, not passed as a value: this background view is not
+                        // rebuilt when the stack pushes, so a captured `enabled` stayed false on
+                        // macOS 13 and the swipe never fired there.
+                        MacSwipeBack(isEnabled: { !sectionPaths.path(for: store.section).path.isEmpty
+                                                    && store.playing == nil
+                                                    && !(store.music.presentsPlayer && store.music.track != nil) },
                                      goBack: swipeBack)
                     }
             }
@@ -916,23 +920,23 @@ private struct MacRouteDestinations: ViewModifier {
 /// are watched, not taken from the page: a gesture that starts up and down still scrolls, and one over
 /// a sideways strip or a text field is still theirs. `SwipeBackTracker` decides when a swipe counts.
 private struct MacSwipeBack: NSViewRepresentable {
-    var enabled: Bool
+    var isEnabled: () -> Bool
     var goBack: () -> Void
 
     func makeNSView(context: Context) -> MonitorView {
         let view = MonitorView()
-        view.enabled = enabled
+        view.isEnabled = isEnabled
         view.goBack = goBack
         return view
     }
 
     func updateNSView(_ view: MonitorView, context: Context) {
-        view.enabled = enabled
+        view.isEnabled = isEnabled
         view.goBack = goBack
     }
 
     final class MonitorView: NSView {
-        var enabled = false
+        var isEnabled: () -> Bool = { false }
         var goBack: () -> Void = {}
         private var monitor: Any?
         private var tracker = SwipeBackTracker()
@@ -955,7 +959,7 @@ private struct MacSwipeBack: NSViewRepresentable {
         private func handle(_ event: NSEvent) -> NSEvent? {
             // A sheet or the player in its own window is not this stack; a wheel notch is not a swipe;
             // a modifier makes it a zoom or the like, which stays the page's.
-            guard enabled, event.window === window, event.hasPreciseScrollingDeltas,
+            guard isEnabled(), event.window === window, event.hasPreciseScrollingDeltas,
                   event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
                   bounds.contains(convert(event.locationInWindow, from: nil)),
                   !belongsToPage(event)
@@ -981,7 +985,7 @@ private struct MacSwipeBack: NSViewRepresentable {
             while let current = view {
                 if current is NSTextField || current is NSTextView { return true }
                 if let scroll = current as? NSScrollView, let document = scroll.documentView,
-                   document.frame.width > scroll.contentView.bounds.width + 1 { return true }
+                   document.frame.width > scroll.contentView.bounds.width + 40 { return true }
                 view = current.superview
             }
             return false
