@@ -91,8 +91,14 @@ struct RootView: View {
     /// One page back in the section on screen, for `MacSwipeBack`.
     private func swipeBack() {
         let stack = sectionPaths.path(for: store.section)
-        if !stack.path.isEmpty { stack.path.removeLast() }
+        guard !stack.path.isEmpty else { return }
+        stack.path.removeLast()
+        // The stack reads a plain Binding over a class SwiftUI doesn't observe: on macOS 13 mutating
+        // the path alone left the old page on screen until a section switch redrew the body (#1132).
+        swipeBackRevision &+= 1
     }
+    /// Invalidates the body after a swipe-back so the detail stack picks up the popped path at once.
+    @State private var swipeBackRevision = 0
     @State private var nowPlayingShown = false
     @State private var hidesToolbar = false
     #if os(macOS)
