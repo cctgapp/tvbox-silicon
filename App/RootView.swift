@@ -83,22 +83,16 @@ struct RootView: View {
     @Namespace private var nowPlayingZoom
     #endif
     #if os(macOS)
-    /// Pushed pages in the detail column, one stack per section, so going back to a section keeps its place.
-    private var detailPath: Binding<NavigationPath> {
-        Binding(get: { sectionPaths.path(for: store.section).path },
-                set: { sectionPaths.path(for: store.section).path = $0 })
-    }
+    /// The detail column's stack is State SwiftUI owns: a Binding over a plain class doesn't invalidate
+    /// the view when the path is changed from outside, which on macOS 13 left the old page on screen
+    /// after a swipe-back until another section was picked (#1132). `sectionPaths` archives each section's
+    /// path when the viewer switches away.
+    @State private var detailPath = NavigationPath()
     /// One page back in the section on screen, for `MacSwipeBack`.
     private func swipeBack() {
-        let stack = sectionPaths.path(for: store.section)
-        guard !stack.path.isEmpty else { return }
-        stack.path.removeLast()
-        // The stack reads a plain Binding over a class SwiftUI doesn't observe: on macOS 13 mutating
-        // the path alone left the old page on screen until a section switch redrew the body (#1132).
-        swipeBackRevision &+= 1
+        guard !detailPath.isEmpty else { return }
+        detailPath.removeLast()
     }
-    /// Invalidates the body after a swipe-back so the detail stack picks up the popped path at once.
-    @State private var swipeBackRevision = 0
     @State private var nowPlayingShown = false
     @State private var hidesToolbar = false
     #if os(macOS)
@@ -156,16 +150,16 @@ struct RootView: View {
             #if os(macOS)
             NavigationSplitView(columnVisibility: $columns) {
                 // Choosing the section already shown goes back to its first page, as the iPad's tab bar and sidebar do (#3694).
-                MacSidebar(reselect: { sectionPaths.path(for: store.section).path = NavigationPath() })
+                MacSidebar(reselect: { detailPath = NavigationPath() })
                     .navigationSplitViewColumnWidth(min: 190, ideal: 216, max: 260)
             } detail: {
                 // The music bar floats over every page while a song is loaded, as in Music.
                 // The stack stays put across sections. Rebuilding it resets the sidebar column, so a
                 // section change collapsed the sidebar while the new page was still a placeholder.
-                NavigationStack(path: detailPath) { content(store.section).musicBar().routeDestinations() }
-                    .environment(\.openRoute, RouteOpener { sectionPaths.path(for: store.section).path.append($0) })
+                NavigationStack(path: $detailPath) { content(store.section).musicBar().routeDestinations() }
+                    .environment(\.openRoute, RouteOpener { detailPath.append($0) })
                     // A page the assistant opened, for the section on screen.
-                    .agentPages(accepts: { $0 == store.section }) { sectionPaths.path(for: store.section).path.append($0) }
+                    .agentPages(accepts: { $0 == store.section }) { detailPath.append($0) }
                     .overlay { ThemedTitleBand() }
                     // A two-finger swipe right goes back a page, as in Safari (#1132): the stack has no
                     // such gesture of its own on the Mac. Not while a video or Now Playing is up, where
@@ -174,7 +168,7 @@ struct RootView: View {
                         // Asked at event time, not passed as a value: this background view is not
                         // rebuilt when the stack pushes, so a captured `enabled` stayed false on
                         // macOS 13 and the swipe never fired there.
-                        MacSwipeBack(isEnabled: { !sectionPaths.path(for: store.section).path.isEmpty
+                        MacSwipeBack(isEnabled: { !detailPath.isEmpty
                                                     && store.playing == nil
                                                     && !(store.music.presentsPlayer && store.music.track != nil) },
                                      goBack: swipeBack)
@@ -183,11 +177,13 @@ struct RootView: View {
             // The assistant's inspector belongs to the window, beside every page: on the detail stack it was only
             // drawn beside the root page, and with it open the stack stopped showing pages pushed past the second.
             .assistantHost()
-            .compatOnChange(of: store.section) {
+            .compatOnChange(of: store.section) { oldSection, newSection in
+                // Each section keeps its own stack: archive the one on screen and restore the new one.
+                sectionPaths.path(for: oldSection).path = detailPath
+                detailPath = sectionPaths.path(for: newSection).path
                 // Editing ends first. Send Feedback puts the cursor in its message, and on macOS 15 its page stayed over the
                 // section picked in the sidebar, which showed only after Back (#3692; macOS 26 pops it either way).
                 NSApp.keyWindow?.makeFirstResponder(nil)
-                // Each section keeps its own stack now, so switching sections no longer clears it.
             }
             .compatOnChange(of: store.hidesSidebar) { _, hide in
                 if hide { columnsBefore = columns }
