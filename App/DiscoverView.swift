@@ -2080,12 +2080,12 @@ private struct DoubanTile: View {
 private struct DoubanAudienceBadge: View {
     let item: DoubanCatalog.Item
     let size: CGFloat
-    @State private var entry: DoubanMatchStore.Entry
+    @ObservedObject private var entry: DoubanMatchStore.Entry
 
     init(item: DoubanCatalog.Item, size: CGFloat) {
         self.item = item
         self.size = size
-        _entry = State(initialValue: DoubanMatchStore.shared.entry(item.id))
+        _entry = ObservedObject(initialValue: DoubanMatchStore.shared.entry(item.id))
     }
 
     var body: some View {

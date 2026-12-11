@@ -146,7 +146,7 @@ struct AudienceProfileView: View {
                 }
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             #endif
         }
     }
@@ -329,7 +329,7 @@ struct ProfileWatchedTile: View {
 private struct ProfileWatchedShelf: View {
     let entries: [Audience.Profile.Watched]
     let seeAll: () -> Void
-    @State private var titles = WorkTitles.shared
+    @ObservedObject private var titles = WorkTitles.shared
     /// Every title was looked up: the row fills at once rather than reloading for each poster.
     @State private var loaded = false
     @Environment(\.openRoute) private var openRoute
@@ -454,7 +454,7 @@ struct ProfileRecommendationCard: View {
     var width: CGFloat?
     var onRemove: (String) -> Void = { _ in }
     var onEdited: () -> Void = {}
-    @State private var titles = WorkTitles.shared
+    @ObservedObject private var titles = WorkTitles.shared
     @State private var reported = false
     @State private var failure: String?
     #if !os(tvOS)

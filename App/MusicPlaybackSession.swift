@@ -187,7 +187,7 @@ typealias MusicTrack = TVCore.MusicTrack
     /// The beginning of the next song's stream, fetched once its channel is found, which the song starts from: connecting
     /// to the stream and its first seconds kept the queue silent for seconds between songs, as the search did before
     /// #834 (`StreamPrecache`, as the video player fetches the next episode's).
-    @ObservationIgnored private let precache = StreamPrecache()
+    private let precache = StreamPrecache()
     /// How much of the next song is fetched ahead: a minute and more of a lossless song, most of a 320 kbps one.
     static let precacheMegabytes = 8
     /// AVPlayer gets this long from a stream being set to sound playing before the stream counts as failed.

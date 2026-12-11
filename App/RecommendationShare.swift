@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import TVCore
 #if !os(tvOS)
 import CoreImage.CIFilterBuiltins
@@ -31,9 +32,9 @@ extension TMDBCatalog.Item {
 }
 
 /// The TMDB title a work names, looked up once per page; nil until it comes (or for a work this app doesn't know).
-@MainActor @Observable final class WorkTitles {
+@MainActor final class WorkTitles: ObservableObject {
     static let shared = WorkTitles()
-    private(set) var items: [String: TMDBCatalog.Item] = [:]
+    @Published private(set) var items: [String: TMDBCatalog.Item] = [:]
     private var asked: Set<String> = []
 
     func item(_ work: String) -> TMDBCatalog.Item? { items[work] }
@@ -454,7 +455,7 @@ struct RecommendSheet: View {
                     .foregroundStyle(note.count > Audience.Recommendation.noteLimit - 40 ? Color.orange : Color.secondary)
             }
         }
-        .onChange(of: note) { _, text in
+        .compatOnChange(of: note) { _, text in
             if text.count > Audience.Recommendation.noteLimit { note = String(text.prefix(Audience.Recommendation.noteLimit)) }
         }
     }

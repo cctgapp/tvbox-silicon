@@ -119,10 +119,10 @@ actor WatchAudienceReporter {
 @MainActor final class DoubanMatchStore {
     static let shared = DoubanMatchStore()
 
-    @Observable final class Entry {
-        var match: TMDBMatch.SearchResult?
+    final class Entry: ObservableObject {
+        @Published var match: TMDBMatch.SearchResult?
         /// The Worker answered: `match` is the title, or nil when TMDB has none that fits.
-        var known = false
+        @Published var known = false
     }
 
     /// The Worker looks a few new titles up each request: those left are asked about again, a moment apart.

@@ -996,8 +996,8 @@
 		75B036EC33AB3F0991E78CDD /* ExternalSubtitles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalSubtitles.swift; sourceTree = "<group>"; };
 		76143E60685F2F76994F90D7 /* DiscoverSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverSearchView.swift; sourceTree = "<group>"; };
 		7638BD2C52DFF6521545A485 /* SettingsDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsDashboard.swift; sourceTree = "<group>"; };
-		7729755AD38DD49AD151E07E /* turntable-walnut.glb */ = {isa = PBXFileReference; path = "turntable-walnut.glb"; sourceTree = "<group>"; };
 		76E1D4722E48F37B7ABD7B84 /* MacOS13Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOS13Compat.swift; sourceTree = "<group>"; };
+		7729755AD38DD49AD151E07E /* turntable-walnut.glb */ = {isa = PBXFileReference; path = "turntable-walnut.glb"; sourceTree = "<group>"; };
 		77D75493765469B6134467AE /* Unicorn-LGPL2.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Unicorn-LGPL2.txt"; sourceTree = "<group>"; };
 		781912838F2DF6F1DD3963CF /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		79ABEF8CC3883B021CEF3CEE /* LivePluginSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePluginSignIn.swift; sourceTree = "<group>"; };

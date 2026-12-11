@@ -4393,7 +4393,7 @@ struct TVSettingsAction: View {
 
 /// TV launch page choices (#5157): a checked list, as other TV settings pages.
 struct LaunchPageSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         TVSettingsLayout { TVSettingsHero() } list: {
             TVSettingsSection {

@@ -142,7 +142,7 @@ struct AudienceReader: View {
     var body: some View {
         Color.clear
             .onAppear { AudienceStore.shared.want(work) }
-            .onChange(of: entry.summary, initial: true) { _, summary in changed(summary) }
+            .compatOnChange(of: entry.summary, initial: true) { _, summary in changed(summary) }
             .accessibilityHidden(true)
     }
 }
