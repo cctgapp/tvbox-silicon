@@ -671,6 +671,7 @@ import CoreAudio
     @Published private(set) var paused = false
     @Published private(set) var muted = false
     @Published private(set) var volume: Float = 1
+    private var volumeSave: Task<Void, Never>?
     @Published private(set) var quality: Int?
     private var playing: Channel?
     /// What plays now, its live room or plugin address already resolved: what a TV is sent (#749).
@@ -3248,8 +3249,18 @@ import CoreAudio
         // and arrow keys, and the Sleep Timer's fade. Keep the last level for the next launch.
         volumeObservation = player.observe(\.volume, options: [.new]) { [weak self] _, change in
             guard let level = change.newValue else { return }
-            UserDefaults.standard.set(Double(level), forKey: "playerVolume")
-            Task { @MainActor [weak self] in self?.volume = level }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.volume = level
+                // Saved once the level settles: a slider drag or the Sleep Timer's fade changes it many times a
+                // second, and each write wakes every defaults observer in the app.
+                self.volumeSave?.cancel()
+                self.volumeSave = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    UserDefaults.standard.set(Double(level), forKey: "playerVolume")
+                }
+            }
         }
         openingStart = OpeningStart(); openingBuffer = false
         sampler = Task { [weak self] in
