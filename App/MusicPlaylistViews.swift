@@ -439,7 +439,11 @@ final class MusicPlaylistToast: ObservableObject {
     func show(_ message: String, symbol: String = "checkmark.circle.fill") {
         self.message = message
         self.symbol = symbol
+        #if os(macOS)
+        if #available(macOS 14, *) { AccessibilityNotification.Announcement(message).post() }
+        #else
         AccessibilityNotification.Announcement(message).post()
+        #endif
         task?.cancel()
         task = Task {
             try? await Task.sleep(for: .seconds(2.6))

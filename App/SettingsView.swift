@@ -1361,7 +1361,7 @@ struct FormSettingsView: View {
                 }
                 .settingsSwitch()
                 // Turning fine steps off can leave the picker below showing a speed its menu no longer offers.
-                .onChange(of: fineSpeedControl) { _, _ in startSpeed = PlaybackSpeed.load() }
+                .compatOnChange(of: fineSpeedControl) { _, _ in startSpeed = PlaybackSpeed.load() }
                 // The speed every new title starts at, as on iPhone and iPad (the player's own menu changes this title's).
                 Picker(selection: Binding(get: { startSpeed }, set: { startSpeed = $0; PlaybackSpeed.save($0) })) {
                     ForEach(PlaybackSpeed.menuSpeeds(), id: \.self) { Text(PlaybackSpeed.speedLabel($0)).tag($0) }
@@ -2770,7 +2770,7 @@ struct PlaybackSettingsView: View {
                 }
                 .settingsSwitch()
                 // Turning fine steps off can leave the picker below showing a speed its menu no longer offers.
-                .onChange(of: fineSpeedControl) { _, _ in playbackSpeed = PlaybackSpeed.load() }
+                .compatOnChange(of: fineSpeedControl) { _, _ in playbackSpeed = PlaybackSpeed.load() }
                 Picker(selection: Binding(get: { playbackSpeed }, set: { playbackSpeed = $0; PlaybackSpeed.save($0) })) {
                     ForEach(PlaybackSpeed.menuSpeeds(), id: \.self) { Text(PlaybackSpeed.speedLabel($0)).tag($0) }
                 } label: {

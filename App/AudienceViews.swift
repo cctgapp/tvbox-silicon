@@ -137,7 +137,7 @@ struct AudienceCoverBadge: View {
         }
         .animation(.spring(duration: 0.4, bounce: 0.25), value: entry.summary)
         .onAppear { if audienceLineupsVisible { AudienceStore.shared.want(work) } }
-        .onChange(of: audienceLineupsVisible) { _, visible in if visible { AudienceStore.shared.want(work) } }
+        .compatOnChange(of: audienceLineupsVisible) { _, visible in if visible { AudienceStore.shared.want(work) } }
         .allowsHitTesting(false)
     }
 }

@@ -201,7 +201,7 @@ struct DiscoverDetailView: View {
         .task(id: catalogSeason) { await loadSeason() }
         // The season the page shows is the one this show opens on next time: the viewer's pick, or the one remembered
         // as the page appeared (#4726).
-        .onChange(of: seasonNumber) { _, season in
+        .compatOnChange(of: seasonNumber) { _, season in
             if let season { TitleChoice.remember(season: season, for: item.key) }
         }
         .task(id: details?.id) { await loadAiring() }

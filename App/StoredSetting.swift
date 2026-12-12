@@ -102,6 +102,9 @@ final class StoredSettingSignal: ObservableObject, @unchecked Sendable {
         last = store.object(forKey: key) as? NSObject
     }
 
+    /// Reading the counter in a view body keeps the old Combine-backed signal redrawing like Observation does.
+    func track() { _ = version }
+
     /// Bumps the counter if the stored value changed since last seen.
     func refresh() {
         let now = store.object(forKey: key) as? NSObject

@@ -2153,7 +2153,7 @@ private struct DoubanAudienceBadge: View {
             if audienceLineupsVisible, let work = entry.match?.key { AudienceCoverBadge(work: work, size: size) }
         }
         .onAppear { if audienceLineupsVisible { DoubanMatchStore.shared.want(item) } }
-        .onChange(of: audienceLineupsVisible) { _, visible in if visible { DoubanMatchStore.shared.want(item) } }
+        .compatOnChange(of: audienceLineupsVisible) { _, visible in if visible { DoubanMatchStore.shared.want(item) } }
         .allowsHitTesting(false)
     }
 }
