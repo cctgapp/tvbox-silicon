@@ -4,7 +4,7 @@ import TVCore
 /// The question a source's first read of a drive sign-in brings up (`DriveAccess`): may its subscription use it?
 /// The answer is kept for that subscription and drive; Cloud Drive Accounts lists them to revoke.
 struct DriveAccessDialog: ViewModifier {
-    private var prompt: DriveAccessPrompt { .shared }
+    @ObservedObject private var prompt = DriveAccessPrompt.shared
 
     func body(content: Content) -> some View {
         // On a view of its own: the root's other alert stays independent of this one.

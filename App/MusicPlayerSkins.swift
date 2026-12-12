@@ -842,7 +842,7 @@ struct MusicGlassNowPlaying<Menu: View>: View {
 /// The Glass clock on its own, so the quarter-second position ticks redraw only it, not the whole
 /// skin with its top buttons and song menu (#6000).
 private struct MusicGlassElapsedTime: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var size: CGFloat
     var body: some View {
         Text(MusicTime.text(store.music.seekingTo ?? store.music.position))

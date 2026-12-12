@@ -64,6 +64,7 @@ struct RootView: View {
     /// `.id(tabs)`, and a tab whose identity changes), which dropped the stack and sent the viewer back to the
     /// first page after playing a video and switching tabs. RootView lives for the app's whole time in memory.
     @State private var sectionPaths = SectionPaths()
+    @ObservedObject private var drivePrompt = DriveAccessPrompt.shared
     /// The More tab's stack, untyped so it can hold both More sections and `Route` pages, with one stable
     /// `openRoute` for its life (#272).
     private var moreStack: RoutePath { sectionPaths.path(for: .more) }
@@ -139,7 +140,7 @@ struct RootView: View {
     /// A message from the website waits while a video plays or another alert or sheet is up.
     private var messageWaits: Bool {
         var busy = store.playing != nil || store.error != nil || updates.sheet != nil || updates.message != nil || PluginSignIn.shared.prompt != nil
-            || DriveAccessPrompt.shared.request != nil
+            || drivePrompt.request != nil
         #if os(tvOS)
         busy = busy || store.music.presentsPlayer
         #endif

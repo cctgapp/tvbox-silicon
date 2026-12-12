@@ -430,12 +430,11 @@ struct MusicPlaylistView: View {
 
 /// Transient confirmation for adding/moving songs to a playlist (#5891).
 @MainActor
-@Observable
-final class MusicPlaylistToast {
+final class MusicPlaylistToast: ObservableObject {
     static let shared = MusicPlaylistToast()
-    private(set) var message: String?
-    private(set) var symbol = "checkmark.circle.fill"
-    @ObservationIgnored private var task: Task<Void, Never>?
+    @Published private(set) var message: String?
+    @Published private(set) var symbol = "checkmark.circle.fill"
+    private var task: Task<Void, Never>?
 
     func show(_ message: String, symbol: String = "checkmark.circle.fill") {
         self.message = message
@@ -453,7 +452,7 @@ final class MusicPlaylistToast {
 struct MusicPlaylistToastHost: ViewModifier {
     var active = true
     var bottomPadding: CGFloat = 24
-    private var toast: MusicPlaylistToast { .shared }
+    @ObservedObject private var toast = MusicPlaylistToast.shared
     private var font: Font {
         #if os(tvOS)
         .callout.weight(.semibold)

@@ -414,7 +414,7 @@ struct MangaReaderView: View {
         .navigationBarBackButtonHidden()
         .onAppear { store.hidesSidebar = true }
         .onDisappear { store.hidesSidebar = false; store.readerChromeVisible = true }
-        .onChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
+        .compatOnChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
         #endif
         #if os(tvOS)
         .onExitCommand { if chrome { close() } else { withAnimation { chrome = true } } }

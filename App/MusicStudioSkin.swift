@@ -274,7 +274,7 @@ private struct StudioSwitch: View {
 /// The Studio clock and its status line on their own, so the quarter-second position ticks redraw
 /// only them, not the whole skin with its top buttons and song menu (#6000).
 private struct StudioInfoTime: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var size: CGFloat
     var topPadding: CGFloat = 4
     var body: some View {
@@ -300,7 +300,7 @@ private struct StudioInfoTime: View {
 }
 #if os(iOS)
 private struct StudioPhoneTime: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let music = store.music
         let elapsed = music.seekingTo ?? music.position

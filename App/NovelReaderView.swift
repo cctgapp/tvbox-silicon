@@ -655,7 +655,7 @@ struct NovelReaderView: View {
         .navigationBarBackButtonHidden()
         .onAppear { appStore.hidesSidebar = true }
         .onDisappear { appStore.hidesSidebar = false; appStore.readerChromeVisible = true }
-        .onChange(of: chrome, initial: true) { _, shown in appStore.readerChromeVisible = shown }
+        .compatOnChange(of: chrome, initial: true) { _, shown in appStore.readerChromeVisible = shown }
         .focusable()
         .compatFocusEffectDisabled()
         .compatOnKeyPress(keys: [.downArrow, .space, .pageDown, .rightArrow]) { turn(forward: true) }
