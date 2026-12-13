@@ -204,6 +204,15 @@ extension View {
     }
 
     @ViewBuilder
+    func compatSymbolEffectPulse(isActive: Bool) -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { self.symbolEffect(.pulse, isActive: isActive) } else { self }
+        #else
+        self.symbolEffect(.pulse, isActive: isActive)
+        #endif
+    }
+
+    @ViewBuilder
     func compatPresentationBackground(_ color: Color) -> some View {
         #if os(macOS)
         if #available(macOS 13.3, *) { self.presentationBackground(color) } else { self }

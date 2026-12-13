@@ -5,7 +5,7 @@ import TVCore
 /// chips to narrow to one. Feeds are added with Add a Source, which recognises a feed or OPML
 /// address like any other subscription; the section itself appears with the first feed.
 struct FeedView: View {
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     @Environment(\.openRoute) private var openRoute
     @StateObject private var store = FeedStore.shared
     /// The feed the list is narrowed to; nil is every feed together.

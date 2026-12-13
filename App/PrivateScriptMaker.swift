@@ -19,7 +19,7 @@ struct PrivateScriptMakerView: View {
     }
 
     #if DEBUG
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #endif
     @State private var choosing = false
     @State private var made: Made?

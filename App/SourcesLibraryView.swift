@@ -2736,7 +2736,7 @@ struct KeepsScrollPosition: ViewModifier {
 /// one copied item is looked at once. Asking whether the clipboard holds a link shows no paste prompt; the
 /// link is read only when there is one.
 private struct ClipboardSubscriptions: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     /// The page is on screen, not under a pushed page or in another tab.
     @State private var showing = false

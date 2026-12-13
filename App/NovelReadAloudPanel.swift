@@ -44,7 +44,7 @@ struct NovelReadAloudPanel: View {
                 ProgressView().appControlSize(.small)
             } else {
                 Image(systemName: active && reading.phase == .playing ? "waveform" : "headphones")
-                    .symbolEffect(.variableColor.iterative, isActive: active && reading.phase == .playing)
+                    .compatVariableColorSymbolEffect(isActive: active && reading.phase == .playing)
             }
             Text(statusText).font(.footnote.weight(.medium)).lineLimit(1)
         }
@@ -74,7 +74,7 @@ struct NovelReadAloudPanel: View {
                 if active { reading.togglePause() } else { start() }
             } label: {
                 Image(systemName: active && reading.phase != .paused ? "pause.fill" : "play.fill")
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
             }
             .buttonStyle(NovelRoundButtonStyle(size: 58))
             .disabled(reading.waitsForModel)
@@ -181,8 +181,8 @@ struct NovelReadAloudPanel: View {
                         .rotationEffect(.degrees(-90))
                     Image(systemName: progress == nil ? "waveform" : "arrow.down")
                         .font(.system(size: 17, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                        .symbolEffect(.pulse, isActive: progress != nil)
+                        .compatSymbolReplaceTransition()
+                        .compatSymbolEffectPulse(isActive: progress != nil)
                 }
                 .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
