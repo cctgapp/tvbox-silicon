@@ -10,7 +10,7 @@ let package = Package(
     targets: [.executableTarget(name: "TVBoxProbe", dependencies: ["TVCore"]), .target(name: "TVCore", dependencies: ["DexRuntime", "QuickJS", "TVMedia", "TVMPV", "SMBClient", "CArchive", "WidgetData",
                                                  // Read Aloud's Kokoro voice; Apple TV has no ONNX Runtime (Sources/TVCore/KokoroVoice.swift).
                                                  .target(name: "SherpaOnnx", condition: .when(platforms: [.iOS, .macOS])),
-                                                 .target(name: "KokoroMLX", condition: .when(platforms: [.iOS, .macOS]))], resources: [.process("Resources"), .copy("ScriptAssets")]),
+                                                 .target(name: "KokoroMLX", condition: .when(platforms: [.iOS]))], resources: [.process("Resources"), .copy("ScriptAssets")]),
         .target(name: "DexRuntime", path: "Vendor/DexRuntime", exclude: ["LICENSE", "UPSTREAM.md", "Core/Base/dx_fuzz.c", "Core/DEX/dx_verifier.c"], publicHeadersPath: "include", cSettings: [.define("NDEBUG")], linkerSettings: [.linkedLibrary("z")]), .target(name: "QuickJS", path: "Vendor/QuickJS", exclude: ["LICENSE", "UPSTREAM.md"], sources: ["quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c", "TVScript.c"], publicHeadersPath: "include", cSettings: [.define("_GNU_SOURCE"), .define("QUICKJS_NG_BUILD"), .define("NDEBUG")]),
         // SMB shares in Cloud Files (Sources/TVCore/SMB.swift). Written before strict concurrency.
         .target(name: "SMBClient", path: "Vendor/SMBClient", exclude: ["LICENSE", "UPSTREAM.md"], swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -27,9 +27,9 @@ let package = Package(
         .binaryTarget(name: "SherpaOnnx", path: "Vendor/SherpaOnnx/SherpaOnnx.xcframework"),
         // Kokoro on the GPU (Read Aloud): mlx-audio-swift's Kokoro network on MLX, Docs/novel-read-aloud.md.
         // The products carry the platform condition too: without it Xcode links MLX into the Apple TV app as well.
-        .target(name: "KokoroMLX", dependencies: [.product(name: "MLX", package: "mlx-swift", condition: .when(platforms: [.iOS, .macOS])),
-                                                  .product(name: "MLXNN", package: "mlx-swift", condition: .when(platforms: [.iOS, .macOS])),
-                                                  .product(name: "MLXFast", package: "mlx-swift", condition: .when(platforms: [.iOS, .macOS]))],
+        .target(name: "KokoroMLX", dependencies: [.product(name: "MLX", package: "mlx-swift", condition: .when(platforms: [.iOS])),
+                                                  .product(name: "MLXNN", package: "mlx-swift", condition: .when(platforms: [.iOS])),
+                                                  .product(name: "MLXFast", package: "mlx-swift", condition: .when(platforms: [.iOS]))],
                 exclude: ["LICENSE.mlx-audio-swift", "UPSTREAM.md"]),
         .target(name: "TVMPV", dependencies: ["MPV", "FFmpeg", "LibASS"], publicHeadersPath: "include", linkerSettings: [.linkedLibrary("z"), .linkedLibrary("iconv"), .linkedLibrary("c++"), .linkedFramework("AVFoundation"), .linkedFramework("CoreMedia"), .linkedFramework("CoreVideo"), .linkedFramework("VideoToolbox"), .linkedFramework("AudioToolbox"), .linkedFramework("CoreImage"), .linkedFramework("CoreText"), .linkedFramework("Metal"), .linkedFramework("QuartzCore"), .linkedFramework("CoreFoundation"), .linkedFramework("Foundation"), .linkedFramework("UIKit", .when(platforms: [.iOS, .tvOS])), .linkedFramework("AppKit", .when(platforms: [.macOS])), .linkedFramework("CoreAudio", .when(platforms: [.macOS])), .linkedFramework("AudioUnit", .when(platforms: [.macOS]))]),
         .target(name: "TVMedia", dependencies: ["FFmpeg", "LibASS"], publicHeadersPath: "include", cSettings: [.define("NDEBUG")], linkerSettings: [.linkedLibrary("z"), .linkedLibrary("iconv"), .linkedLibrary("c++"), .linkedLibrary("hvf"), .linkedFramework("CoreText"), .linkedFramework("AudioToolbox"), .linkedFramework("VideoToolbox"), .linkedFramework("CoreMedia"), .linkedFramework("CoreVideo"), .linkedFramework("CoreFoundation"), .linkedFramework("Foundation"), .linkedFramework("Metal")]),

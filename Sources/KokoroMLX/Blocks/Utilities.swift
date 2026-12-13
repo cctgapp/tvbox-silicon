@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1, unchanged.
 import Foundation
 @preconcurrency import MLX
@@ -22,3 +23,5 @@ public func interpolate1d(_ input: MLXArray, size: Int) -> MLXArray {
     let fracExpanded = xFrac.reshaped([1, 1, size])
     return yLow * (1 - fracExpanded) + yHigh * fracExpanded
 }
+
+#endif

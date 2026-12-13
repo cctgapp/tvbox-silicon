@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1. Yingxia change: the generator evaluates
 // stage by stage (see the note in its forward pass).
 import Foundation
@@ -326,3 +327,5 @@ class KokoroDecoder: Module {
         return generator(x, s, f0Curve)
     }
 }
+
+#endif
