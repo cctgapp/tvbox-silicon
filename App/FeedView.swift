@@ -129,7 +129,7 @@ struct FeedView: View {
             }
             #endif
         }
-        .onChange(of: store.feeds) { _, feeds in
+        .compatOnChange(of: store.feeds) { _, feeds in
             if let selected, !feeds.contains(where: { $0.address == selected }) { self.selected = nil }
         }
     }

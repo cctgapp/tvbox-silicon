@@ -2718,7 +2718,7 @@ struct KeepsScrollPosition: ViewModifier {
                     scrolled.inset = new.x
                     scrolled.offset = new.y
                 }
-                .onChange(of: lead) { old, new in
+                .compatOnChange(of: lead) { old, new in
                     // Only once the summary is out of sight: at the top of the page it grows in view, as it should.
                     guard let old, let new, old.id == new.id, old.height > 0, new.height > 0, new.height != old.height,
                           scrolled.offset + scrolled.inset >= old.height else { return }
@@ -2750,7 +2750,7 @@ private struct ClipboardSubscriptions: ViewModifier {
         content
             .onAppear { showing = true; Task { await check() } }
             .onDisappear { showing = false }
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase == .active, showing { Task { await check() } }
             }
     }

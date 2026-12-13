@@ -859,7 +859,7 @@ private enum SystemSpeech {
         engine.connect(speed, to: engine.mainMixerNode, format: format)
     }
 
-    @Published var rate: Float {
+    var rate: Float {
         get { speed.rate }
         set { speed.rate = min(2.5, max(0.5, newValue)) }
     }

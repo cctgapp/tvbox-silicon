@@ -272,7 +272,7 @@ struct PlayerEpisodesSheet: View {
                 .accessibilityIdentifier("player.episodes.folder.\(file.id)")
             }
         }
-        .scrollTargetLayout()
+        .compatScrollTargetLayout()
     }
 
     private func content(_ catalog: PlaybackCatalog) -> some View {
