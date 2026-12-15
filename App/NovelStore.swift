@@ -55,6 +55,7 @@ import TVCore
     @Published var margin: Double { didSet { UserDefaults.standard.set(margin, forKey: "novel.margin") } }
     @Published var font: NovelFontChoice { didSet { UserDefaults.standard.set(font.rawValue, forKey: "novel.font") } }
     @Published var theme: NovelTheme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "novel.theme") } }
+    @Published var alwaysShowStatusBar: Bool { didSet { UserDefaults.standard.set(alwaysShowStatusBar, forKey: "novel.alwaysShowStatusBar") } }
     /// The theme to follow when Automatic turns to dark (#3230); nil keeps `theme` for both halves of the day.
     @Published var darkTheme: NovelTheme? {
         didSet {
@@ -152,6 +153,7 @@ import TVCore
         self.margin = Self.marginRange.contains(margin) ? margin : Self.defaultMargin
         font = NovelFontChoice(rawValue: defaults.string(forKey: "novel.font") ?? "") ?? .songti
         theme = NovelTheme(rawValue: defaults.string(forKey: "novel.theme") ?? "") ?? .sepia
+        alwaysShowStatusBar = defaults.bool(forKey: "novel.alwaysShowStatusBar")
         darkTheme = defaults.string(forKey: "novel.darkTheme").flatMap { NovelTheme(rawValue: $0) }
         appearance = NovelAppearance(rawValue: defaults.string(forKey: "novel.appearance") ?? "") ?? .automatic
         pageTurn = NovelPageTurn(rawValue: defaults.string(forKey: "novel.pageTurn") ?? "") ?? .pages
@@ -220,7 +222,10 @@ import TVCore
     @Published private(set) var searchGroups: [(name: String, count: Int)] = []
     @Published private(set) var currentExplore: NovelSource?
     private var names: [String: String] = [:]
-    func name(of key: String) -> String { names[key] ?? URL(string: key)?.host() ?? key }
+    func name(of key: String) -> String {
+        if key == NovelLibrary.localSourceKey { return L10n.text("Local Files") }
+        return names[key] ?? URL(string: key)?.host() ?? key
+    }
 
     // MARK: Lists and sources
 
@@ -254,6 +259,45 @@ import TVCore
     func setEnabled(_ enabled: Bool, _ keys: [String]) {
         NovelSources.shared.setEnabled(enabled, for: keys)
         reloadSources()
+    }
+
+    // MARK: Local import
+
+    /// One file's outcome, so the sheet can name the ones that failed and why.
+    struct LocalImportResult: Sendable {
+        var fileName: String
+        var book: NovelBook?
+        var error: String?
+    }
+
+    /// Imports local book files one by one: a bad file never stops the rest. Already-imported files refresh their
+    /// copy on the shelf instead of piling up a duplicate.
+    func importLocalBooks(urls: [URL]) async -> [LocalImportResult] {
+        var results: [LocalImportResult] = []
+        for url in urls {
+            let name = url.lastPathComponent
+            do {
+                // Off the main thread, and mapped rather than read: a large PDF or EPUB is parsed from the file's
+                // pages, not from a copy of the whole file in memory. Only the extracted text is kept, in the app's
+                // own folder; the picked file itself is never copied or moved.
+                let parsed = try await Task.detached(priority: .userInitiated) {
+                    let reached = url.startAccessingSecurityScopedResource()
+                    defer { if reached { url.stopAccessingSecurityScopedResource() } }
+                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                    return try NovelLocalBook.parse(name: name, data: data)
+                }.value
+                let book = try await NovelBooks.shared.importLocal(parsed, sourceFile: name)
+                if shelfBook(book) == nil { shelf.insert(NovelLibrary.ShelfBook(book: book), at: 0) }
+                else if let index = shelfIndex(book) { shelf[index].book = book; shelf[index].chapterCount = parsed.chapters.count }
+                results.append(LocalImportResult(fileName: name, book: book, error: nil))
+            } catch let failure as NovelLocalBook.Failure {
+                results.append(LocalImportResult(fileName: name, book: nil, error: failure.errorDescription))
+            } catch {
+                results.append(LocalImportResult(fileName: name, book: nil, error: ErrorPresentation.reason(for: error)))
+            }
+        }
+        if results.contains(where: { $0.book != nil }) { saveShelf() }
+        return results
     }
 
     // MARK: Shelf
@@ -296,6 +340,9 @@ import TVCore
         let oldID = entry.id
         entry.book = book
         entry.chapterIndex = chapter.index; entry.chapterTitle = chapter.title; entry.chapterCount = count
+        // Reading on marks new chapters as seen: the badge never counts more than the chapters after this one,
+        // so reading up to the newest clears it.
+        entry.newChapters = NovelLibrary.ShelfBook.unreadNew(entry.newChapters, count: count, chapterIndex: chapter.index)
         entry.position = min(1, max(0, position)); entry.seconds = seconds; entry.updated = Date()
         shelf.removeAll { $0.id == oldID || $0.id == entry.id }
         shelf.insert(entry, at: 0)
@@ -306,6 +353,13 @@ import TVCore
     /// without moving the book or touching where reading stopped.
     func syncChapterCount(_ count: Int, for book: NovelBook) {
         guard let index = shelfIndex(book), shelf[index].chapterCount != count else { return }
+        // A table of contents that grew since the last open means new chapters. Only count it when we had a
+        // known non-zero count before, so the first open of a book doesn't badge every chapter as new.
+        let previous = shelf[index].chapterCount
+        var added = shelf[index].newChapters
+        if previous > 0 && count > previous { added += count - previous }
+        // A shorter table of contents (another source, chapters merged) can leave fewer chapters ahead.
+        shelf[index].newChapters = NovelLibrary.ShelfBook.unreadNew(added, count: count, chapterIndex: shelf[index].chapterIndex)
         shelf[index].chapterCount = count
         saveShelf()
     }
@@ -565,11 +619,15 @@ struct NovelPlainCover: View {
 struct NovelCard: View {
     let book: NovelBook
     var caption: String? = nil
+    /// Chapters added since the reader last opened the book; shown as a badge on the cover.
+    var newChapters: Int = 0
     var body: some View {
         let detail = caption ?? book.author
         #if os(tvOS)
         VStack(spacing: 5) {
-            Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit).overlay { NovelCover(book: book) }
+            Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit)
+                .overlay { NovelCover(book: book) }
+                .overlay(alignment: .topTrailing) { NovelNewChaptersBadge(count: newChapters) }
             VStack(spacing: 0) {
                 Text(ContentText.display(book.name)).font(.system(size: 26))
                 Text(detail.isEmpty ? " " : ContentText.display(detail)).font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.5))
@@ -582,6 +640,7 @@ struct NovelCard: View {
             Color.clear.aspectRatio(3.0 / 4.0, contentMode: .fit)
                 .overlay { NovelCover(book: book) }
                 .posterClip(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(alignment: .topTrailing) { NovelNewChaptersBadge(count: newChapters) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(ContentText.display(book.name)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
@@ -599,9 +658,28 @@ struct NovelBookLink: View {
     let book: NovelBook
     var alternatives: [NovelBook] = []
     var caption: String? = nil
+    var newChapters: Int = 0
     var body: some View {
-        RouteLink { NovelDetailView(book: book, alternatives: alternatives) } label: { NovelCard(book: book, caption: caption) }
-            .cardButton()
+        RouteLink { NovelDetailView(book: book, alternatives: alternatives) } label: {
+            NovelCard(book: book, caption: caption, newChapters: newChapters)
+        }
+        .cardButton()
+    }
+}
+
+/// A small badge for chapters added since the reader last opened a book. Hidden at zero.
+struct NovelNewChaptersBadge: View {
+    let count: Int
+    var body: some View {
+        if count > 0 {
+            Text(count > 99 ? "99+" : "\(count)")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(Color.red, in: Capsule())
+                .padding(6)
+                .accessibilityLabel(L10n.text("%lld new chapters", count))
+        }
     }
 }
 

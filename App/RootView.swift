@@ -1,8 +1,13 @@
 import SwiftUI
 import Combine
 import TVCore
+#if os(macOS)
+import ImageIO
+#endif
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
+    /// `rss` is no longer a section of its own: RSS lives on the Sources page (Sources › RSS). The case stays so saved tab
+    /// orders, launch pages, the assistant's "rss" page and QA's `-qaSection rss` still read; each leads to Sources › RSS.
     case home = "Watch Now", discover = "Discover", live = "Live TV", music = "Music", manga = "Manga", novels = "Novels", rss = "RSS", search = "Global Search", sites = "Sources", files = "Cloud Files", favorites = "Favorites", history = "Playback History", downloads = "Downloads", settings = "Settings", more = "More"
     /// Messages from the website (App/Announcements.swift); only the phone lists it, in More.
     case messages = "Messages"
@@ -13,7 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case incognito = "Incognito"
     var id: String { rawValue }
     /// Pages the app can open on: places one browses from, not Search, Settings or a folded tab (#1673).
-    static let launchChoices: [AppSection] = [.home, .discover, .live, .music, .manga, .novels, .sites, .files, .favorites, .downloads, .rss]
+    static let launchChoices: [AppSection] = [.home, .discover, .live, .music, .manga, .novels, .sites, .files, .favorites, .downloads]
     /// The raw values are also saved settings and QA arguments, so the offline cache keeps its old one.
     var title: String { self == .downloads ? L10n.text("Offline Cache") : L10n.text(rawValue) }
     /// Where Software Update lives: Settings, or More when Settings is folded into it.
@@ -117,7 +122,7 @@ struct RootView: View {
         // The iPad's sidebar, in the order set in Settings > Edit Tab Bar (#427).
         return PhoneTabs.sidebar(stored: storedTabs, hiding: store.hiddenSections)
         #else
-        let sections = [AppSection.home, .discover, .live, .music, .manga, .novels, .search, .sites, .files, .history, .favorites, .downloads, .incognito, .settings, .rss]
+        let sections = [AppSection.home, .discover, .live, .music, .manga, .novels, .search, .sites, .files, .history, .favorites, .downloads, .incognito, .settings]
             .filter { !store.hiddenSections.contains($0) }
         #if os(tvOS)
         // Where the remote already goes to change section, so the song is one move away from anywhere.
@@ -679,8 +684,12 @@ private struct MacSidebar: View {
     /// The section on screen was chosen again: setting the same section changes nothing, so the pushed pages stayed.
     let reselect: () -> Void
     private var groups: [(title: String, items: [AppSection])] {
-        let groups: [(title: String, items: [AppSection])] = [(L10n.text("Browse"), [.home, .discover, .search, .live, .music, .manga, .novels, .sites, .files, .rss]),
+        let groups: [(title: String, items: [AppSection])] = [(L10n.text("Browse"), [.home, .discover, .search, .live, .music, .manga, .novels, .sites, .files]),
                                                              (L10n.text("Library"), [.history, .favorites, .downloads, .incognito, .settings])]
+        #if DEBUG
+        // QA: `-qaAllSections 1` lists every section the sidebar can show (Cloud Files is never listed), for screenshots.
+        if UserDefaults.standard.bool(forKey: "qaAllSections") { return groups.map { (title: $0.title, items: $0.items.filter { $0 != .files }) } }
+        #endif
         return groups.map { (title: $0.title, items: $0.items.filter { !store.hiddenSections.contains($0) }) }
     }
 
@@ -738,8 +747,7 @@ private struct SidebarRow: View {
         let themed = ColorThemes.shared.tintsChrome
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: section.icon)
-                    .font(.system(size: 13, weight: .semibold))
+                SidebarIcon(section: section, hovering: hovering)
                     .foregroundStyle(decor.map { AnyShapeStyle($0) } ?? (themed ? AnyShapeStyle(Brand.accent.opacity(selected ? 1 : 0.8))
                                      : selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
                     .frame(width: 20)
@@ -774,6 +782,152 @@ private struct SidebarRow: View {
         .accessibilityValue(switchedOn.map { L10n.text($0 ? "On" : "Off") } ?? "")
     }
 }
+
+extension AppSection {
+    /// The Mac sidebar's Kubai line icon (owner, 12-14), `s-<name>` in Config/macOS/Assets.xcassets/SidebarMotion. Only
+    /// the Mac sidebar uses these; the tabs on the other platforms keep `icon`.
+    fileprivate var sidebarKubai: String? {
+        switch self {
+        case .home: "rectangle-horizontal-play"
+        case .discover: "compass"
+        case .search: "search"
+        case .live: "live"
+        case .music: "music"
+        case .manga: "book-open"
+        case .novels: "book-text"
+        case .rss: "rss"
+        case .sites: "layout-grid"
+        case .files: "folder"
+        case .favorites: "heart"
+        case .downloads: "circle-arrow-down"
+        case .history: "history"
+        case .settings: "sliders"
+        case .incognito: "eye-off"
+        case .messages, .more, .nowPlaying: nil
+        }
+    }
+}
+
+/// A sidebar row's icon: a Kubai line icon that plays its own Kubai motion (the one icons.kubai.design plays on hover)
+/// when the pointer comes onto the row, selected or not, in a key window or not. Most motions play once and settle back
+/// to rest; Live TV's and RSS's light up in a loop while the pointer stays and finish the round they are in when it
+/// leaves. With Reduce Motion on, the icon stays still.
+///
+/// The icons are pictures rendered from the `kubai-icons` line set (stroke 1.5, as the menus' `m-` symbols) at 1x and
+/// 2x, drawn as templates so they take the row's tint. At rest the row draws the still `s-<name>` (frame 0); while the
+/// motion plays, a `TimelineView` on the display's refresh draws the frames of `s-<name>-motion1x`/`2x`
+/// (60 fps, side by side in one grey + alpha strip) in the same 28-point square, so nothing jumps or moves, and nothing
+/// ticks once it has stopped. A custom symbol at rest was tried: on a 1x display it is snapped to whole pixels and the
+/// first frame landed half a pixel off it.
+private struct SidebarIcon: View {
+    let section: AppSection
+    let hovering: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    /// When the motion started; nil at rest.
+    @State private var start: Date?
+    /// The pointer is on the row: a looping motion keeps going while it is.
+    @State private var held = false
+
+    var body: some View {
+        Group {
+            if let name = section.sidebarKubai {
+                if let qa = Self.qaFrame, let motion = SidebarMotion.named(name, scale: displayScale) {
+                    frame(motion.frames[min(qa, motion.frames.count - 1)])
+                } else {
+                    Image("s-" + name).renderingMode(.template)
+                        .frame(width: SidebarMotion.side, height: SidebarMotion.side)
+                        .opacity(start == nil ? 1 : 0)
+                        .overlay {
+                            if let start, let motion = SidebarMotion.named(name, scale: displayScale) {
+                                // The frames are 60 fps: a faster display (120 Hz, 144 Hz) would draw each one again.
+                                TimelineView(.animation(minimumInterval: 1 / SidebarMotion.fps)) { context in
+                                    frame(motion.frame(at: context.date.timeIntervalSince(start)))
+                                }
+                            }
+                        }
+                }
+            } else {
+                Image(systemName: section.icon).font(.system(size: 13, weight: .semibold))
+            }
+        }
+        // Laid out as a 13-point symbol was; the 28-point square spills over it so a motion has room to move.
+        .frame(width: 18, height: 18)
+        // The row's hover fade must not cross-fade the still and the frames.
+        .transaction { $0.animation = nil }
+        .accessibilityHidden(true)
+        .onChange(of: hovering) { _, on in
+            held = on
+            guard on, !reduceMotion, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale)
+            else { return }
+            // A loop already going carries on; a one-shot motion starts again from the top, as on the website.
+            if start == nil || !motion.loops { start = .now }
+        }
+        .onChange(of: reduceMotion) { _, on in if on { start = nil } }
+        .task(id: start) {
+            guard let start, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale) else { return }
+            // Back to the still when the motion ends: once, or at the end of the round the pointer left in.
+            repeat {
+                let elapsed = Date.now.timeIntervalSince(start)
+                let end = (elapsed / motion.duration).rounded(.down) * motion.duration + motion.duration
+                try? await Task.sleep(for: .seconds(end - elapsed))
+                if Task.isCancelled { return }
+            } while motion.loops && held
+            self.start = nil
+        }
+    }
+
+    private func frame(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: displayScale >= 2 ? 2 : 1).renderingMode(.template)
+            .frame(width: SidebarMotion.side, height: SidebarMotion.side)
+            .allowsHitTesting(false)
+    }
+
+    /// QA (Debug): `-qaSidebarIconFrame N` holds every icon on frame N of its motion, for screenshots of the frames.
+    private static let qaFrame: Int? = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "qaSidebarIconFrame").flatMap(Int.init)
+        #else
+        return nil
+        #endif
+    }()
+}
+
+/// One icon's motion frames at one scale, cut from its strip on the first hover and kept for the session (about
+/// 0.3 MB for a 2x strip).
+@MainActor
+private final class SidebarMotion {
+    static let fps = 60.0
+    /// The square the icon and its frames are drawn in, in points: the 17.5-point icon and room to move past it.
+    static let side: CGFloat = 28
+    private static var cache: [String: SidebarMotion] = [:]
+    let frames: [CGImage]
+    let loops: Bool
+    var duration: Double { Double(frames.count) / Self.fps }
+
+    private init?(asset: String, loops: Bool) {
+        guard let data = NSDataAsset(name: asset)?.data,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let strip = CGImageSourceCreateImageAtIndex(source, 0, nil), strip.height > 0 else { return nil }
+        let side = strip.height
+        frames = (0..<strip.width / side).compactMap { strip.cropping(to: CGRect(x: $0 * side, y: 0, width: side, height: side)) }
+        guard !frames.isEmpty else { return nil }
+        self.loops = loops
+    }
+
+    static func named(_ name: String, scale: CGFloat) -> SidebarMotion? {
+        let asset = "s-\(name)-motion\(scale >= 2 ? 2 : 1)x"
+        if let known = cache[asset] { return known }
+        let motion = SidebarMotion(asset: asset, loops: name == "live" || name == "rss")
+        cache[asset] = motion
+        return motion
+    }
+
+    func frame(at elapsed: TimeInterval) -> CGImage {
+        let index = max(0, Int(elapsed * Self.fps))
+        return frames[loops ? index % frames.count : min(index, frames.count - 1)]
+    }
+}
 #endif
 
 struct SidebarStatus: View {
@@ -805,7 +959,8 @@ struct SidebarStatus: View {
 /// recorded in a stack's path, so they survive clearing it; inside NavigationSplitView that left a
 /// detail page covering the newly selected sidebar section.
 struct Route: Hashable, @unchecked Sendable {
-    private let id = UUID()
+    /// The page's place on its stack: the same while it stays pushed, however often SwiftUI builds it (`routePage`).
+    let id = UUID()
     let build: @MainActor () -> AnyView
     static func == (lhs: Route, rhs: Route) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -843,6 +998,8 @@ extension EnvironmentValues {
     /// Pushes a page onto the enclosing stack's path. A page opened with `navigationDestination(item:)` is not on the
     /// path, so a `RouteLink` on it pushed underneath it: the new page only showed after Back.
     @Entry var openRoute: RouteOpener? = nil
+    /// The pushed page's route (`Route.id`), for a page to find again what it had loaded when it is built anew.
+    @Entry var routePage: UUID? = nil
 }
 
 /// A tab's stack. Its path is owned by RootView's `SectionPaths`, not by this view's `@State`: `TabView`
@@ -901,7 +1058,7 @@ extension View {
         #if os(macOS) || os(tvOS)
         modifier(MacRouteDestinations())
         #else
-        navigationDestination(for: Route.self) { $0.build().assistantPushedPage().blendingTabBar() }
+        navigationDestination(for: Route.self) { $0.build().environment(\.routePage, $0.id).assistantPushedPage().blendingTabBar() }
         #endif
     }
 }
@@ -913,9 +1070,11 @@ private struct MacRouteDestinations: ViewModifier {
     @Environment(\.openRoute) private var openRoute
     func body(content: Content) -> some View {
         #if os(macOS)
-        content.navigationDestination(for: Route.self) { $0.build().musicBar().environment(\.openRoute, openRoute).assistantPushedPage() }
+        content.navigationDestination(for: Route.self) {
+            $0.build().musicBar().environment(\.openRoute, openRoute).environment(\.routePage, $0.id).assistantPushedPage()
+        }
         #else
-        content.navigationDestination(for: Route.self) { $0.build().environment(\.openRoute, openRoute) }
+        content.navigationDestination(for: Route.self) { $0.build().environment(\.openRoute, openRoute).environment(\.routePage, $0.id) }
         #endif
     }
 }
@@ -1043,7 +1202,9 @@ enum IPadTopBar {
 
     @available(iOS 18, *)
     static func customization(_ stored: String, order: [String]) -> TabViewCustomization {
-        guard let saved = try? JSONDecoder().decode(Saved.self, from: Data(stored.utf8)), saved.order == order else { return TabViewCustomization() }
+        // An order saved while RSS was a section of its own still matches without it: RSS moved into Sources.
+        guard let saved = try? JSONDecoder().decode(Saved.self, from: Data(stored.utf8)),
+              saved.order.filter({ $0 != AppSection.rss.rawValue }) == order else { return TabViewCustomization() }
         return saved.customization
     }
 

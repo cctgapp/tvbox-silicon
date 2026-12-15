@@ -75,6 +75,20 @@ export default {
             finally:
                 if process.poll() is None: process.kill(); process.wait()
 
+# A spider that exports no `search` finds nothing, as on FongMi; a missing method a page needs is still an error.
+with tempfile.TemporaryDirectory() as folder:
+    job = pathlib.Path(folder)
+    source = job / 'nosearch.js'
+    source.write_text("export default { home() { return {class: []}; } };\n")
+    def once(params):
+        request = job / 'request.json'
+        request.write_text(json.dumps(dict(script=str(source), cache=str(job), api='https://fixture.example/nosearch.js', key='nosearch', params=params)))
+        out = subprocess.run([str(host / 'node'), '--no-warnings', '--experimental-vm-modules', str(host / 'host.mjs'), str(request)], capture_output=True, text=True, timeout=20)
+        return json.loads(out.stdout.strip().splitlines()[-1])
+    found = once({'wd': 'test', 'pg': '1'})
+    assert 'error' not in found and json.loads(found['result']) == {'list': []}, found
+    assert 'does not implement detail' in once({'ids': '1'}).get('error', ''), 'detail'
+
 # A CatPawOpen bundle (猫源): a search that finds nothing may answer HTTP 404, which is no results rather than a failure.
 with tempfile.TemporaryDirectory() as folder:
     job = pathlib.Path(folder)
@@ -174,3 +188,52 @@ exports.start = async () => {
         finally:
             if process.poll() is None: process.kill(); process.wait()
 print('Script host checks passed: modules, HTML parsing, persistent state, restart preferences, response protocol, CatPawOpen searches, sites without init and danmaku.')
+
+# The viewer's cookies (Source Variables › Cookies, SourceCookies.swift) come with a command's `drives` under '@cookies':
+# requests to their site send them in place of the request's own cookie of that name, and `ENV` doesn't show them.
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+class CookieEcho(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = (self.headers.get('Cookie') or '').encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *args): pass
+
+echo = ThreadingHTTPServer(('127.0.0.1', 0), CookieEcho)
+threading.Thread(target=echo.serve_forever, daemon=True).start()
+with tempfile.TemporaryDirectory() as folder:
+    job = pathlib.Path(folder)
+    source = job / 'cookies.js'
+    source.write_text('''
+export default {
+  search(key) {
+    return {list: [
+      {vod_id: 'own', vod_name: req(key + 'a', {headers: {cookie: 'b=source; keep=1'}}).content},
+      {vod_id: 'plain', vod_name: req(key + 'b').content},
+      {vod_id: 'env', vod_name: ENV.get('@cookies', 'hidden')}]};
+  }
+};
+''')
+    request = job / 'request.json'
+    request.write_text(json.dumps(dict(script=str(source), cache=str(job), api='https://fixture.example/cookies.js', key='cookies')))
+    with open(job / 'log', 'w') as log:
+        process = subprocess.Popen([str(host / 'node'), '--no-warnings', '--experimental-vm-modules', str(host / 'host.mjs'), '--serve', str(request)], stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+        try:
+            assert wait(job / 'ready.json') == {'ready': True}
+            base = f'http://127.0.0.1:{echo.server_port}/'
+            cookies = json.dumps([['example.com', 'x', 'no'], ['127.0.0.1', 'a', '1'], ['127.0.0.1', 'b', 'viewer']])
+            def names(ident, drives):
+                process.stdin.write(json.dumps(dict(id=ident, params={'wd': base}, drives=drives)) + '\n'); process.stdin.flush()
+                result = wait(job / 'responses' / (ident + '.json'))
+                assert 'error' not in result, result
+                return [item['vod_name'] for item in json.loads(result['result'])['list']]
+            assert names('c1', {'@cookies': cookies}) == ['keep=1; a=1; b=viewer', 'a=1; b=viewer', 'hidden']
+            # Only the command's cookies: one without them sends none.
+            assert names('c2', {})[1] == ''
+            process.stdin.close()
+            assert process.wait(timeout=5) == 0
+        finally:
+            if process.poll() is None: process.kill(); process.wait()
+echo.shutdown(); echo.server_close()
+print('script host cookies ok')

@@ -145,6 +145,7 @@ struct LANAddView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var session = LANAddSession()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         page
@@ -170,7 +171,14 @@ struct LANAddView: View {
     private var page: some View {
         TVSettingsSubpage(title: L10n.text("Add from Another Device"),
                           subtitle: L10n.text("Scan the code with your phone's camera, or open the address in a browser on a device on the same network."),
-                          hero: { LANQRCode(address: session.address, side: 400) }) {
+                          hero: {
+                              // While waiting there is no button on this page, and Back with nothing focused would
+                              // leave the app on tvOS. Claim focus on the code itself and route Back to dismiss, as
+                              // every other sign-in page does. It is on the hero, not the whole page, so the Add /
+                              // Don't Add rows keep their own focus once an address arrives.
+                              LANQRCode(address: session.address, side: 400)
+                                  .loadingFocus(takeFocus: true) { dismiss() }
+                          }) {
             if let received = session.received { LANReceivedSection(session: session, received: received) }
             TVSettingsSection(title: L10n.text("Address"), footer: session.note) {
                 if let address = session.address {
