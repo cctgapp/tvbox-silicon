@@ -342,7 +342,7 @@ struct ChannelListView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.cardMin), spacing: 12)], spacing: 12) {
                         ForEach(filtered) { ChannelCard(channel: $0, play: watch).id($0.id) }
                     }
-                    .scrollTargetLayout()
+                    .compatScrollTargetLayout()
                 }
             }.pageContainer()
         }
