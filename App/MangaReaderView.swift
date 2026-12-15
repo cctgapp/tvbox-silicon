@@ -674,9 +674,6 @@ struct MangaVerticalReader: View {
             #else
             column(proxy.size, top: top)
                 #if os(macOS)
-                .simultaneousGesture(MagnifyGesture()
-                    .onChanged { value in pinch = value.magnification }
-                    .onEnded { value in zoom = min(4, max(1, zoom * value.magnification)); pinch = 1 })
                 .onTapGesture(count: 2) { withAnimation(.smooth) { zoom = zoom > 1 ? 1 : MangaStore.shared.doubleTapZoom(builtIn: 2) } }
                 .onTapGesture(coordinateSpace: .global) { tapped($0, in: proxy) }
                 #endif

@@ -288,7 +288,7 @@ struct RootView: View {
         rootTabs
             // Incognito is a switch, not a page: choosing it in the tab bar or the sidebar turns it on or off, and the
             // viewer stays where they were, as with Now Playing on Apple TV.
-            .onChange(of: store.section) { previous, section in
+            .compatOnChange(of: store.section) { previous, section in
                 guard section == .incognito else { return }
                 store.section = previous == .incognito ? .home : previous
                 Incognito.shared.toggle()
@@ -297,14 +297,14 @@ struct RootView: View {
             .musicSidebarHeader()
             // Now Playing is not a page: choosing it opens the full-screen player over the section
             // the viewer was in. The sidebar selects on a click, not on focus, so passing it opens nothing.
-            .onChange(of: store.section) { previous, section in
+            .compatOnChange(of: store.section) { previous, section in
                 guard section == .nowPlaying else { return }
                 store.section = previous == .nowPlaying ? .music : previous
                 store.music.presentsPlayer = true
             }
             // tvOS 17 and 18: a section in More opens there, whether a button or a newly shown section moved it in.
-            .onChange(of: store.section) { _, section in openInMore(section) }
-            .onChange(of: tvMore) { _, more in
+            .compatOnChange(of: store.section) { _, section in openInMore(section) }
+            .compatOnChange(of: tvMore) { _, more in
                 if more.isEmpty && store.section == .more { store.section = moreStack.path.isEmpty ? .home : moreSection }
                 else { openInMore(store.section) }
             }
@@ -318,7 +318,7 @@ struct RootView: View {
                     TabBarScrollUpWatcher()
                 }
             }
-            .onChange(of: TabSizeClasses(horizontal: sizeClass, vertical: verticalSizeClass), initial: true) { previous, now in
+            .compatOnChange(of: TabSizeClasses(horizontal: sizeClass, vertical: verticalSizeClass), initial: true) { previous, now in
                 followsSizeClasses(now)
                 // Unfolding iPhone Duo moves the app to the inner display; UIKit can keep the outer screen's
                 // orientation there until a relaunch, with or without a player open. Ask it to re-evaluate (#3094).
@@ -329,7 +329,7 @@ struct RootView: View {
             // Opened from the mini player; swiping down closes it, as in Music.
             .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom)
             // `initial`: the launch page (#1673) can be a section under More before any change happens.
-            .onChange(of: store.section, initial: true) { previous, section in
+            .compatOnChange(of: store.section, initial: true) { previous, section in
                 guard phoneTabs, section != .incognito, inMore.contains(section) else { return }
                 if previous == .more {
                     // From a page of More's own (Search Sources on a Discover detail, say), the section
@@ -341,10 +341,10 @@ struct RootView: View {
                 }
             }
             // Closing iPhone Duo narrows the side bar back to four: a section that just left it opens inside More.
-            .onChange(of: barSlots) { _, _ in
+            .compatOnChange(of: barSlots) { _, _ in
                 if phoneTabs && inMore.contains(store.section) { openInMore(store.section) }
             }
-            .onChange(of: phoneTabs) { _, phone in
+            .compatOnChange(of: phoneTabs) { _, phone in
                 if !phone && store.section == .more { store.section = moreStack.path.isEmpty ? .settings : moreSection }
                 else if phone && inMore.contains(store.section) { openInMore(store.section) }
             }
@@ -428,7 +428,7 @@ struct RootView: View {
             // the choice, the tab bar controller under it can: record it whenever the app leaves the foreground and
             // open the same way next time. Phones ignore the placement and have no sidebar to record.
             .defaultAdaptableTabBarPlacement(startsInTopBar ? .tabBar : .automatic)
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase != .active, let topBar = AdaptableTabPlacement.showsTopBar() { startsInTopBar = topBar }
             }
             #endif
@@ -856,14 +856,14 @@ private struct SidebarIcon: View {
         // The row's hover fade must not cross-fade the still and the frames.
         .transaction { $0.animation = nil }
         .accessibilityHidden(true)
-        .onChange(of: hovering) { _, on in
+        .compatOnChange(of: hovering) { _, on in
             held = on
             guard on, !reduceMotion, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale)
             else { return }
             // A loop already going carries on; a one-shot motion starts again from the top, as on the website.
             if start == nil || !motion.loops { start = .now }
         }
-        .onChange(of: reduceMotion) { _, on in if on { start = nil } }
+        .compatOnChange(of: reduceMotion) { _, on in if on { start = nil } }
         .task(id: start) {
             guard let start, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale) else { return }
             // Back to the still when the motion ends: once, or at the end of the round the pointer left in.

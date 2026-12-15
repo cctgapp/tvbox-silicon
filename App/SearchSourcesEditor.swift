@@ -275,7 +275,7 @@ struct SearchSourcesEditor: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(selected ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.tertiary))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolEffectReplace()
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(mode)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -444,7 +444,7 @@ private struct SourceTick: View {
         Image(systemName: state == .all ? "checkmark.square.fill" : state == .some ? "minus.square.fill" : "square")
             .font(.title3)
             .foregroundStyle(state == .none ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Brand.accent))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolEffectReplace()
             .frame(width: 24)
             .accessibilityHidden(true)
     }

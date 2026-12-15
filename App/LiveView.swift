@@ -348,7 +348,7 @@ struct ChannelListView: View {
         }
         // A long list opens on the channel playing now (#6197): coming back to it, the channel being watched was a
         // long scroll away, and the list is the only place to pick another.
-        .scrollPosition(id: $scrollTarget, anchor: .center)
+        .compatScrollPosition(id: $scrollTarget, anchor: .center)
         .screenBackdrop()
         .catalogSearchable(text: $query, prompt: L10n.text("Search channels")).screenTitle(source.name)
         .toolbar {
@@ -360,7 +360,7 @@ struct ChannelListView: View {
         .modifier(GuideAddressAlert(isPresented: $editingGuide, source: source, automatic: source.guide ?? playlistGuide, saved: applyGuide))
         .task(id: source.id) { if !loaded { await load() } }
         // `initial`: a list whose channels are already there when it opens takes the playing one as well.
-        .onChange(of: channels.count, initial: true) { _, _ in openOnPlaying() }
+        .compatOnChange(of: channels.count, initial: true) { _, _ in openOnPlaying() }
         #endif
     }
     /// Opens the list on the channel playing now, once the list holds it (#6197), or, with the player closed, on the
@@ -561,7 +561,7 @@ private struct TVChannelGuide: View {
         .padding(.horizontal, Layout.gutter).padding(.top, 24).padding(.bottom, 24)
         .screenBackdrop()
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: focusedChannel) { _, channel in if let channel { lastFocusedChannel = channel } }
+        .compatOnChange(of: focusedChannel) { _, channel in if let channel { lastFocusedChannel = channel } }
         #if DEBUG
         // `-qaGuideFocus <index>` puts focus on that channel once the list shows, for the preview (#3843).
         .task(id: filtered.count) {

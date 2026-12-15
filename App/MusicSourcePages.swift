@@ -7,7 +7,7 @@ import TVCore
 /// In a source's menu: whether its episodes are songs (the music player, and a music source: search, charts and a
 /// fallback for songs) or videos, or left to its name. The name alone told the same spider apart by its file name.
 struct SourceMediaKindMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let origin: URL
 
@@ -81,7 +81,7 @@ struct SourceMediaKindMenu: View {
 /// Sources › Music › Spider Sources: the subscription's sources marked music, which add their search, their charts on
 /// the Music page, and a fallback for songs the channels can't play. Sources named like music ones are suggested.
 struct MusicSpiderSourcesSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var note: String {
         L10n.text("A source marked as a music source plays in the music player, its songs show in Music search and its charts on the Music page, and it plays songs the channels and LX Music sources can't. Touch and hold any source on the Sources page and choose Use As.")
@@ -156,7 +156,7 @@ struct MusicSpiderSourcesSection: View {
             Button { withAnimation(.smooth) { store.setMediaKind(.music, for: row.site, origin: row.origin) } } label: {
                 Text(L10n.text("Add")).font(.subheadline.weight(.semibold))
             }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
+            .buttonStyle(.borderedProminent).compatCapsuleButtonBorder().controlSize(.small)
             .accessibilityIdentifier("music.spiders.add." + row.site.key)
         }
         .padding(.vertical, 2)
@@ -209,7 +209,7 @@ struct MusicSourceEmptyState: View {
                 Button(action: action.run) {
                     Label(action.title, systemImage: "plus").font(.body.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 6)
                 }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(tint)
+                    .buttonStyle(.borderedProminent).compatCapsuleButtonBorder().tint(tint)
                     .padding(.top, 4)
                     .accessibilityIdentifier("music.sources.emptyAdd")
             }
@@ -220,7 +220,7 @@ struct MusicSourceEmptyState: View {
 }
 
 /// What the Add sheet needs from a page's model: LX Music sources and music extensions add the same two ways.
-@MainActor protocol MusicSourceAdding: AnyObject, Observable {
+@MainActor protocol MusicSourceAdding: AnyObject {
     var busy: Bool { get }
     var message: String? { get }
     var failed: Bool { get }
@@ -266,7 +266,7 @@ struct MusicSourceAddSheet<Model: MusicSourceAdding>: View {
                             PasteButton(payloadType: String.self) { strings in
                                 if let text = strings.first { address = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                             }
-                            .labelStyle(.iconOnly).buttonBorderShape(.capsule).tint(tint)
+                            .labelStyle(.iconOnly).compatCapsuleButtonBorder().tint(tint)
                         }
                         #endif
                     }
@@ -319,7 +319,7 @@ struct MusicSourceAddSheet<Model: MusicSourceAdding>: View {
             if case .success(let file) = result { model.add(file: file) }
         }
         .onAppear { startCount = model.addedCount; focused = true }
-        .onChange(of: model.addedCount) { _, count in if count > startCount { dismiss() } }
+        .compatOnChange(of: model.addedCount) { _, count in if count > startCount { dismiss() } }
     }
 
     private func add() {
@@ -520,7 +520,7 @@ struct MusicSourceHeader: View {
 
 /// Sources › Music › Music Extensions on iPhone, iPad and Mac, laid out as LX Music sources are.
 struct MusicExtensionsPageContent: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var model = MusicExtensionsModel()
     @State private var adding = false
     private let kind = MusicSourceKind.extensions

@@ -337,7 +337,7 @@ struct GlobalSearchView: View {
             .screenBackdrop()
             .fullScreenCover(isPresented: $entering) { searchEntry }
             .sheet(isPresented: $showFailures) { failureDetails }
-            .onChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
             .sheet(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear { if let config = store.subscription { model.resumeSuspended(config: config) } }
             // The keyboard's screen covers the page without leaving it, so a running search goes on under it.
@@ -394,7 +394,7 @@ struct GlobalSearchView: View {
             .scrollDismissesKeyboard(.interactively)
             #endif
             .sheet(isPresented: $showFailures) { failureDetails }
-            .onChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
             .sheet(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear {
                 // Not on iPhone and iPad: the keyboard would cover the tab bar, and a tab's root page has no back
@@ -2340,7 +2340,7 @@ private struct ScrollStripNative<Content: View>: View {
             #if os(iOS)
             // A choice made away from the strip (swiping the Sources page, #1052) brings its chip into view; one
             // already in view stays put.
-            .onChange(of: scrollTo) { _, id in
+            .compatOnChange(of: scrollTo) { _, id in
                 guard let id else { return }
                 withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(id) }
             }

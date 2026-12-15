@@ -673,7 +673,7 @@ extension TurntableDeck {
 /// quarter second) made the whole skin draw again on every tick, its top buttons and the Record Player menu with it: an
 /// open menu flickered, and picking a deck or a style lagged (#6290, #6400). Here a tick redraws only this empty view.
 private struct TurntableStageSync: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let director: TurntableDirector
     let size: CGSize
     let top: CGFloat
@@ -682,7 +682,7 @@ private struct TurntableStageSync: View {
     var body: some View {
         let music = store.music
         Color.clear
-            .onChange(of: TurntableSync(music: music, size: size, top: top, bottom: bottom, browsing: director.browsing,
+            .compatOnChange(of: TurntableSync(music: music, size: size, top: top, bottom: bottom, browsing: director.browsing,
                                         lyrics: director.lyrics, deck: director.stage?.kind), initial: true) { _, _ in
                 director.sync(music, size: size, top: top, bottom: bottom)
             }

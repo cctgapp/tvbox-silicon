@@ -166,7 +166,7 @@ struct SourcesLibraryView: View {
         }
         #endif
         // Another page sent the viewer to a section here (Music Settings' Music Sources row): show that section.
-        .onChange(of: store.sourcesAnchor, initial: true) { _, anchor in
+        .compatOnChange(of: store.sourcesAnchor, initial: true) { _, anchor in
             guard let anchor else { return }
             store.sourcesAnchor = nil
             // Select the section's chip instead of scrolling to it. This page is often pushed fresh (Music Settings

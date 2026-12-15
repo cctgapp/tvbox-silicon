@@ -1187,6 +1187,8 @@ struct MusicLXSourcesSection: View {
     @Published private(set) var busy = false
     @Published var message: String?
     @Published var failed = false
+    /// Bumps when a new extension is added, for the Add sheet to close.
+    @Published private(set) var addedCount = 0
     /// Called after a change, to refresh the Music page's shelves.
     var changed: () -> Void = {}
 

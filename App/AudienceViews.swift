@@ -210,7 +210,7 @@ struct AudienceRow: View {
         .animation(.easeOut(duration: 0.3), value: entry.summary)
         // Off, the row asks for nothing; turned back on while the page is open, it asks then (#6494, Kieux).
         .onAppear { if audienceTitlePageVisible { AudienceStore.shared.want(item.key) } }
-        .onChange(of: audienceTitlePageVisible) { _, visible in if visible { AudienceStore.shared.want(item.key) } }
+        .compatOnChange(of: audienceTitlePageVisible) { _, visible in if visible { AudienceStore.shared.want(item.key) } }
     }
 
     #if os(tvOS)
