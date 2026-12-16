@@ -191,7 +191,7 @@ typealias MusicTrack = TVCore.MusicTrack
     /// A song of the listener's own server counted as played there, once it is half over (#4817).
     private var scrobbled = false
     private var lyricsFor: String?
-    @ObservationIgnored private var lyricsAwaitingDuration: Int?
+    private var lyricsAwaitingDuration: Int?
     private var lastSavedPosition: Double = -10
     /// The next song's channel, found while this one ends (#834), and the song it was asked for: once for each song.
     private var prepared: MusicPreparedSelection?

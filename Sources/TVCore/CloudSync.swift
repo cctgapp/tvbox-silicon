@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// iCloud key-value storage, or a stand-in in tests. Without the iCloud entitlement (a sideloaded
 /// build) the system store keeps values on this device only, so nothing breaks; it just doesn't sync.
@@ -451,14 +452,14 @@ public struct CloudSyncLedger<Value: Codable & Equatable & Sendable>: Codable, E
 }
 
 /// What Settings shows about iCloud sync. Kept apart from `CloudSync` so only its few values are observed.
-@MainActor @Observable public final class CloudSyncStatus {
+@MainActor public final class CloudSyncStatus: ObservableObject {
     /// When this device last traded changes with iCloud; nil until it has this launch.
-    public internal(set) var lastSync: Date?
+    @Published public internal(set) var lastSync: Date?
     /// Sync Now is running.
-    public internal(set) var syncing = false
+    @Published public internal(set) var syncing = false
     /// iCloud refused to sync: no iCloud account on the device, or a build without iCloud.
-    public internal(set) var unavailable = false
+    @Published public internal(set) var unavailable = false
     /// iCloud said the app's 1 MB is full.
-    public internal(set) var full = false
+    @Published public internal(set) var full = false
     nonisolated init() {}
 }

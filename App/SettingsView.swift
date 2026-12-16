@@ -5301,7 +5301,7 @@ struct FollowAlertsSettingsGroup: View {
 /// The iCloud switch with Sync Now under it, alike on every platform: when this device last synced, a spinner while
 /// Sync Now runs, how much of iCloud's 1 MB the app uses, iCloud refusing, and imported files that don't go.
 struct ICloudSyncSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(CloudSync.enabledKey) private var syncsWithICloud = true
     /// Whether the switch is Settings search's iCloud target here (not on iPhone, where the dashboard tile is).
     var anchored = false
