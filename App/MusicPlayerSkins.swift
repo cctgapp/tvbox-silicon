@@ -858,6 +858,8 @@ private struct MusicGlassElapsedTime: View {
 /// while the song plays and hold still while it's paused. Each dot shows the cover under it, blurred, livelier and lifted
 /// so a dark cover still shows; white before a cover arrives.
 private struct GlassDotField: View {
+    /// The timeline stops while the app is off screen (`ScenePhase.hidesApp`).
+    @Environment(\.scenePhase) private var scenePhase
     let playing: Bool
     let cover: CGImage?
     /// The dots' spacing and the noise's scale, in points: larger on a TV, seen from across the room.
@@ -884,7 +886,7 @@ private struct GlassDotField: View {
             // Where the shaders cannot run (#5551) the cover shows through a plain dim mask instead of the dots.
             paint(proxy.size).mask {
                 if DotShaders.supported {
-                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || reduceMotion)) { context in
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || reduceMotion || scenePhase.hidesApp)) { context in
                         let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * HeroCoverLook.breathing)
                         Rectangle()
                             .colorEffect(grid.dots(grid.values(time: time), pixel: Float(1 / max(displayScale, 1)), foot: false, dotSize: 0.3, glow: 0.3))
@@ -991,7 +993,10 @@ struct MusicGlassPhone<Menu: View>: View {
         // The system's volume, read and set through a hidden volume view, as the standard player's slider does.
         .background { MusicVolumeSlider.HiddenVolumeView(system: system).frame(width: 1, height: 1).opacity(0.01) }
         .onReceive(AVAudioSession.sharedInstance().publisher(for: \.outputVolume)) { level = Double($0) }
-        .presentationBackground(.black)
+        // Black under the scene too, so the sheet's corners stay black on iOS 17, where the ground below
+        // is not set (#6432, #6375).
+        .background { Color.black.ignoresSafeArea() }
+        .nowPlayingSheetGround { Color.black }
         .sheet(isPresented: $showsQueue) {
             // Inset as the standard player's Up Next.
             MusicUpNext()

@@ -76,6 +76,11 @@ struct RootView: View {
     private var moreStack: RoutePath { sectionPaths.path(for: .more) }
     @State private var moreSection: AppSection = .settings
     #if os(iOS)
+    /// The tab a search kept in More was opened from (Search Sources on a Discover title in the Discover tab, a Watch Now
+    /// card): Back that empties More's stack returns there, to the page that searched, not to the More list (#6852).
+    @State private var moreReturnsTo: AppSection?
+    #endif
+    #if os(iOS)
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     /// iPad: the viewer last left the tabs as the top bar, not the sidebar, so launch that way (#4117).
     @AppStorage(PhoneTabs.ipadTopBarKey) private var startsInTopBar = false
@@ -337,8 +342,19 @@ struct RootView: View {
                     moreSection = section
                     moreStack.path.append(section)
                 } else {
+                    // A search from a tab's page: opening it in More makes the section `.more`, which clears
+                    // `sectionBeforeSearch`, so the tab it came from is kept here for Back (#6852).
+                    let origin = section == .search ? store.sectionBeforeSearch : nil
                     openInMore(section)
+                    if let origin, origin != .more, tabs.contains(origin) { moreReturnsTo = origin }
                 }
+            }
+            // Back from that search empties More's stack: return to the tab it came from, whose stack still holds the
+            // page that searched (#6852).
+            .onChange(of: moreStack.path.count) { previous, count in
+                guard previous > 0, count == 0, let origin = moreReturnsTo else { return }
+                moreReturnsTo = nil
+                if store.section == .more { store.section = origin }
             }
             // Closing iPhone Duo narrows the side bar back to four: a section that just left it opens inside More.
             .compatOnChange(of: barSlots) { _, _ in
@@ -1142,6 +1158,15 @@ private final class MacSwipeBackController: @unchecked Sendable {
             goBack()
             return nil
         }
+    }
+
+    /// The area's window and frame, while it is in one. Also when it joins a window or changes size, not only on a
+    /// scroll event: a folder opened before any scroll took the area out of its window with nothing remembered, so
+    /// every swipe on the page it opened passed through (#6075, from 1.8.52).
+    func remember(_ view: NSView) {
+        guard view === area, let attached = view.window else { return }
+        window = attached
+        frame = view.convert(view.bounds, to: nil)
     }
 
     /// A sideways strip (a row of posters) or a text field under the pointer keeps its own swipe.

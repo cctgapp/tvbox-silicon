@@ -192,24 +192,45 @@ public enum AVFoundationMusicInspector {
         let asset = AVURLAsset(url: stream.url, options: stream.headers.isEmpty ? nil : ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
         guard try await asset.load(.isPlayable) else { throw MusicProviderError.unsupportedFormat("not playable here") }
         let duration = try await asset.load(.duration)
+        let seconds = duration.seconds.isFinite && duration.seconds > 0 ? duration.seconds : nil
         guard let track = try await asset.loadTracks(withMediaType: .audio).first,
               let description = try await track.load(.formatDescriptions).first else {
+            // HLS lists no tracks before it plays; its variants name the audio they carry (#6981: a spider's song as
+            // an HLS playlist, which the player plays, was turned away as an unrecognized header).
+            if let codec = try? await variantCodec(of: asset) {
+                return MusicProbeResult(format: MusicAudioFormat(codec: codec), duration: seconds, evidence: [.decoder])
+            }
             throw MusicProviderError.unsupportedFormat("no audio track")
         }
         let basic = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
-        let codec: MusicCodec, depth: Int?
-        switch CMFormatDescriptionGetMediaSubType(description) {
-        case kAudioFormatFLAC: codec = .flac; depth = basic.flatMap { losslessDepth($0.mFormatFlags) }
-        case kAudioFormatAppleLossless: codec = .alac; depth = basic.flatMap { losslessDepth($0.mFormatFlags) }
-        case kAudioFormatLinearPCM: codec = .wav; depth = basic.map { Int($0.mBitsPerChannel) }
-        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD: codec = .aac; depth = nil
-        case kAudioFormatMPEGLayer3: codec = .mp3; depth = nil
-        case kAudioFormatOpus: codec = .opus; depth = nil
-        default: codec = .unknown; depth = nil
+        let codec = Self.codec(CMFormatDescriptionGetMediaSubType(description))
+        let depth: Int? = switch codec {
+        case .flac, .alac: basic.flatMap { losslessDepth($0.mFormatFlags) }
+        case .wav: basic.map { Int($0.mBitsPerChannel) }
+        default: nil
         }
         let rate = basic.map { Int($0.mSampleRate) }.flatMap { $0 > 0 ? $0 : nil }
-        let seconds = duration.seconds.isFinite && duration.seconds > 0 ? duration.seconds : nil
         return MusicProbeResult(format: MusicAudioFormat(codec: codec, sampleRate: rate, bitDepth: depth), duration: seconds, evidence: [.decoder])
+    }
+
+    /// The codec of an audio format ID; `.unknown` for one Music doesn't name.
+    static func codec(_ format: AudioFormatID) -> MusicCodec {
+        switch format {
+        case kAudioFormatFLAC: .flac
+        case kAudioFormatAppleLossless: .alac
+        case kAudioFormatLinearPCM: .wav
+        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD: .aac
+        case kAudioFormatMPEGLayer3: .mp3
+        case kAudioFormatOpus: .opus
+        default: .unknown
+        }
+    }
+
+    /// The codec an HLS multivariant playlist's variants say their audio is in (`CODECS`), the first one known; nil for
+    /// anything else (a media playlist has no variants).
+    static func variantCodec(of asset: AVURLAsset) async throws -> MusicCodec? {
+        try await asset.load(.variants).lazy.compactMap { $0.audioAttributes?.formatIDs }.joined()
+            .map(codec).first { $0 != .unknown }
     }
 
     /// `kAppleLosslessFormatFlag_16BitSourceData` and its siblings, which FLAC descriptions share.
@@ -359,7 +380,9 @@ public struct MusicResolver: Sendable {
     private static let parallelCatalogDelay: Duration = .milliseconds(1_250)
 
     public func select(_ track: MusicTrack, preference: MusicQualityPreference, excluding: Set<String> = [],
-                       cache: MusicStreamCache = MusicStreamCache(), hedgeSlowLX: Bool = false) async throws -> MusicPlaybackSelection {
+                       cache: MusicStreamCache = MusicStreamCache(), hedgeSlowLX: Bool = false,
+                       hedgeSlowCatalogs: Bool = true,
+                       onAttempts: (@Sendable ([MusicAttempt]) -> Void)? = nil) async throws -> MusicPlaybackSelection {
         let deadline = Date().addingTimeInterval(budget)
         let quality = preference.requested
         var (queue, cooling) = await pending(for: track, asked: excluding)
@@ -425,15 +448,20 @@ public struct MusicResolver: Sendable {
             // Lossless Only, started by the listener: a channel running alone (a cooling one too) that is slow to
             // answer gets one matched catalog's channel beside it after `parallelCatalogDelay`. Whether that one is
             // asked depends only on its own channel's health.
-            let parallelCatalog = hedgeSlowLX && preference.wantsLossless && parallel > 1 && wave.count == 1 && !armedParallel &&
-                (knownAlternate || mayFindAlternate)
+            let parallelCatalog = hedgeSlowLX && hedgeSlowCatalogs && preference.wantsLossless && parallel > 1 &&
+                wave.count == 1 && !armedParallel && (knownAlternate || mayFindAlternate)
             armedParallel = armedParallel || parallelCatalog
+            // Give a matching catalog first choice of the second lookup. If the search finds none,
+            // the waiting LX channel can use it for another source without a second delay.
+            let lxFallback = parallelCatalog && !knownAlternate && first.provider == .lx && preference == .losslessOnly
+                ? AsyncStream<Void>.makeStream() : nil
             let winner: (Found, MusicTrack?)? = await withTaskGroup(of: WaveEvent.self) { group in
                 for candidate in wave {
                     group.addTask {
                         defer { if parallelCatalog { looked.finishPrimary() } }
                         return .reply(await attempt(candidate, track: asking, quality: quality, timeout: remaining, cache: cache,
-                                                    hedgeSlowLX: hedgeSlowLX && wave.count == 1 && !parallelCatalog))
+                                                    hedgeSlowLX: hedgeSlowLX && wave.count == 1 && !parallelCatalog,
+                                                    lxFallback: lxFallback?.stream))
                     }
                 }
                 if parallelCatalog {
@@ -445,6 +473,9 @@ public struct MusicResolver: Sendable {
                 }
                 var startedAlternate = false
                 for await event in group {
+                    if case .unavailable = event, !startedAlternate, !Task.isCancelled {
+                        lxFallback?.continuation.finish()
+                    }
                     if case .ready(let pick) = event, !Task.isCancelled {
                         startedAlternate = true
                         group.addTask { await parallelAttempt(pick, alongside: first, deadline: deadline, cache: cache) }
@@ -493,6 +524,7 @@ public struct MusicResolver: Sendable {
         }
         let usable = Self.usable(found, for: preference)
         guard let best = usable.min(by: { Self.better($0, than: $1, preference: preference) }) else {
+            onAttempts?(attempts)
             if !found.isEmpty { throw MusicProviderError.notLossless }
             let failures = attempts.compactMap { attempt -> MusicProviderError? in
                 if case .failed(let error) = attempt.outcome { return error }
@@ -663,7 +695,8 @@ public struct MusicResolver: Sendable {
     }
 
     private func attempt(_ candidate: MusicCandidate, track: MusicTrack, quality: MusicAudioQuality, timeout: TimeInterval,
-                         cache: MusicStreamCache, hedgeSlowLX: Bool = false, requireCompleteLossless: Bool = false) async -> Attempt {
+                         cache: MusicStreamCache, hedgeSlowLX: Bool = false, lxFallback: AsyncStream<Void>? = nil,
+                         requireCompleteLossless: Bool = false) async -> Attempt {
         let start = Date()
         // Each quality gets its own address: a lossless resolution is no stand-in for a 128 kbps request.
         let cacheKey = candidate.id + "|" + quality.rawValue
@@ -673,9 +706,9 @@ public struct MusicResolver: Sendable {
             guard let provider = providers[candidate.provider] else { throw MusicProviderError.authRequired }
             let deadline = start.addingTimeInterval(timeout)
             let checked: MusicStreamCache.Entry?
-            if hedgeSlowLX, quality == .lossless, let lx = provider as? LXMusicProvider {
+            if hedgeSlowLX || lxFallback != nil, let lx = provider as? LXMusicProvider {
                 checked = try await lx.resolveForForegroundPlayback(candidate.songID, platform: candidate.platform, track: track,
-                                                                    deadline: deadline) { stream in
+                                                                    deadline: deadline, quality: quality, fallbackSignal: lxFallback) { stream in
                     await health.record(key, error: nil)
                     return try await playable(stream, track: track, requireCompleteLossless: requireCompleteLossless)
                 }

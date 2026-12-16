@@ -368,6 +368,8 @@ private struct StudioPhoneTime: View {
 #endif
 
 private struct StudioWaveform: View {
+    /// The timeline stops while the app is off screen (`ScenePhase.hidesApp`).
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var store: Store
     @Environment(\.displayScale) private var displayScale
     /// The lyrics' lines over the wave, the room they take, and the line being sung's size.
@@ -405,7 +407,7 @@ private struct StudioWaveform: View {
                 let grid = HeroDotGrid(box: size, pitch: Self.pitch, noiseScale: 70)
                 let pixel = Float(1 / max(displayScale, 1))
                 // Every clock in the player stops once it closes, or the closing slide never finishes (see MusicGlassNowPlaying).
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !music.isPlaying || !music.presentsPlayer)) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !music.isPlaying || !music.presentsPlayer || scenePhase.hidesApp)) { context in
                     let now = Self.time(music)
                     let heard = music.isPlaying ? MusicAudioLevels.shared.recent(endingAt: now, count: 3, span: 0.06)?.max() : nil
                     // A stream the player's audio can't be read from still moves, at a middling height.
@@ -689,6 +691,8 @@ private struct StudioVolume: View {
 /// and the arm turns about its base from the outer groove to the inner one through the song. Drag across it to move
 /// through the song.
 private struct StudioTurntable: View {
+    /// The timeline stops while the app is off screen (`ScenePhase.hidesApp`).
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var store: Store
     let side: CGFloat
     /// What the knob turns: the player's own volume on the Mac, the system's on the iPhone.
@@ -730,7 +734,7 @@ private struct StudioTurntable: View {
         ZStack(alignment: .topLeading) {
             layer("VinylBase")
             // Every clock in the player stops once it closes, or the closing slide never finishes (see MusicGlassNowPlaying).
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: !music.isPlaying || !music.presentsPlayer)) { _ in
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: !music.isPlaying || !music.presentsPlayer || scenePhase.hidesApp)) { _ in
                 let seconds = music.player.currentTime().seconds
                 MusicLargeArtwork(url: music.track?.artwork, lookup: .song(music.track), size: diameter, cornerRadius: diameter / 2)
                     .clipShape(Circle())
@@ -920,7 +924,7 @@ struct MusicStudioPhone<Menu: View>: View {
         // The system's volume, read and set through a hidden volume view, as the standard player's slider does.
         .background { MusicVolumeSlider.HiddenVolumeView(system: system).frame(width: 1, height: 1).opacity(0.01) }
         .onReceive(AVAudioSession.sharedInstance().publisher(for: \.outputVolume)) { level = Double($0) }
-        .presentationBackground(Studio.ground)
+        .nowPlayingSheetGround { Studio.ground }
     }
 
     /// Close, the song, AirPlay, Up Next and the song's menu.

@@ -155,6 +155,8 @@ struct GlobalSearchView: View {
     @AppStorage(SearchModel.bySourceKey) private var bySource = false
     /// Exact titles only (`SearchTitleGroups.isExact`): off (fuzzy, the default) shows every result, as before;
     /// on keeps only the titles that are exactly the keyword, the rest behind the same "Show Other Results".
+    /// Revealing those others is for that keyword only (`othersShownFor`): it must not turn this off, or the
+    /// next search is fuzzy again although the viewer left exact on (#7032).
     @AppStorage(SearchModel.exactKey) private var exactTitles = false
     #if os(tvOS)
     /// The source chip the remote is on (`chipItems`).
@@ -218,9 +220,10 @@ struct GlobalSearchView: View {
             keyword: keyword, title: { $0.video.name }, memo: memo)
         let later = batches.flatMap { batch in sites[batch.source].map { site in batch.videos.map { SearchPoster(site: site, video: $0) } } ?? [] }
         // Exact titles: only the titles that are exactly the keyword show; everything else counts as the other
-        // results, shown again by turning exact off. Unlike the loosely related fold below, this holds even when
-        // nothing is exact — the empty state says so instead of showing what was asked to be hidden.
-        if exactTitles {
+        // results, until the viewer reveals them for this keyword (`showsOthers`). Unlike the loosely related
+        // fold below, this holds even when nothing is exact — the empty state says so instead of showing what
+        // was asked to be hidden.
+        if exactTitles, !showsOthers {
             let exact = (first.matching + first.other + later).filter { SearchTitleGroups.isExact(title: $0.video.name, keyword: keyword) }
             let posters = exact.filter { seen.insert($0.id).inserted }
             let all = (first.matching + first.other + later).filter { seen.insert($0.id).inserted }.count
@@ -338,6 +341,8 @@ struct GlobalSearchView: View {
             .fullScreenCover(isPresented: $entering) { searchEntry }
             .sheet(isPresented: $showFailures) { failureDetails }
             .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            // Turning exact on filters this keyword again, even if its other results were revealed (#7032).
+            .compatOnChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
             .sheet(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear { if let config = store.subscription { model.resumeSuspended(config: config) } }
             // The keyboard's screen covers the page without leaving it, so a running search goes on under it.
@@ -395,6 +400,8 @@ struct GlobalSearchView: View {
             #endif
             .sheet(isPresented: $showFailures) { failureDetails }
             .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            // Turning exact on filters this keyword again, even if its other results were revealed (#7032).
+            .compatOnChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
             .sheet(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear {
                 // Not on iPhone and iPad: the keyboard would cover the tab bar, and a tab's root page has no back
@@ -537,7 +544,7 @@ struct GlobalSearchView: View {
                                              title: L10n.text("No Exact Matches"),
                                              message: L10n.text("No result is titled exactly “%@”. Aliases and titles in another language are hidden while exact titles are on.", model.keyword),
                                              hasActions: true) {
-                                    Button(L10n.text("Show All Results")) { exactTitles = false }
+                                    Button(L10n.text("Show All Results")) { othersShownFor = model.keyword }
                                         .controlButton(prominent: true)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 420)
@@ -560,7 +567,7 @@ struct GlobalSearchView: View {
                                 // A focus section of its own: the results above are one, and without this the remote
                                 // has nowhere to move to when the results are folded (#2163).
                                 Group {
-                                    Button { if exactTitles { exactTitles = false } else { othersShownFor = model.keyword } } label: {
+                                    Button { othersShownFor = model.keyword } label: {
                                         searchActionLabel(L10n.text("Show %lld Other Results", display.others), symbol: "ellipsis")
                                     }
                                     .searchAction()
@@ -1530,7 +1537,9 @@ struct RecommendationsView: View {
     var fixedSite: Site? = nil
     /// Apple TV's Watch Now: the picks as a row of covers, then a row for each of the source's first categories.
     var rails = false
-    @AppStorage("recommendationSource") private var sourceKey = ""
+    /// The open profile's pick, not one value shared by everyone (#6786). The main profile keeps the standard
+    /// defaults, so long-time users keep the source they chose; other profiles hold their own.
+    @AppStorage(RecommendationSource.key, store: Profiles.shared.currentDefaults) private var sourceKey = ""
     @State private var revision = 0
     @State private var forceRefresh = false
     @State private var choosingSource = false
@@ -2535,12 +2544,15 @@ struct SourceLabel {
 /// leading edge. iOS 17 keeps a `scrollPosition(id:)` in place, as results arrive or rows lay out, by moving the content
 /// so that the grid's leading edge meets the screen's: with the margins inside the content, every update slid the
 /// results sideways by the margin, and the next drag slid them back (#6433).
+/// The width is measured beside the page, not read in a `GeometryReader` around it: iOS 17 builds a GeometryReader's
+/// content late, and a tab switch that showed Search (Search Sources on a title, a Watch Now card) asked for the page's
+/// title before that, so SwiftUI stopped the app ("attempting to create attribute with no subgraph", #7041, #6970).
 private struct GridScrollMargins: ViewModifier {
+    @State private var width: CGFloat = 0
     func body(content: Content) -> some View {
-        GeometryReader { geometry in
-            content.contentMargins(.horizontal, Layout.gutter + max(0, (geometry.size.width - Layout.maxWidth) / 2),
-                                   for: .scrollContent)
-        }
+        content
+            .contentMargins(.horizontal, Layout.gutter + max(0, (width - Layout.maxWidth) / 2), for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
