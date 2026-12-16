@@ -1160,15 +1160,6 @@ private final class MacSwipeBackController: @unchecked Sendable {
         }
     }
 
-    /// The area's window and frame, while it is in one. Also when it joins a window or changes size, not only on a
-    /// scroll event: a folder opened before any scroll took the area out of its window with nothing remembered, so
-    /// every swipe on the page it opened passed through (#6075, from 1.8.52).
-    func remember(_ view: NSView) {
-        guard view === area, let attached = view.window else { return }
-        window = attached
-        frame = view.convert(view.bounds, to: nil)
-    }
-
     /// A sideways strip (a row of posters) or a text field under the pointer keeps its own swipe.
     /// The page's own scroll view only scrolls up and down, so it does not count.
     private func belongsToPage(_ event: NSEvent) -> Bool {

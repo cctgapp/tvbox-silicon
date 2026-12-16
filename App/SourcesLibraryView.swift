@@ -193,7 +193,7 @@ struct SourcesLibraryView: View {
         // anchor back into view on the next frame, after the filtered sections have laid out — no fixed timer.
         // iOS 18+ is handled by KeepsScrollPosition's resetKey below: calling proxy.scrollTo alongside its
         // scrollPosition binding is exactly what scrolled the page out of view in the first place, so skip it there.
-        .onChange(of: filterKey) { _, _ in
+        .compatOnChange(of: filterKey) { _, _ in
             if #available(iOS 18, macOS 15, tvOS 18, *) { return }
             Task { @MainActor in
                 proxy.scrollTo("library.top", anchor: .top)

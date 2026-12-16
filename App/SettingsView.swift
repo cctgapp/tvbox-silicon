@@ -5326,13 +5326,13 @@ struct ICloudSyncSection: View {
     @ViewBuilder private var switchRow: some View {
         #if os(tvOS)
         TVSettingsToggle(title: L10n.text("iCloud Sync"), isOn: $syncsWithICloud)
-            .onChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
+            .compatOnChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
         #else
         Toggle(isOn: $syncsWithICloud) {
             FormLabel(symbol: "icloud.fill", tint: .blue, title: L10n.text("iCloud Sync"))
         }
         .settingsSwitch()
-        .onChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
+        .compatOnChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
         .accessibilityIdentifier("settings.iCloudSwitch")
         #endif
     }
