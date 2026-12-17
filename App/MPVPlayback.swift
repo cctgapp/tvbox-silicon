@@ -100,7 +100,7 @@ import AppKit
 
     /// The file's Dolby Vision as the repackager read it, set before `start`: mpv plays only the base layer of profile
     /// 7 and 8 (its picture goes out as HDR10), and neither engine tells profile 7's FEL from its MEL.
-    @ObservationIgnored var dolbyVision: DolbyVisionSource?
+    var dolbyVision: DolbyVisionSource?
 
     /// Whether files the repackager would convert to SDR play in mpv. `-qaEngine av` keeps them on AVPlayer, to compare.
     static var enabled: Bool {
@@ -233,7 +233,7 @@ import AppKit
         subtitleDelay = seconds
         player?.setProperty("sub-delay", String(seconds)); aether?.setSubtitleDelay(seconds)
     }
-    @ObservationIgnored private var subtitleDelay = 0.0
+    private var subtitleDelay = 0.0
 
     /// The sound can be moved against the picture (#6620): mpv always; AetherEngine where it holds the timestamps.
     var canDelaySound: Bool { player != nil || (aether?.canDelayAudio ?? false) }
@@ -246,8 +246,8 @@ import AppKit
         soundDelay = seconds
         if commit { applyAetherSoundDelay() }
     }
-    @ObservationIgnored private var soundDelay = 0.0
-    @ObservationIgnored private var aetherSoundDelay = 0.0
+    private var soundDelay = 0.0
+    private var aetherSoundDelay = 0.0
     /// AetherEngine knows its route only once the picture is out: a show's sound offset waits for it.
     private func applyAetherSoundDelay() {
         guard let aether, started, aether.canDelayAudio ?? false, soundDelay != aetherSoundDelay else { return }
@@ -257,7 +257,7 @@ import AppKit
     }
 
     /// The file's own subtitle lines mpv showed lately (`sub-text`), by their own time, for the Sync panel.
-    @ObservationIgnored private var heard = SyncLineHistory()
+    private var heard = SyncLineHistory()
     /// Subtitle lines near `time` of the file's own clock, for the Sync panel: AetherEngine's cues (ahead as well as
     /// behind), or the ones mpv has shown.
     func syncLines(near time: Double) -> [SyncLine] {

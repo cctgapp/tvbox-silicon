@@ -1,11 +1,12 @@
 import Foundation
+import Combine
 import Observation
 
 /// The speech model of Generate Subtitles on this device: downloaded once from the app's CDN (the same `models.json` as
 /// the upscaling and Kokoro models, entry `sense-voice-small-int8`, kind "speech"), file by file with each file's
 /// SHA-256 checked, into Application Support. A file over the CDN's upload limit comes in parts that share a name, as
 /// Kokoro's does. A download cut short keeps the files that arrived whole and goes on from there.
-@MainActor @Observable public final class SpeechModel {
+@MainActor public final class SpeechModel: ObservableObject {
     public static let shared = SpeechModel()
     public nonisolated static let modelID = "sense-voice-small-int8"
 
@@ -22,7 +23,7 @@ import Observation
     public private(set) var downloadSize: Int64?
     /// Bytes downloaded so far, while downloading.
     public private(set) var downloadedBytes: Int64 = 0
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
 
     private init() { state = Self.installed != nil ? .ready : .missing }
 

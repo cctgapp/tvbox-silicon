@@ -724,22 +724,22 @@ import CoreAudio
     /// (`followAirPlaySpeaker`).
     private var airPlayLooked: URL?
     private var airPlaySpeaker: Task<Void, Never>?
-    @ObservationIgnored private var relayAddress: (url: URL, address: URL)?
-    @ObservationIgnored private var relayedForAirPlay: URL?
-    @ObservationIgnored private var airPlayRelay: Task<Void, Never>?
-    @ObservationIgnored private var airPlayRestore: Task<Void, Never>?
-    @ObservationIgnored private var airPlayRestoreID: UUID?
-    @ObservationIgnored private var wasOnAirPlay = false
-    @ObservationIgnored private var restoreAfterAirPlay = false
-    @ObservationIgnored private var routeObserver: NSObjectProtocol?
-    @ObservationIgnored private var externalObservation: NSKeyValueObservation?
-    @ObservationIgnored private var loggedRoute: String?
+    private var relayAddress: (url: URL, address: URL)?
+    private var relayedForAirPlay: URL?
+    private var airPlayRelay: Task<Void, Never>?
+    private var airPlayRestore: Task<Void, Never>?
+    private var airPlayRestoreID: UUID?
+    private var wasOnAirPlay = false
+    private var restoreAfterAirPlay = false
+    private var routeObserver: NSObjectProtocol?
+    private var externalObservation: NSKeyValueObservation?
+    private var loggedRoute: String?
     #elseif os(tvOS)
-    @ObservationIgnored private var routeObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
     /// The address last looked at once the sound went to an AirPlay speaker, and its repackaging under way
     /// (`followAirPlaySpeaker`).
-    @ObservationIgnored private var airPlayLooked: URL?
-    @ObservationIgnored private var airPlaySpeaker: Task<Void, Never>?
+    private var airPlayLooked: URL?
+    private var airPlaySpeaker: Task<Void, Never>?
     #endif
     /// The drive plays its transcoded copy, which has none of the file's subtitles (#1343).
     var playsDriveCopy: Bool { automatic.map(CloudStreams.isDriveCopy) ?? false }
@@ -748,7 +748,7 @@ import CoreAudio
     /// What the drive gave instead of the file, said once as the copy's picture first shows (`DriveCopyNotice`): a
     /// transcode loses what the file had (Dolby Vision, HDR, its other tracks), and the player can't tell that otherwise.
     private(set) var driveCopyNotice: String?
-    @ObservationIgnored private var driveCopyNoticed: URL?
+    private var driveCopyNoticed: URL?
     private func noticeDriveCopy() {
         guard let url = automatic, url != driveCopyNoticed, let copy = CloudStreams.driveCopy(url) else { return }
         driveCopyNoticed = url

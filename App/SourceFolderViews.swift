@@ -103,7 +103,7 @@ struct SourceFolderActions: View {
 /// Sources picked to go into a group at once: every source once, leaving out the ones already in it, with a search,
 /// Select All and the sources of one-source subscriptions (a .py or .js added on its own). Nothing moves until Add.
 struct SourceFolderPicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let folder: SourceFolder
     @State private var selected = Set<String>()

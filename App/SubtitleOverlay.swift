@@ -417,7 +417,7 @@ import TVCore
         schedule.reset()
     }
     /// When `revive` chose the track again: the selection changes it causes are not the viewer's.
-    @ObservationIgnored private var revivedAt: Date?
+    private var revivedAt: Date?
 
     /// AVPlayer hands an output nothing more once its interval changes during playback (a new output, or a seek, does
     /// not help either), until the track is chosen again: off and straight back on, which also hands over the line up

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import Observation
 import TVCore
 #if canImport(UIKit)
@@ -14,7 +15,7 @@ import UIKit
 /// iPhone, iPad and Apple silicon Macs, for videos on demand, in whichever engine plays them (the sound is decoded by
 /// the app, not taken from the engine). Listening stops with the episode and holds still while the app is in the
 /// background on iPhone and iPad.
-@MainActor @Observable final class GeneratedSubtitles {
+@MainActor final class GeneratedSubtitles: ObservableObject {
     enum Phase: Equatable {
         case off
         case starting
@@ -35,22 +36,22 @@ import UIKit
 
     static let entryID = "generated-subtitles"
 
-    @ObservationIgnored weak var subtitles: ExternalSubtitles?
+    weak var subtitles: ExternalSubtitles?
     /// Where playback is, in whichever engine plays; set by the session.
-    @ObservationIgnored var position: () -> Double? = { nil }
-    @ObservationIgnored var isLive: () -> Bool = { false }
-    @ObservationIgnored private var channel: Channel?
-    @ObservationIgnored private var address: URL?
-    @ObservationIgnored private var video: String?
-    @ObservationIgnored private var generator: SpeechSubtitleGenerator?
-    @ObservationIgnored private var clock: Task<Void, Never>?
-    @ObservationIgnored private var generation = UUID()
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    var position: () -> Double? = { nil }
+    var isLive: () -> Bool = { false }
+    private var channel: Channel?
+    private var address: URL?
+    private var video: String?
+    private var generator: SpeechSubtitleGenerator?
+    private var clock: Task<Void, Never>?
+    private var generation = UUID()
+    private var observers: [NSObjectProtocol] = []
     /// The newest track, shown at most twice a second.
-    @ObservationIgnored private var pending: SpeechTrack?
-    @ObservationIgnored private var showing: Task<Void, Never>?
+    private var pending: SpeechTrack?
+    private var showing: Task<Void, Never>?
     /// The newest track, for the status.
-    @ObservationIgnored private var latest: SpeechTrack?
+    private var latest: SpeechTrack?
 
     /// There is a video on demand to listen to, and this device runs the model.
     var isOffered: Bool { SpeechRecognition.isAvailable && channel != nil && !isLive() }

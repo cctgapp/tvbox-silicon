@@ -196,7 +196,7 @@ typealias MusicTrack = TVCore.MusicTrack
     private var lyricsAwaitingDuration: Int?
     private var lastSavedPosition: Double = -10
     /// One successor lookup, kept when Next arrives while it is still running (#7112).
-    @ObservationIgnored private let nextPreparation = MusicNextPreparation()
+    private let nextPreparation = MusicNextPreparation()
     private var prepared: MusicPreparedSelection? { nextPreparation.prepared }
     /// The beginning of the next song's stream, fetched once its channel is found, which the song starts from: connecting
     /// to the stream and its first seconds kept the queue silent for seconds between songs, as the search did before

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import Observation
 
 /// What fills the Music page's shelves, as one source fills Watch Now: one music catalog, one source marked music, or one
@@ -122,10 +123,10 @@ public struct MusicHomeFeed: MusicBrowseSource {
 }
 
 /// The Music page's homes, a model for each source, kept for the session: switching back shows the shelves at once.
-@MainActor @Observable public final class MusicHomes {
+@MainActor public final class MusicHomes: ObservableObject {
     /// Changes when the sources a home can come from change: a source marked or unmarked, an extension added or turned off.
     public private(set) var revision = 0
-    @ObservationIgnored private var models: [String: MusicBrowseModel] = [:]
+    private var models: [String: MusicBrowseModel] = [:]
 
     public init() {}
 
