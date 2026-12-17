@@ -56,13 +56,21 @@ actor WatchAudienceReporter {
 }
 
 /// The covers' line-ups (`Audience.Summary`), asked for in batches as covers appear and kept a few minutes. Each title
-/// has its own observable entry, so a batch landing redraws only the covers it is about.
+/// has its own observable entry, so a batch landing redraws only the covers it is about. The newest line-ups are also
+/// kept on disk (`AnswerCache`), so covers show their faces at once on the next launch while they are asked for again.
 @MainActor final class AudienceStore {
     static let shared = AudienceStore()
 
     final class Entry: ObservableObject {
         @Published var summary: Audience.Summary?
-    }
+
+    private struct Saved: Codable { let work: String; let summary: Audience.Summary }
+    /// Line-ups kept on disk, at most this many (the most recently asked for).
+    static let keptLimit = 120
+    private static let keptKey = AnswerCache.key("audience", "summaries")
+    /// Read from disk on first use; oldest first.
+    private var kept: [Saved]?
+    private var saving: Task<Void, Never>?    }
 
     static let freshFor: TimeInterval = 300
     private var entries: [String: Entry] = [:]
@@ -73,8 +81,32 @@ actor WatchAudienceReporter {
     func entry(_ work: String) -> Entry {
         if let entry = entries[work] { return entry }
         let entry = Entry()
+        entry.summary = keptLineups().last { $0.work == work }?.summary
         entries[work] = entry
         return entry
+    }
+
+    private func keptLineups() -> [Saved] {
+        if let kept { return kept }
+        let saved = AnswerCache.shared.kept([Saved].self, for: Self.keptKey)?.value ?? []
+        kept = saved
+        return saved
+    }
+
+    /// What a batch answered goes to the kept line-ups (works nobody watched leave them), saved a moment later.
+    private func remember(_ batch: [String], _ found: [String: Audience.Summary]) {
+        let asked = Set(batch)
+        var list = keptLineups().filter { !asked.contains($0.work) }
+        list += batch.compactMap { work in found[work].map { Saved(work: work, summary: $0) } }
+        kept = Array(list.suffix(Self.keptLimit))
+        guard saving == nil else { return }
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, let list = self.kept else { return }
+            self.saving = nil
+            let key = Self.keptKey
+            await Task.detached(priority: .utility) { AnswerCache.shared.store(list, for: key) }.value
+        }
     }
 
     /// A cover with this title is on screen: its line-up comes with the next batch unless it is fresh.
@@ -105,6 +137,7 @@ actor WatchAudienceReporter {
                     let entry = entry(work)
                     if entry.summary != found[work] { entry.summary = found[work] }
                 }
+                remember(batch, found)
             } catch {
                 // Asked again when the cover next appears.
                 for work in batch { fetched[work] = nil }

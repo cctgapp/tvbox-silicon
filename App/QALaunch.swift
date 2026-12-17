@@ -319,6 +319,11 @@ enum QALaunch {
             if cloudLength > 0 {
                 let source = CloudStreams.Source(url: url, headers: [:], length: cloudLength, name: url.lastPathComponent)
                 url = CloudStreams.register(source) { source }
+                // `-qaDriveCopy <drive's answer>`: and it plays as a drive's transcoded copy, the original refused with
+                // that answer ("download file size limit"), for the player's notice and Playback Info.
+                if let answer = UserDefaults.standard.string(forKey: "qaDriveCopy") {
+                    url = CloudStreams.markCopy(url, CloudStreams.DriveCopy(drive: L10n.text("Quark"), refusal: answer))
+                }
             }
             let resume = UserDefaults.standard.double(forKey: "qaResume")
             let subtitles = (UserDefaults.standard.string(forKey: "qaSubtitleURLs") ?? "").split(separator: ",").compactMap { URL(string: String($0)) }
@@ -571,6 +576,9 @@ enum QALaunch {
             LoadingAnimationSettingsView()
         } else if section == self.section, page == "subtitle-style" {
             SubtitleStyleView()
+        } else if section == self.section, page == "subtitle-languages" {
+            // Settings › Playback › Subtitle Languages (#6262).
+            SubtitleLanguagesView()
         } else if section == self.section, page == "tag-style" {
             // Settings › Playback › Video Tag Style (#3935).
             PlaybackTagStyleView()
@@ -782,7 +790,7 @@ enum QALaunch {
             // `-qaPage live-plugin-qr:<pluginId>`: the plugin's QR sign-in, in the page itself.
             case "live-plugin-qr":
                 if let plugin = parts.dropFirst().first.flatMap({ LivePlugins.shared.installed($0) }) { QALivePluginQR(plugin: plugin) }
-            // `-qaPage music-sources:<lx|extensions|spiders|servers|local>`: a kind of music source's page, from Sources › Music.
+            // `-qaPage music-sources:<channels|lx|extensions|spiders|servers|local>`: a kind of music source's page, from Sources › Music.
             case "music-sources":
                 if let kind = parts.dropFirst().first.flatMap(MusicSourceKind.init(rawValue:)) { MusicSourcesPage(kind: kind) }
             #if !os(tvOS)
@@ -840,7 +848,7 @@ enum QALaunch {
         guard section == self.section, let page else { return false }
         if page.hasPrefix("backup") || page.hasPrefix("subscriptions-") { return true }
         if page.hasPrefix("downloads-show:") { return true }
-        return ["site", "setting", "detail", "open-detail", "channels", "runtime", "subscription", "novel-list", "arrange-subscriptions", "logs", "feedback", "telegram", "cache", "playback", "loading-animation", "music-sound", "privacy", "app-lock", "licenses", "app-icon", "color-theme", "appearance", "profiles", "account", "account-feedback", "pro-testflight", "points", "leaderboard", "trakt", "cloud-login", "cloud-accounts", "subtitle-style", "tag-style", "danmaku-style", "danmaku-server", "book-sources", "drive-sign-in", "bilibili-account", "douyin-account", "douyin-login", "douyin-handoff", "bilibili-live", "live", "danmaku-list", "danmaku-settings", "danmaku-panel", "web-sign-in", "plugin-sign-in", "catpaw-sign-in", "config-center", "folder", "files-title", "alist-add", "plex-link", "up", "comments", "chapters", "live-plugins", "live-plugin", "live-plugin-sign-in", "live-plugin-qr", "lan-add", "add-source", "private-script", "source-variables", "source-variables-sub", "source-variable-new", "source-cookies-site", "source-cookies-new", "watchnow-edit", "audience-profile", "title", "music-sources", "music-lx-detail"].contains(page.split(separator: ":").first.map(String.init) ?? "")
+        return ["site", "setting", "detail", "open-detail", "channels", "runtime", "subscription", "novel-list", "arrange-subscriptions", "logs", "feedback", "telegram", "cache", "playback", "loading-animation", "music-sound", "privacy", "app-lock", "licenses", "app-icon", "color-theme", "appearance", "profiles", "account", "account-feedback", "pro-testflight", "points", "leaderboard", "trakt", "cloud-login", "cloud-accounts", "subtitle-style", "subtitle-languages", "tag-style", "danmaku-style", "danmaku-server", "book-sources", "drive-sign-in", "bilibili-account", "douyin-account", "douyin-login", "douyin-handoff", "bilibili-live", "live", "danmaku-list", "danmaku-settings", "danmaku-panel", "web-sign-in", "plugin-sign-in", "catpaw-sign-in", "config-center", "folder", "files-title", "alist-add", "plex-link", "up", "comments", "chapters", "live-plugins", "live-plugin", "live-plugin-sign-in", "live-plugin-qr", "lan-add", "add-source", "private-script", "source-variables", "source-variables-sub", "source-variable-new", "source-cookies-site", "source-cookies-new", "watchnow-edit", "audience-profile", "title", "music-sources", "music-lx-detail"].contains(page.split(separator: ":").first.map(String.init) ?? "")
     }
 }
 
