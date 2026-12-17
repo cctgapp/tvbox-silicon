@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import TVCore
 import UniformTypeIdentifiers
 
@@ -47,7 +48,7 @@ struct MusicActivityMark: View {
     var body: some View {
         Group {
             if store.music.busy { ProgressView().appControlSize(.small) }
-            else if store.music.phase == .playing { Image(systemName: "waveform").foregroundStyle(Brand.accent)}
+            else if store.music.phase == .playing { Image(systemName: "waveform").foregroundStyle(Brand.accent).compatVariableColorSymbolEffect(isActive: true) }
             else if store.music.failure != nil { Image(systemName: "exclamationmark.circle").foregroundStyle(Brand.amber) }
             else { Image(systemName: "speaker.wave.2.fill").foregroundStyle(.secondary) }
         }
@@ -496,8 +497,14 @@ struct MusicLyricLines: View {
     }
 }
 
-/// Every channel tried for the song, what each served, and a way to switch.
-struct MusicChannelsView: View {
+/// The song's audio source (owner 12-16). The quality playing leads, read from the audio; then every source of the
+/// song in the order they are asked in, the one playing marked, each saying what kind of source it is and how it went.
+/// Tapping one plays it and the sheet stays, so the switch can be seen working. Edit turns the same list into the
+/// search order of every source, with drag handles and switches (Music Settings opens it that way). The earlier
+/// "Channels" list named rows "Source · Catalog", which read as if the catalog were the source.
+struct MusicAudioSourceView: View {
+    /// From Music Settings: only the order, to arrange it without a song playing.
+    var orderOnly = false
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// The source picked here, while it is tried.
@@ -557,7 +564,7 @@ struct MusicChannelsView: View {
             NavigationStack { list(sources, music: music, arranging: arranging).navigationTitle(L10n.text("Audio Source")) }
             #endif
         }
-        .onChange(of: music.busy) { _, busy in if !busy { trying = nil } }
+        .compatOnChange(of: music.busy) { _, busy in if !busy { trying = nil } }
         #if DEBUG
         .task {
             if UserDefaults.standard.bool(forKey: "qaAudioSourceEdit") { try? await Task.sleep(for: .seconds(1)); toggleEditing() }
@@ -1385,15 +1392,16 @@ struct MusicScrubber: View {
 }
 #endif
 
-/// The LX Music custom sources in Music Settings: add one by address (or from a file on iPhone, iPad and
-/// Mac), turn each on or off, remove it. Adding runs the script once to read which catalogs it covers.
+/// The LX Music custom sources, on their page off Sources › Music (`MusicSourcesPage`): add one by address (or from
+/// a file on iPhone, iPad and Mac), turn each on or off, remove it. Adding runs the script once to read which catalogs
+/// it covers.
 @MainActor final class MusicLXSourcesModel: ObservableObject {
-    @Published private(set) var sources: [LXSource] = LXSourceLibrary.shared.sources
-    @Published private(set) var busy = false
-    @Published var message: String?
-    @Published var failed = false
+    private(set) var sources: [LXSource] = LXSourceLibrary.shared.sources
+    private(set) var busy = false
+    var message: String?
+    var failed = false
     /// Bumps when a new source is added, for the Add sheet to close.
-    @Published private(set) var addedCount = 0
+    private(set) var addedCount = 0
 
     static var note: String {
         L10n.text("Scripts made for LX Music's custom sources. They are asked for a song's audio in the search order (Music Settings › Search Order), for QQ Music, NetEase Cloud Music, Kuwo and Migu songs. Yingxia includes none: add only sources you trust.")
@@ -1505,7 +1513,7 @@ struct MusicScrubber: View {
 
 #if os(tvOS)
 struct MusicLXSourcesSection: View {
-    @StateObject private var model = MusicLXSourcesModel()
+    @State private var model = MusicLXSourcesModel()
     @State private var address = ""
     var body: some View {
         TVSettingsSection(footer: [model.message, MusicLXSourcesModel.note].compactMap { $0 }.joined(separator: "\n\n")) {
@@ -1532,7 +1540,7 @@ struct MusicLXSourcesSection: View {
 }
 #else
 struct MusicLXSourcesSection: View {
-    @StateObject private var model = MusicLXSourcesModel()
+    @State private var model = MusicLXSourcesModel()
     @State private var address = ""
     @State private var importing = false
     var body: some View {
@@ -1602,16 +1610,16 @@ struct MusicLXSourcesSection: View {
 }
 #endif
 
-/// The music extensions in Music Settings (Listenify-format scripts such as allfm.js): add one by address (or
-/// from a file on iPhone, iPad and Mac), turn each on or off, remove it. Their lists show on the Music page,
-/// which reloads their shelves after a change; their songs show in Music search.
+/// The music extensions, on their page off Sources › Music: Listenify-format scripts (such as allfm.js) and individual
+/// musicdl Python sources. Add one by address (or from a file on iPhone, iPad and Mac), turn each on or off, remove
+/// it. Their lists show on the Music page, which reloads their shelves after a change; their songs show in Music search.
 @MainActor final class MusicExtensionsModel: ObservableObject {
-    @Published private(set) var items: [MusicExtension] = MusicExtensionLibrary.shared.extensions
-    @Published private(set) var busy = false
-    @Published var message: String?
-    @Published var failed = false
+    private(set) var items: [MusicExtension] = MusicExtensionLibrary.shared.extensions
+    private(set) var busy = false
+    var message: String?
+    var failed = false
     /// Bumps when a new extension is added, for the Add sheet to close.
-    @Published private(set) var addedCount = 0
+    private(set) var addedCount = 0
     /// Called after a change, to refresh the Music page's shelves.
     var changed: () -> Void = {}
 
@@ -1702,7 +1710,7 @@ struct MusicLXSourcesSection: View {
 #if os(tvOS)
 struct MusicExtensionsSection: View {
     @EnvironmentObject private var store: Store
-    @StateObject private var model = MusicExtensionsModel()
+    @State private var model = MusicExtensionsModel()
     @State private var address = ""
     var body: some View {
         TVSettingsSection(footer: [model.message, MusicExtensionsModel.note].compactMap { $0 }.joined(separator: "\n\n")) {
@@ -1725,7 +1733,7 @@ struct MusicExtensionsSection: View {
 #else
 struct MusicExtensionsSection: View {
     @EnvironmentObject private var store: Store
-    @StateObject private var model = MusicExtensionsModel()
+    @State private var model = MusicExtensionsModel()
     @State private var address = ""
     @State private var importing = false
     var body: some View {

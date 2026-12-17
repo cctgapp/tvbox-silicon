@@ -534,7 +534,7 @@ struct DiscoverView: View {
         .task { await model.load() }
         .task(id: featured.map(\.key)) { await adopt(featured) }
         // Back in the app after a while: lists that have aged are asked for again, in the background.
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             guard phase == .active, onScreen else { return }
             Task {
                 await model.load(freshFor: DiscoverModel.foregroundFreshFor)

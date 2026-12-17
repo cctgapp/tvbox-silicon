@@ -195,7 +195,7 @@ struct MusicOrderSection: View {
         } footer: {
             if let footer { Text(footer) }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: drops)
+        
         if reorders, model.custom {
             Section {
                 Button(L10n.text("Reset to Recommended Order")) {

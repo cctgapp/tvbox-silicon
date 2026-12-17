@@ -475,7 +475,7 @@ struct MusicMacNowPlaying: View {
             withAnimation(.easeInOut(duration: 0.6)) { tint = color }
         }
         .compatOnChange(of: music.track == nil) { _, gone in if gone { music.presentsPlayer = false } }
-        .sheet(isPresented: $showsChannels) { MusicChannelsView() }
+        .sheet(isPresented: $showsChannels) { MusicAudioSourceView() }
         .sheet(isPresented: $showsLyricsPicker) { MusicLyricsPicker() }
         .sheet(isPresented: $showsSongInfo) { MusicSongInfoView() }
         .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: store.music, book: true) }

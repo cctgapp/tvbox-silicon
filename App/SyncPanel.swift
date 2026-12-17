@@ -120,7 +120,7 @@ struct SyncPanel: View {
             MenuIcon.image(kind == .subtitles ? "captions.bubble" : "speaker.wave.2").foregroundStyle(.secondary)
             Text(PlaybackSyncMath.readout(kind, value))
                 .font(.callout.monospacedDigit().weight(.medium))
-                .contentTransition(.numericText(value: value))
+                .contentTransition(.numericText())
                 .accessibilityIdentifier(kind == .subtitles ? "player.sync.subtitlesValue" : "player.sync.soundValue")
             Spacer(minLength: 0)
             if !atStart {
@@ -277,7 +277,7 @@ struct SyncLinesList<Row: View>: View {
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     #endif
                 }
-                .onChange(of: anchor, initial: true) { _, id in
+                .compatOnChange(of: anchor, initial: true) { _, id in
                     guard let id else { return }
                     withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
                 }
@@ -343,19 +343,18 @@ struct SyncRulerView: View {
     private var ruler: SyncRuler { SyncRuler(spacing: Self.spacing, detent: Self.spacing * 1.6, range: range) }
 
     var body: some View {
-        Canvas { context, size in draw(in: context, size: size) }
+        let fade = LinearGradient(stops: [.init(color: Color.clear, location: 0), .init(color: Color.black, location: 0.18),
+                                          .init(color: Color.black, location: 0.82), .init(color: Color.clear, location: 1)],
+                                  startPoint: .leading, endPoint: .trailing)
+        let marker = Capsule().fill(Color.accentColor).frame(width: 3, height: Self.height * 0.62)
+            .frame(maxHeight: .infinity, alignment: .top).padding(.top, Self.height * 0.04)
+        let ruler = AnyView(Canvas { context, size in draw(in: context, size: size) }
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            .mask {
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
-                                       .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
-            }
-            .overlay {
-                Capsule().fill(Color.accentColor).frame(width: 3, height: Self.height * 0.62)
-                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, Self.height * 0.04)
-            }
-            .contentShape(Rectangle())
+            .mask(fade)
+            .overlay(marker)
+            .contentShape(Rectangle()))
+        ruler
             #if os(tvOS)
             .padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(focused ? 0.2 : 0.06)))
@@ -363,39 +362,44 @@ struct SyncRulerView: View {
             .animation(.easeOut(duration: 0.15), value: focused)
             .focusable()
             .focused($focused)
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: step(-1)
-                case .right: step(1)
-                default: break
-                }
-            }
+            .onMoveCommand(move)
             #else
             .gesture(drag)
             .focusable()
             .focused($focused)
-            .focusEffectDisabled()
-            .onKeyPress(.leftArrow) { step(-1); return .handled }
-            .onKeyPress(.rightArrow) { step(1); return .handled }
+            .compatFocusEffectDisabled()
+            .compatOnKeyPress(.leftArrow) { step(-1) }
+            .compatOnKeyPress(.rightArrow) { step(1) }
             #endif
             #if os(iOS)
             .sensoryFeedback(trigger: value) { old, new in new == 0 && old != 0 ? .impact(weight: .medium) : .selection }
             #elseif os(macOS)
-            .sensoryFeedback(trigger: value) { old, new in new == 0 && old != 0 ? .alignment : .levelChange }
             .onHover { $0 ? watchScrolling() : stopWatchingScrolling() }
             .onDisappear { stopWatchingScrolling() }
             #endif
+        let tail = AnyView(ruler
             .onDisappear { fling?.cancel() }
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityValue(readout)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: step(1)
-                case .decrement: step(-1)
-                @unknown default: break
-                }
-            }
+            .accessibilityAdjustableAction(adjust))
+        return tail
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .left: step(-1)
+        case .right: step(1)
+        default: break
+        }
+    }
+
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        switch direction {
+        case .increment: step(1)
+        case .decrement: step(-1)
+        @unknown default: break
+        }
     }
 
     private func draw(in context: GraphicsContext, size: CGSize) {
@@ -417,7 +421,7 @@ struct SyncRulerView: View {
             let color: Color = tenth == 0 ? .white : .white.opacity(whole ? 0.8 : 0.45)
             context.stroke(tick, with: .color(color), style: StrokeStyle(lineWidth: tenth == 0 ? 2.5 : whole ? 1.6 : 1, lineCap: .round))
             if whole {
-                context.draw(Text(PlaybackSyncMath.tickLabel(seconds)).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.75)),
+                context.draw(Text(PlaybackSyncMath.tickLabel(seconds)).font(.caption2.monospacedDigit()).foregroundColor(.white.opacity(0.75)),
                              at: CGPoint(x: x, y: size.height * 0.8))
             }
         }

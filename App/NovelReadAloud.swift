@@ -367,7 +367,8 @@ private enum SystemSpeech {
 
     /// Bumped by every start, skip, restart and stop: a start or skip still loading its chapter when a newer one
     /// (or a stop) comes along must not begin reading once the load lands.
-    private var startGeneration = 0    #if os(iOS)
+    private var startGeneration = 0
+    #if os(iOS)
     private var remoteTargets: [(MPRemoteCommand, Any)] = []
     #endif
 

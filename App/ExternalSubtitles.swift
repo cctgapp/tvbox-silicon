@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import Combine
 import TVCore
 import UniformTypeIdentifiers
 
@@ -40,13 +41,13 @@ import UniformTypeIdentifiers
         }
     }
 
-    private(set) var entries: [Entry] = []
-    private(set) var selected: String?
-    private(set) var secondarySelected: String?
-    private(set) var timing = SubtitleTiming()
-    private(set) var secondaryTiming = SubtitleTiming()
+    @Published private(set) var entries: [Entry] = []
+    @Published private(set) var selected: String?
+    @Published private(set) var secondarySelected: String?
+    @Published private(set) var timing = SubtitleTiming()
+    @Published private(set) var secondaryTiming = SubtitleTiming()
     /// A file or address the viewer added that couldn't be read, for an alert.
-    var importFailure: String?
+    @Published var importFailure: String?
     var document: SubtitleDocument? { document(in: .primary) }
 
     func selected(in slot: Slot) -> String? { slot == .primary ? selected : secondarySelected }
@@ -60,21 +61,24 @@ import UniformTypeIdentifiers
 
     /// Searching the viewer's subtitle sources (#576 M2).
     enum OnlineState: Equatable { case idle, noSources, searching, done }
-    private(set) var online = SubtitleSearchProgress()
-    private(set) var onlineState = OnlineState.idle
+    @Published private(set) var online = SubtitleSearchProgress()
+    @Published private(set) var onlineState = OnlineState.idle
     /// What the search asks for: the playing video, as the catalog names it, until the viewer edits it.
-    private(set) var hint: SubtitleHint?
+    @Published private(set) var hint: SubtitleHint?
     /// Whether any subtitle source is on, for showing the search at all.
-    private(set) var hasSources = false
+    @Published private(set) var hasSources = false
     /// The sources' names by id, in their order, for the search's status lines.
-    private(set) var sourceNames: [(id: String, name: String)] = []
+    @Published private(set) var sourceNames: [(id: String, name: String)] = []
+    /// The viewer asked to see results in every language, not only those ticked in Subtitle Languages (#6262).
+    @Published private(set) var showsAllLanguages = false
+    func showAllLanguages() { showsAllLanguages = true }
+    /// The results in the viewer's languages, in their order, and those in other languages (#6262).
+    var arrangedOnline: (shown: [SubtitleCandidate], hidden: [SubtitleCandidate]) {
+        SubtitleLanguageList.load().arrange(online.candidates)
+    }
     private var searching: Task<Void, Never>?
     private var sources: [SubtitleSearchSource] = []
-
-    private(set) var showsAllLanguages = false
-    func showAllLanguages() { showsAllLanguages = true }
-    var arrangedOnline: (shown: [SubtitleCandidate], hidden: [SubtitleCandidate]) {
-        SubtitleLanguageList.load().arrange(online.candidates)    /// The playing file's OpenSubtitles hash, worked out once a subtitle source is on (#576 M2).
+    /// The playing file's OpenSubtitles hash, worked out once a subtitle source is on (#576 M2).
     private var hashing: Task<Void, Never>?
     private var fileHash: SubtitleFileHash?
     private var hashTarget: (url: URL, headers: [String: String])?
@@ -91,15 +95,20 @@ import UniformTypeIdentifiers
     var changed: () -> Void = {}
     private var headers: [String: String] = [:]
     private var scope: String?
-    /// Which file of the title is playing: a folder's files and a show's episodes share `scope`, but not this.
-    private var episode: String?
-    private var loading: Task<Void, Never>?
-    private var retries: [String: Task<Void, Never>] = [:]
-
+    /// The source the video plays from, and the subtitle language last picked for this title, its source or anywhere
+    /// (#6818): the source's own files in that language come on first.
     private var source: String?
     private var preferredLanguage: String?
+    /// Which file of the title is playing: a folder's files and a show's episodes share `scope`, but not this.
+    private var episode: String?
+    /// The primary file's timing as the show had it when this episode began: "This Episode Only" in the Sync panel
+    /// puts it back (#6819).
     private var timingAtBegin = SubtitleTiming()
-    private(set) var remembersTiming = true    /// The first file that loads comes on by itself, unless the viewer chose (or the video has its own on).
+    /// The primary file's timing is kept for the show's next episodes, unless the viewer keeps it to this one.
+    @Published private(set) var remembersTiming = true
+    private var loading: Task<Void, Never>?
+    private var retries: [String: Task<Void, Never>] = [:]
+    /// The first file that loads comes on by itself, unless the viewer chose (or the video has its own on).
     private var automatic = true
     private var generation = UUID()
     /// A late download may populate the shared list, but only the latest choice may select it in a slot.

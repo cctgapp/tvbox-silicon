@@ -1,5 +1,6 @@
-import Foundation
 import Combine
+import Foundation
+import Observation
 import TVCore
 
 /// Tells the accounts server which TMDB-matched titles the signed-in viewer watches, for those titles' audiences
@@ -61,16 +62,17 @@ actor WatchAudienceReporter {
 @MainActor final class AudienceStore {
     static let shared = AudienceStore()
 
-    final class Entry: ObservableObject {
-        @Published var summary: Audience.Summary?
-
     private struct Saved: Codable { let work: String; let summary: Audience.Summary }
     /// Line-ups kept on disk, at most this many (the most recently asked for).
     static let keptLimit = 120
     private static let keptKey = AnswerCache.key("audience", "summaries")
     /// Read from disk on first use; oldest first.
     private var kept: [Saved]?
-    private var saving: Task<Void, Never>?    }
+    private var saving: Task<Void, Never>?
+
+    final class Entry: ObservableObject {
+        var summary: Audience.Summary?
+    }
 
     static let freshFor: TimeInterval = 300
     private var entries: [String: Entry] = [:]
@@ -153,9 +155,9 @@ actor WatchAudienceReporter {
     static let shared = DoubanMatchStore()
 
     final class Entry: ObservableObject {
-        @Published var match: TMDBMatch.SearchResult?
+        var match: TMDBMatch.SearchResult?
         /// The Worker answered: `match` is the title, or nil when TMDB has none that fits.
-        @Published var known = false
+        var known = false
     }
 
     /// The Worker looks a few new titles up each request: those left are asked about again, a moment apart.
