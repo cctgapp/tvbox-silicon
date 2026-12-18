@@ -134,7 +134,7 @@ struct PlayerChannelsSheet: View {
                 .compatScrollTargetLayout()
                 .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 4)
             }
-            .scrollPosition(id: $position, anchor: settled ? nil : openingAnchor)
+            .compatScrollPosition(id: $position, anchor: settled ? nil : openingAnchor)
             // Opens on the channel playing now (#7401), or on a picked group's first channel. `scrollTo` from
             // onAppear came before the sheet had laid out its lazy stack and left a long list at the top, as the
             // episode sheet found (#1173); the position is set once the list appears instead, and the anchor is

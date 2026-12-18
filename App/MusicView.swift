@@ -944,6 +944,8 @@ private extension View {
     @ViewBuilder func linkLift() -> some View {
         #if os(iOS)
         contentShape(.hoverEffect, .rect(cornerRadius: 6)).hoverEffect(.highlight)
+        #elseif os(macOS)
+        if #available(macOS 15, *) { pointerStyle(.link) }
         #else
         pointerStyle(.link)
         #endif
@@ -1348,7 +1350,7 @@ struct MusicArtistSongsView: View {
         .screenTitle(title)
         .musicPickerBar(picker, tracks: tracks)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)

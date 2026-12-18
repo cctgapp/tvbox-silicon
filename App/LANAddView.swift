@@ -278,7 +278,7 @@ struct BackupReceiveView: View {
         }
         .task { session.start() }
         .onDisappear { session.stop() }
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             if phase == .background, session.backup == nil, !session.isStopped {
                 session.stop(L10n.text("Stopped while Yingxia was in the background."))
             }

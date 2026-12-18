@@ -1010,7 +1010,7 @@ extension View {
     }
     #if os(macOS)
     @ViewBuilder fileprivate func toolbarTitleLeftOut(_ leftOut: Bool) -> some View {
-        if leftOut { toolbar(removing: .title) } else { self }
+        if leftOut { compatToolbarRemovingTitle() } else { self }
     }
     /// How far from the page's leading edge its toolbar title reaches: the title in the toolbar's bold face, after a
     /// back button on pages under Settings. Wider side margins keep the rows clear of it.
@@ -1447,7 +1447,7 @@ struct FormSettingsView: View {
                     FormLabel(symbol: "arrow.triangle.merge", tint: .indigo, title: L10n.text("Merge Channels Across Playlists"), subtitle: L10n.text("With Merge Channels Across Playlists on, a channel also gets the lines of channels with the same name in your other playlists, and the player moves to the next line when one fails."))
                 }
                 .settingsSwitch()
-                .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
                 .settingsAnchor(.playbackRow("liveMergePlaylists"))
                 // Optional 0.1× steps for people who find the standard speeds too far apart (#4032).
                 Toggle(isOn: $fineSpeedControl) {
@@ -3030,7 +3030,7 @@ struct PlaybackSettingsView: View {
                     FormLabel(symbol: "arrow.triangle.merge", tint: .indigo, title: L10n.text("Merge Channels Across Playlists"))
                 }
                 .settingsSwitch()
-                .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
                 .accessibilityIdentifier("settings.liveMergePlaylists")
                 .settingsAnchor(.playbackRow("liveMergePlaylists"))
             }
@@ -4480,7 +4480,7 @@ struct TVSettingsView: View {
                 TVSettingsToggle(title: L10n.text("Play Last Channel"), isOn: $playsLastChannel)
                 TVSettingsToggle(title: L10n.text("On-Air Badges"), isOn: $showsOnAirBadges)
                 TVSettingsToggle(title: L10n.text("Merge Channels Across Playlists"), isOn: $mergesPlaylists)
-                    .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                    .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
             }
             // What plays when a source offers several qualities (#2609, #1708). Selecting the row moves to the next choice.
             TVSettingsSection(footer: QualityDefault.note) {

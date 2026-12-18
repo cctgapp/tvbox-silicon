@@ -247,8 +247,8 @@ struct SourcesLibraryView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if chosenSubscriptions != nil { subscriptionSelectionBar } }
         .animation(.smooth(duration: 0.25), value: chosenSubscriptions != nil)
         // Selecting ends with the subscriptions view: another chip, or no subscriptions left.
-        .onChange(of: filterKey) { chosenSubscriptions = nil }
-        .onChange(of: store.subscriptions.isEmpty) { _, empty in if empty { chosenSubscriptions = nil } }
+        .compatOnChange(of: filterKey) { chosenSubscriptions = nil }
+        .compatOnChange(of: store.subscriptions.isEmpty) { _, empty in if empty { chosenSubscriptions = nil } }
         .modifier(ClipboardSubscriptions())
         .toolbar {
             #if os(macOS)

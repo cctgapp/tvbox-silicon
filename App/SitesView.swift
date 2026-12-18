@@ -882,6 +882,8 @@ private struct SearchVideosRow: View {
 struct SourceSearchMatches: View {
     let query: String
     @EnvironmentObject private var store: Store
+    /// The source whose name and note are being edited (#7202).
+    @State private var naming: Site?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif

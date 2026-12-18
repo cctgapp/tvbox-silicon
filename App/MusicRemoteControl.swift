@@ -157,9 +157,17 @@ extension Store {
     }
 
     private func observe() {
+        #if os(macOS)
+        if #available(macOS 14, *) {
+            withObservationTracking { _ = state } onChange: { [weak self] in
+                Task { @MainActor [weak self] in self?.update(); self?.observe() }
+            }
+        }
+        #else
         withObservationTracking { _ = state } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update(); self?.observe() }
         }
+        #endif
     }
 
     private func update() {

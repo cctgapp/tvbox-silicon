@@ -209,8 +209,8 @@ struct DownloadsView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: selection == nil)
-        .onChange(of: library.completedItems.isEmpty) { _, empty in if empty { selection = nil } }
-        .onChange(of: kind) { _, _ in selection = nil }
+        .compatOnChange(of: library.completedItems.isEmpty) { _, empty in if empty { selection = nil } }
+        .compatOnChange(of: kind) { _, _ in selection = nil }
         #if DEBUG
         // `-qaSelectDownloads 1` opens the page selecting, with the first show picked.
         .onAppear {
@@ -585,7 +585,7 @@ private struct DownloadedShowsSection: View {
                     }
                     .controlButton()
                     .focused($deleteAllFocused)
-                    .onChange(of: deleteAllFocused) { _, focused in if !focused { confirmsDeleteAll = false } }
+                    .compatOnChange(of: deleteAllFocused) { _, focused in if !focused { confirmsDeleteAll = false } }
                     .accessibilityIdentifier("downloads.deleteAll")
                     #else
                     Button(role: .destructive) { confirmsDeleteAll = true } label: {
