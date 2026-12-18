@@ -33,29 +33,7 @@ import TVCore
     private var transferKey: Data?
 
     init(purpose: LANDrop.Purpose = .subscription) { self.purpose = purpose }
->>>>>>> origin/main    /// A subscription address pasted in a browser, or a whole backup from Yingxia on another device (Copy from iPhone or iPad).
-    let purpose: LANDrop.Purpose
-    private(set) var phase = Phase.starting
-    private(set) var deadline: Date?
-    /// The address a phone sent, waiting for Add or Don't Add.
-    private(set) var received: LANDrop.Submission?
-    private(set) var adding = false
-    /// The backup another device sent, for Copy from iPhone or iPad; the server stops once one comes.
-    private(set) var backup: BackupDocument?
-    /// The sign-ins that came with it, opened with this screen's key (`SignInTransfer`), until Merge or Replace saves them.
-    private(set) var signIns: [TransferSignIn] = []
-    /// Sign-ins came but didn't open (a changed byte, or a code from before Start Again).
-    private(set) var signInsUnreadable = false
-    /// What became of the last address received.
-    private(set) var outcome: String?
-    private var server: LANDropServer?
-    private var serverID = UUID()
-    /// The one-time key the backup code carries for the phone to seal its sign-ins with: made with each code, and dropped
-    /// once a backup came or the page stopped, so nothing sent later can be opened.
-    private var transferKey: Data?
 
-    init(purpose: LANDrop.Purpose = .subscription) { self.purpose = purpose }
->>>>>>> origin/main
 
     var address: URL? { if case .listening(let url) = phase { url } else { nil } }
     /// What the QR code holds: the web page, or for a backup the link that opens Yingxia on the phone straight away.

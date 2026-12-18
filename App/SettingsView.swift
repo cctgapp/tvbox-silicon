@@ -1005,7 +1005,6 @@ extension View {
             // Only when there is room to spare: a zero margin would replace the system's own insets.
             if extra > 0 { form.compatContentMargins(.horizontal, extra) } else { form }
             #endif
-            #endif
         }
         .screenTitle(title, width: Layout.settingsWidth)
     }

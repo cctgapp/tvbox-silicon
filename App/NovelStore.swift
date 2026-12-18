@@ -20,14 +20,7 @@ import TVCore
     @Published var sourceAlternatives: [String: [NovelBook]] = NovelLibrary.load("found-sources.json", as: [String: [NovelBook]].self) ?? [:] {
         didSet { saveAlternatives() }
     }
->>>>>>> origin/main    var lastSearch: (keyword: String, hits: [NovelSearchHit]) = ("", [])
-    /// What a change-source search found for each book title, so reopening the picker after picking an unusable source
-    /// reuses it instead of searching again (#2971); a Global Search's other copies seed it (#6703). The shelf's books keep
-    /// theirs between launches (#4600): Change Source lists them at once, and Search All Sources looks again.
-    var sourceAlternatives: [String: [NovelBook]] = NovelLibrary.load("found-sources.json", as: [String: [NovelBook]].self) ?? [:] {
-        didSet { saveAlternatives() }
-    }
->>>>>>> origin/main
+
     /// The group search is limited to (nil: every source that is on). Big lists hold thousands of sources.
     @Published var searchGroup: String? {
         didSet { UserDefaults.standard.set(searchGroup, forKey: "novel.searchGroup"); recomputeScope() }
