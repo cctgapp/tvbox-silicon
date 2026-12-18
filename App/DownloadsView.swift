@@ -1588,7 +1588,7 @@ private struct DownloadPickMark: View {
         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
             .font(.title2).symbolRenderingMode(.palette)
             .foregroundStyle(selected ? Brand.onAccent : .white, selected ? Brand.accent : .black.opacity(0.35))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .accessibilityHidden(true)
     }
 }

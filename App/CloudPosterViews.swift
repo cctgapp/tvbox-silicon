@@ -311,7 +311,7 @@ struct MediaLibraryView: View {
 /// the server's search finds. Posters load at the wall's size from the server (`Emby.wallPosterHeight`) through the poster
 /// loader, whose memory keeps a bounded few, so a library of thousands scrolls without holding them all.
 private struct MediaTitleWall<Header: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(tvOS)
     @Environment(\.dismiss) private var dismiss
     #endif

@@ -147,9 +147,9 @@ import UniformTypeIdentifiers
     }
 
     /// What the video page's TMDB match says about the title (`DanmakuQuery.Hint`), read as matching starts.
-    @ObservationIgnored private var hint: (@Sendable () async -> DanmakuQuery.Hint?)?
+    private var hint: (@Sendable () async -> DanmakuQuery.Hint?)?
     /// The last one read: a show's next episode asks with it too (`prefetch`).
-    @ObservationIgnored private var lastHint: DanmakuQuery.Hint?
+    private var lastHint: DanmakuQuery.Hint?
 
     /// The names automatic matching asks for (`DanmakuQuery`), with the file's name for a server's match. A show
     /// picked by hand under its names as they were (before they were read) keeps them, so the pick is still followed.

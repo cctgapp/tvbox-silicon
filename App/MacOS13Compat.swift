@@ -188,9 +188,9 @@ extension View {
     @ViewBuilder
     func compatSymbolReplaceTransition() -> some View {
         #if os(macOS)
-        if #available(macOS 14, *) { self.contentTransition(.symbolEffect(.replace)) } else { self }
+        if #available(macOS 14, *) { self.compatSymbolReplaceTransition() } else { self }
         #else
-        self.contentTransition(.symbolEffect(.replace))
+        self.compatSymbolReplaceTransition()
         #endif
     }
 
@@ -273,9 +273,9 @@ extension View {
     @ViewBuilder
     func compatSymbolEffectReplace() -> some View {
         #if os(macOS)
-        if #available(macOS 14, *) { self.contentTransition(.symbolEffect(.replace)) } else { self }
+        if #available(macOS 14, *) { self.compatSymbolReplaceTransition() } else { self }
         #else
-        self.contentTransition(.symbolEffect(.replace))
+        self.compatSymbolReplaceTransition()
         #endif
     }
 

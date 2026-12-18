@@ -48,11 +48,11 @@ import TVCore
     private(set) var signInsUnreadable = false
     /// What became of the last address received.
     private(set) var outcome: String?
-    @ObservationIgnored private var server: LANDropServer?
-    @ObservationIgnored private var serverID = UUID()
+    private var server: LANDropServer?
+    private var serverID = UUID()
     /// The one-time key the backup code carries for the phone to seal its sign-ins with: made with each code, and dropped
     /// once a backup came or the page stopped, so nothing sent later can be opened.
-    @ObservationIgnored private var transferKey: Data?
+    private var transferKey: Data?
 
     init(purpose: LANDrop.Purpose = .subscription) { self.purpose = purpose }
 >>>>>>> origin/main

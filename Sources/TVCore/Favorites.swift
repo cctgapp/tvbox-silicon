@@ -185,8 +185,8 @@ extension FavoriteItem {
     public internal(set) var folders: [FavoriteFolder] = []
     static let foldersKey = "favoriteFolders"
     /// Called after the viewer pins or unpins a favorite, and after a folder changes, for their own iCloud keys.
-    @ObservationIgnored public var onPinsChange: (@MainActor () -> Void)?
-    @ObservationIgnored public var onFoldersChange: (@MainActor () -> Void)?
+    public var onPinsChange: (@MainActor () -> Void)?
+    public var onFoldersChange: (@MainActor () -> Void)?
     /// Artists liked from their pages, newest first (#5389). Kept apart from `items` for the same reason as the albums.
     public private(set) var musicArtists: [MusicLikedArtist] = []
     private static let artistsKey = "favoriteMusicArtists"

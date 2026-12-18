@@ -892,7 +892,7 @@ extension View {
 /// naming no album. Callers style it from outside.
 struct MusicNowPlayingLink<Face: View>: View {
     enum Target { case album, artist }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let target: Target
     let track: MusicTrack?
     @ViewBuilder let face: () -> Face
@@ -1307,7 +1307,7 @@ struct MusicArtistSongsView: View {
     let top: [AppleMusicCatalog.Song]
     /// The artist's releases, which date the songs no catalog dated.
     let releases: MusicDiscography?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var order: MusicArtistSongOrder
     @State private var picker = MusicSongPicker(.list)
 

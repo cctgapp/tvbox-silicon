@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import TVCore
 #if canImport(Translation) && !os(tvOS)
 import Translation
@@ -198,15 +199,15 @@ private struct SubtitleTranslationHost: ViewModifier {
 /// subtitle lines (`SubtitleTranslationMemory`), so the page opened again shows them at once and asks nothing.
 /// Offered only where the device translates (iPhone and iPad from iOS 18, Mac from macOS 15; not Apple TV), and only
 /// for words in another language than the app's.
-@MainActor @Observable final class DetailTranslation {
+@MainActor final class DetailTranslation: ObservableObject {
     enum Phase: Equatable { case original, translating, translated, failed(String) }
     private(set) var phase: Phase = .original
     /// What the page shows instead of each original, once translated.
     private var translations: [String: String] = [:]
-    @ObservationIgnored private var originals: [String] = []
-    @ObservationIgnored private var translator: LiveSubtitleTranslator?
+    private var originals: [String] = []
+    private var translator: LiveSubtitleTranslator?
     /// The last words `offers` read, and what it found: the page asks while it draws.
-    @ObservationIgnored private var offered: (texts: [String], offers: Bool)?
+    private var offered: (texts: [String], offers: Bool)?
 
     /// Whether Translate is offered for these words: the device translates, and they aren't in the app's language.
     func offers(_ texts: [String]) -> Bool {

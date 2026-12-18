@@ -4816,7 +4816,7 @@ struct TVSidebarLayout: Equatable {
 /// Settings › Sidebar on Apple TV (#5975, #5359, #1633): each section with On / Off, in the sidebar's order. Press and
 /// hold a section to move it, as Discover's Edit Layout does on Apple TV; no dialog, which hangs on pushed tvOS pages.
 struct TVSidebarSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let layout = store.sidebarLayout
         let listed = layout.order.filter { !store.hiddenSections.contains($0) }

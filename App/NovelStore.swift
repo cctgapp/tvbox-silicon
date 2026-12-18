@@ -698,7 +698,7 @@ struct NovelShelfBookLink: View {
     @State private var opening = false
     @State private var reading: NovelReading?
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
 
     var body: some View {
         Button { Task { await open() } } label: {

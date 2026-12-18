@@ -376,14 +376,14 @@ private enum SystemSpeech {
     }
     /// The book `voice` and `rate` belong to (#6825): each book keeps its own (`NovelReadAloudMemory`), and the panel
     /// shows a book's as soon as it opens. The keys above hold the ones chosen last, for a book never read aloud.
-    @ObservationIgnored private var settingsBook: String?
+    private var settingsBook: String?
     /// Set while a book's own voice and speed are put back: that is no choice to keep or to restart reading for.
-    @ObservationIgnored private var restoringBook = false
+    private var restoringBook = false
     /// The voice whose sample plays (or is being made) in the voice list (#6424).
     private(set) var previewing: NovelVoice?
     private(set) var previewLoading = false
-    @ObservationIgnored private var previewOutput: NovelSpeechOutput?
-    @ObservationIgnored private var previewRun = 0
+    private var previewOutput: NovelSpeechOutput?
+    private var previewRun = 0
 
     private(set) weak var reader: NovelReaderModel?
     /// The audio engine, made the first time something is read (#6746). Made with the reader at launch, where Now

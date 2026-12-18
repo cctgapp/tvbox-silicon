@@ -131,7 +131,7 @@ struct PlayerChannelsSheet: View {
                     if items.contains(where: { $0.id == playing.id }) { proxy.scrollTo(playing.id, anchor: .center) }
                     else if let first = items.first { proxy.scrollTo(first.id, anchor: .top) }
                 }
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
                 .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 4)
             }
             .scrollPosition(id: $position, anchor: settled ? nil : openingAnchor)

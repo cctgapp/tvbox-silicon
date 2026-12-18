@@ -683,7 +683,7 @@ enum QABackup {
 /// and what it holds, sent only when the viewer taps Send. The other device then asks Merge or Replace.
 struct BackupSendView: View {
     let link: BackupTransferLink
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var document: BackupDocument?
     @State private var sending = false
