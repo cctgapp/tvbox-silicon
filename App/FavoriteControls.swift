@@ -51,14 +51,15 @@ extension View {
         }
     }
 
-    /// Apple TV: Unlike in the focused card's menu (press and hold). The remote cannot reach a heart drawn on a card, so
-    /// favorites lists show none there. Elsewhere the heart stays and this does nothing.
-    @ViewBuilder func favoriteMenu(_ item: FavoriteItem, name: String) -> some View {
-        #if os(tvOS)
-        contextMenu { FavoriteMenuButton(item: item, name: name) }
-        #else
-        self
-        #endif
+    /// A favorite's menu on the Favorites page: Pin to Top and its folders (#7190, #1540), and Unlike, which is how
+    /// Apple TV's remote removes it (it cannot reach a heart drawn on a card). `hasMenu`: the card has a menu of its own,
+    /// which shows the same through `FavoriteMenuButton`.
+    @ViewBuilder func favoriteMenu(_ item: FavoriteItem, name: String, hasMenu: Bool = false) -> some View {
+        if hasMenu {
+            self
+        } else {
+            contextMenu { FavoriteMenuButton(item: item, name: name) }
+        }
     }
 }
 
@@ -68,6 +69,8 @@ struct FavoriteMenuButton: View {
     let name: String
     var body: some View {
         let on = store.favorites.contains(item)
+        // On the Favorites page, Pin to Top and the folders first.
+        FavoriteShelfMenuItems(item: item)
         // A menu row is short: the title is already on the card it was opened from.
         Button(L10n.text(on ? "Unlike" : "Like"), systemImage: on ? "heart.slash" : "heart") {
             store.favorites.toggle(item)
