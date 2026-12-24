@@ -7,7 +7,7 @@ import TVCore
 /// lyrics the panel says so in the same space, so nothing around it moves. Timed lyrics move as Music's do
 /// (MusicSpringLyrics, #7385); Reduce Motion, iOS 17 and untimed lyrics keep the plain list below.
 struct MusicNowPlayingLyrics: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var fontScale: CGFloat { MusicLyricsLook.shared.scale }
     private var blurStrength: Double { MusicLyricsLook.shared.appearance.blurStrength }
@@ -82,14 +82,14 @@ struct MusicNowPlayingLyrics: View {
                 }
                 Text(L10n.text("Lyrics from %@", lyrics.sourceName ?? lyrics.platform.name)).font(.caption).foregroundStyle(.secondary).padding(.top, 8)
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
             .padding(.top, 28 + topRoom).padding(.bottom, 28)
         }
-        .scrollPosition(id: $scrolled, anchor: UnitPoint(x: 0.5, y: 0.3))
+        .compatScrollPosition(id: $scrolled, anchor: UnitPoint(x: 0.5, y: 0.3))
         // Room under the last line, so it (and its translation under it) can scroll up to the
         // anchor instead of stopping at the panel's foot, cut by the fade (#6581). At a large
         // text size the fixed 28 pt left the last lines unreachable there (#6737).
-        .contentMargins(.bottom, panelHeight * 0.7, for: .scrollContent)
+        .compatContentMargins(.bottom, panelHeight * 0.7, for: .scrollContent)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
         // The lines fade in and out at the panel's edges instead of being cut.
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
@@ -98,7 +98,7 @@ struct MusicNowPlayingLyrics: View {
         // Once the lines are laid out: set as the panel appeared, the position was dropped, and
         // reopening the player left the lyrics at the top until the next line.
         .task { try? await Task.sleep(for: .milliseconds(60)); scrolled = music.currentLyric }
-        .onChange(of: music.currentLyric) { _, index in
+        .compatOnChange(of: music.currentLyric) { _, index in
             guard let index else { return }
             let wordTimed = lyrics.lines.indices.contains(index) && lyrics.lines[index].words?.isEmpty == false
             withAnimation(reduceMotion ? nil : (wordTimed ? .spring(response: 0.65, dampingFraction: 0.9) : .smooth(duration: 0.5))) { scrolled = index }
@@ -172,7 +172,7 @@ struct MusicSpringLyrics: View {
                 // content margin, for the same reason, and so the scroll view's anchors measure from the whole panel.
                 Color.clear.frame(height: panelHeight * 0.7)
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
             .coordinateSpace(.named(Self.space))
         }
         .scrollPosition($position, anchor: UnitPoint(x: 0.5, y: Self.anchor))
@@ -191,9 +191,9 @@ struct MusicSpringLyrics: View {
             try? await Task.sleep(for: .milliseconds(60))
             if let current { await reach(current, animated: false) }
         }
-        .onChange(of: current) { _, index in follow(index) }
+        .compatOnChange(of: current) { _, index in follow(index) }
         // Kept frames of lines out of sight would be wrong at another size: they are measured again as they show.
-        .onChange(of: [size, translationSize, spacing, showsTranslation ? 1 : 0]) { layout.rows = [:] }
+        .compatOnChange(of: [size, translationSize, spacing, showsTranslation ? 1 : 0]) { layout.rows = [:] }
     }
 
     /// The scroll offset that holds line `index` at the anchor, once the line is laid out: set as an offset, so the
@@ -304,12 +304,14 @@ private struct MusicSpringLyricRow: View, Equatable {
             // The line coming in swells into place with a little overshoot; the one leaving settles back.
             .scaleEffect(lit ? 1 : 0.97, anchor: alignment.anchor)
             .animation(.spring(response: 0.6, dampingFraction: 0.75), value: lit)
+            #if !MACOS13
             .keyframeAnimator(initialValue: motion?.offset(at: Date.timeIntervalSinceReferenceDate) ?? 0,
                               trigger: Trigger(generation: motion?.generation ?? -1, appeared: appeared)) { content, offset in
                 content.offset(y: offset)
             } keyframes: { _ in
                 MusicLyricsWave.track(motion)
             }
+            #endif
             .onAppear { appeared = true }
             .contentShape(.rect)
             .onTapGesture { if tapSeeks { music.seek(toLyric: line) } }
@@ -338,8 +340,8 @@ private struct MusicLyricsFollower: View {
 
     var body: some View {
         Color.clear
-            .onChange(of: music.currentLyricIndices, initial: true) { _, indices in active = indices }
-            .onChange(of: music.currentLyric, initial: true) { _, index in current = index }
+            .compatOnChange(of: music.currentLyricIndices, initial: true) { _, indices in active = indices }
+            .compatOnChange(of: music.currentLyric, initial: true) { _, index in current = index }
     }
 }
 
@@ -373,7 +375,9 @@ struct MusicLyricsWave: Equatable {
     }
 
     /// Slightly under-damped: lines overshoot their place by a point or two and settle.
+#if !MACOS13
     static let spring = Spring(response: 0.5, dampingRatio: 0.8)
+#endif
     /// From the line being sung on, in the direction of travel, each row waits a little longer than the one before it:
     /// 50 ms more for the first, each step a little shorter than the last.
     static let stagger = 0.05
@@ -393,7 +397,11 @@ struct MusicLyricsWave: Equatable {
         func offset(at time: Double) -> CGFloat {
             let elapsed = time - start
             guard elapsed > wait else { return from }
+            #if MACOS13
+            return from
+            #else
             return MusicLyricsWave.spring.value(fromValue: from, toValue: 0, initialVelocity: 0, time: elapsed - wait)
+            #endif
         }
     }
 
@@ -417,6 +425,7 @@ struct MusicLyricsWave: Equatable {
 
     /// Held where it was drawn for its wait, then sprung home; a row laid out during the move starts where the move
     /// has got to. A row that left the screen just goes home.
+#if !MACOS13
     static func track(_ motion: Motion?) -> some Keyframes<CGFloat> {
         let now = Date.timeIntervalSinceReferenceDate
         let start = motion?.offset(at: now) ?? 0
@@ -427,13 +436,14 @@ struct MusicLyricsWave: Equatable {
             SpringKeyframe(0, spring: motion == nil ? Spring(duration: 0.001) : spring)
         }
     }
+#endif
 }
 
 /// The whole queue of what is playing; tapping a song plays it. A listening source's queue is a book's chapters, so its
 /// panel showed the chapters already heard first (#5448); songs now do too (#7859): the ones played stay above the one
 /// playing, dimmed, so going back to one no longer means finding it in its playlist. The count is still what is to come.
 struct MusicUpNext: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let music = store.music
@@ -526,7 +536,7 @@ private func list(_ rows: [MusicQueueRow], music: MusicPlaybackSession) -> some 
         }
         // When the song changes, the one now playing goes to the top, the songs after it below, as the list read
         // before the played ones stayed in it (#7858, #7859). A chapter's change leaves the scroll alone, as before.
-        .onChange(of: music.queue?.index) { _, index in
+        .compatOnChange(of: music.queue?.index) { _, index in
             guard !music.offersSpeed, let index else { return }
             proxy.scrollTo(index, anchor: .top)
         }

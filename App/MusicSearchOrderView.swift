@@ -7,7 +7,7 @@ import TVCore
 /// Music Settings'). It is Sources › Music › Play Order, the Audio Source sheet in Edit, Music Settings › Play Order, and
 /// on Apple TV a page held and moved. Nothing is saved until a row moves, so the recommended order follows the
 /// subscription until then. Local Music and music extensions only play their own songs, so they aren't in it.
-@MainActor @Observable final class MusicSearchOrderModel {
+@MainActor final class MusicSearchOrderModel: ObservableObject {
     private(set) var providers: [MusicProviderID] = []
     private(set) var lx: [LXSource] = []
     private(set) var custom = false
@@ -121,7 +121,7 @@ import TVCore
     /// The switch on a source's own page.
     struct SourceGroup: View {
         let source: MusicProviderID
-        @Environment(Store.self) private var store
+        @EnvironmentObject private var store: Store
         var body: some View {
             #if os(tvOS)
             TVSettingsSection(footer: MusicLossyFirst.footer) {
@@ -155,7 +155,7 @@ import TVCore
 /// grab handle. On iPhone and iPad the list is in edit mode, so the handle is the system's own (drag it straight away;
 /// the row lifts); on the Mac rows drag as they are and the handle is drawn. A tap on the row opens its page (`open`).
 struct MusicOrderSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let model: MusicSearchOrderModel
     /// The channels' own page: their cards, without the kind tag; the order is Play Order's.
     var channelsOnly = false
@@ -195,7 +195,9 @@ struct MusicOrderSection: View {
         } footer: {
             if let footer { Text(footer) }
         }
+#if !MACOS13
         .sensoryFeedback(.impact(weight: .light), trigger: drops)
+#endif
         if reorders, model.custom {
             Section {
                 Button(L10n.text("Reset to Recommended Order")) {
@@ -368,7 +370,7 @@ struct MusicSearchOrderView: View {
 }
 
 struct MusicSearchOrderTVSections: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var model = MusicSearchOrderModel()
 
     var body: some View {

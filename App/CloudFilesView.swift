@@ -90,7 +90,7 @@ struct CloudFilesView: View {
 /// One folder of a drive: its folders, then its files. Videos and songs play; the others are listed
 /// so the folder reads as it does on the drive.
 struct CloudFolderView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(tvOS)
     @Environment(\.dismiss) private var dismiss
     #endif
@@ -1163,7 +1163,7 @@ private struct FileBrowserRow: View {
     let size: String
     let date: String
     var localFolderID: String? = nil
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var localFrame: (LocalVideoThumbnails.Request, CGImage)?
     private var thumbnailRequest: LocalVideoThumbnails.Request? {
         guard !Incognito.shared.isOn else { return nil }
@@ -1270,7 +1270,9 @@ private struct FileRowStyle: ButtonStyle {
 #if os(macOS)
 extension View {
     @ViewBuilder fileprivate func hidesToolbarTitle(_ hides: Bool) -> some View {
+#if !MACOS13
         if hides { toolbar(removing: .title) } else { self }
+#endif
     }
 }
 #endif

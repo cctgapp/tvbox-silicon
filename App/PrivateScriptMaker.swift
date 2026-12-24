@@ -19,7 +19,7 @@ struct PrivateScriptMakerView: View {
     }
 
     #if DEBUG
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #endif
     @State private var choosing = false
     /// The page this is to `ImportConflictDialog`: a question about a picked file's name shows here only (#1682).

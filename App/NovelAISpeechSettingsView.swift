@@ -38,7 +38,7 @@ struct NovelAISpeechSettingsView: View {
                     #if os(macOS)
                     .pickerStyle(.menu)
                     #endif
-                    .onChange(of: provider) { _, new in applyPreset(new) }
+                    .compatOnChange(of: provider) { _, new in applyPreset(new) }
                 } footer: {
                     Text(L10n.text("Use your own API key to read with MiMo, Doubao, OpenAI or a compatible service."))
                 }

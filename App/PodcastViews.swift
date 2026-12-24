@@ -4,7 +4,7 @@ import TVCore
 /// Music › Podcasts (#7406): shows found in Apple's podcast directory or added by their feed, subscribed to, and their
 /// episodes played in the music player with their places kept. The row on the Music page, under My Playlists.
 struct MusicPodcastsLink: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let count = store.podcasts.shows.count
@@ -86,7 +86,7 @@ private struct PodcastTVSearchField: ViewModifier {
 #endif
 
 struct PodcastsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     @State private var results: [PodcastDirectory.Result] = []
     @State private var searched = ""
@@ -157,7 +157,7 @@ struct PodcastsView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         .toolbar {
             ToolbarItem {
                 Button { Task { await library.refreshAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
@@ -199,14 +199,16 @@ struct PodcastsView: View {
         .onSearchSubmit { runSearch(immediately: true) }
         #if !os(tvOS)
         // On Apple TV the results wait for the search button: rows replaced under the keyboard take its focus.
-        .onChange(of: query) { _, _ in runSearch(immediately: false) }
+        .compatOnChange(of: query) { _, _ in runSearch(immediately: false) }
         #endif
+#if !MACOS13
         .navigationDestination(item: $opened) { PodcastShowView(feed: $0, hint: openedHint?.feed == $0 ? openedHint : nil) }
         .refreshable { await library.refreshAll(force: true) }
         .task {
             await library.reloadRecent()
             await library.refreshAll()
         }
+#endif
         .podcastNotesSheet()
         .musicPlayerInset()
         #if os(tvOS)
@@ -523,7 +525,7 @@ struct PodcastShowView: View {
     let feed: URL
     /// What the directory said of it, shown while the feed loads.
     var hint: PodcastDirectory.Result?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -597,7 +599,7 @@ struct PodcastShowView: View {
         .screenTitle(title)
         #endif
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .refreshable { await load(force: true) }
         .task(id: feed) { await load(force: false) }
@@ -854,7 +856,7 @@ extension PodcastText {
 
 /// The newest episodes of every subscription not played yet, newest first.
 struct PodcastNewEpisodesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let library = store.podcasts
@@ -881,7 +883,7 @@ struct PodcastNewEpisodesView: View {
         .screenBackdrop()
         .screenTitle(L10n.text("New Episodes"))
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .refreshable { await library.refreshAll(force: true) }
         .podcastNotesSheet()

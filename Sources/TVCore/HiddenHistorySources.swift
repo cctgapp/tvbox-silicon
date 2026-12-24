@@ -6,7 +6,7 @@ import Observation
 /// its history away, but it takes the source off the Sources page too; this list is only about the history, so a
 /// source can be browsed as usual while what is watched on it is not remembered on the home screen or in the history
 /// page. The same subscription-qualified key scheme as `HiddenSources` (a scope is `[origin, source, video]`).
-@MainActor @Observable public final class HiddenHistorySources {
+@MainActor public final class HiddenHistorySources: ObservableObject {
     /// In the order they were hidden, as saved and synced.
     private var keys: [String] { didSet { lookup = Set(keys); sourceKeys = Set(keys.compactMap(Self.sourceComponent)) } }
     private var lookup: Set<String>
@@ -17,7 +17,7 @@ import Observation
     public private(set) var revision = 0
     private let defaults: UserDefaults
     /// Called after the list changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private static let storageKey = "hiddenHistorySources.v1"
 
     public init(defaults: UserDefaults = .standard) {

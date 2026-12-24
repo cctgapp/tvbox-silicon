@@ -72,7 +72,7 @@ private struct LeaderboardTeaser: View {
 
 /// The all-time board behind the Settings row, asked for at most every ten minutes; the leaderboard page hands over the
 /// one it loads, so the row is current after a visit.
-@MainActor @Observable final class LeaderboardPreview {
+@MainActor final class LeaderboardPreview: ObservableObject {
     static let shared = LeaderboardPreview()
     private(set) var board: Leaderboard?
     private var checked: Date?

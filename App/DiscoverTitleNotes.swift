@@ -10,7 +10,7 @@ import TVCore
 
 /// A title's notes, a page at a time. The page loads the first with the title's details (DiscoverDetailModel); the
 /// row and its See All page share it, so a note reported or deleted on one leaves both.
-@MainActor @Observable final class TitleNotesModel {
+@MainActor final class TitleNotesModel: ObservableObject {
     private(set) var work: String?
     private(set) var notes: [Audience.Commented.Note] = []
     /// Every note on the title, not just the loaded ones.
@@ -93,7 +93,7 @@ struct TitleNotesSection: View {
                 }
                 .padding(.horizontal, gutter).padding(.vertical, 24)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         .focusSection()
         #else

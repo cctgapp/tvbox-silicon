@@ -41,7 +41,7 @@ struct MobilePlayerView: View {
     /// In an iPad page, whose own Back stays above it, the inline player's first button stops the video instead.
     var stopsInline = false
 
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -270,23 +270,23 @@ struct MobilePlayerView: View {
                 .pictureZoom(zoom).playerBleed(!inline)
                 // Picture in Picture shows only the player's layer, so AVPlayer draws the subtitles there and the
                 // ML enhancer steps aside while PiP runs.
-                .onChange(of: pip.active) { _, active in session.subtitles.native = active }
+                .compatOnChange(of: pip.active) { _, active in session.subtitles.native = active }
                 // Nor while only the sound plays in the background (#2968): there is no screen to draw on.
-                .onChange(of: pip.active || scenePhase == .background) { _, away in session.enhancer.suspended = away }
+                .compatOnChange(of: pip.active || scenePhase == .background) { _, away in session.enhancer.suspended = away }
                 // Playing in its window or on another device: the seek bar's preview opens no second reader (#1600).
-                .onChange(of: pip.active || playingOn != nil, initial: true) { _, away in clock.streamPreviews = !away }
-                .onChange(of: scrubThumbnails, initial: true) { _, on in clock.makesPreviews = on }
-                .onChange(of: allowsPictureInPicture && !playsSoundInBackground, initial: true) { _, starts in pip.startsWhenLeaving = starts }
+                .compatOnChange(of: pip.active || playingOn != nil, initial: true) { _, away in clock.streamPreviews = !away }
+                .compatOnChange(of: scrubThumbnails, initial: true) { _, on in clock.makesPreviews = on }
+                .compatOnChange(of: allowsPictureInPicture && !playsSoundInBackground, initial: true) { _, starts in pip.startsWhenLeaving = starts }
                 // A video player's sound stops with the app unless asked to go on; the picture's layer stays, so it
                 // is there again on return.
-                .onChange(of: playsSoundInBackground, initial: true) { _, on in
+                .compatOnChange(of: playsSoundInBackground, initial: true) { _, on in
                     session.player.audiovisualBackgroundPlaybackPolicy = on ? .continuesIfPossible : .automatic
                 }
                 // With both off, leaving the app or locking the phone pauses the video (#6454): `.automatic` alone
                 // let it play on as background sound, Dynamic Island and all. A floating window, a cast or AirPlay
                 // carries on, and a video the viewer had already paused stays paused on return. Through
                 // `pausePlayback`, so the mpv engine pauses too, not only AVPlayer.
-                .onChange(of: scenePhase) { _, phase in
+                .compatOnChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         guard !allowsPictureInPicture, !playsSoundInBackground, !pip.active, playingOn == nil,
                               !session.player.isExternalPlaybackActive, !session.paused else { return }
@@ -308,7 +308,7 @@ struct MobilePlayerView: View {
                     session.pausePlayback()
                     Diagnostics.shared.record(.info, "player", "Paused on lock pip=\(pip.active)")
                 }
-                .onChange(of: presentation, initial: true) { _, picture in ExternalDisplay.shared.presentation = picture }
+                .compatOnChange(of: presentation, initial: true) { _, picture in ExternalDisplay.shared.presentation = picture }
             // The mpv engine's picture, when it plays the file instead of AVPlayer (`MPVPlayback`).
             if let mpv = session.mpv {
                 MPVSurface(playback: mpv, gravity: picture.gravity)
@@ -496,7 +496,7 @@ struct MobilePlayerView: View {
         // before, and with Settings' Full Screen Orientation on Landscape or Portrait (#6813) any video that way.
         // Portrait Playback for Offline Downloads has turned a download upright already; the rotate button, once
         // pressed, decides for the rest of the player.
-        .onChange(of: session.showsPicture ? session.subtitles.pictureSize : .zero, initial: true) { _, size in
+        .compatOnChange(of: session.showsPicture ? session.subtitles.pictureSize : .zero, initial: true) { _, size in
             let orientation = FullScreenOrientation.current()
             let download = channel.url.scheme == DownloadLibrary.scheme
             guard !decidedCacheOrientation, layout == .screen, download || orientation != .automatic,
@@ -509,13 +509,13 @@ struct MobilePlayerView: View {
             }
         }
         // The seek bar follows whichever engine plays (`MPVPlayback`).
-        .onChange(of: session.mpv.map(ObjectIdentifier.init)) { _, _ in
+        .compatOnChange(of: session.mpv.map(ObjectIdentifier.init)) { _, _ in
             if let mpv = session.mpv { clock.attach(mpv) } else { clock.attach(session.player) }
         }
         .onAppear { loadTitlePicture() }
-        .onChange(of: channel.skipScope) { _, _ in loadTitlePicture() }
-        .onChange(of: globalVideoFill) { _, _ in syncGlobalPicture() }
-        .onChange(of: globalPictureAspect) { _, _ in syncGlobalPicture() }
+        .compatOnChange(of: channel.skipScope) { _, _ in loadTitlePicture() }
+        .compatOnChange(of: globalVideoFill) { _, _ in syncGlobalPicture() }
+        .compatOnChange(of: globalPictureAspect) { _, _ in syncGlobalPicture() }
         .onAppear {
             // Whichever engine is already playing: `onChange` above only fires when the engine changes, so a
             // screen shown again over an mpv/AetherEngine session (back from Picture in Picture, say) attached
@@ -545,31 +545,31 @@ struct MobilePlayerView: View {
         }
         // The picture plays in a layer of our own, so nothing holds auto-lock off while it plays
         // (#7481): hold it while playing or loading, let it go on pause or failure.
-        .onChange(of: !session.paused && session.error == nil, initial: true) { _, playing in
+        .compatOnChange(of: !session.paused && session.error == nil, initial: true) { _, playing in
             UIApplication.shared.isIdleTimerDisabled = playing
         }
         // Played here again (the Lock Screen, say): the other device no longer has it to itself.
-        .onChange(of: session.paused) { _, paused in
+        .compatOnChange(of: session.paused) { _, paused in
             guard !paused else { return }
             if let boost, boost.locked { session.setBoost(Float(boost.rate)) }
             playingOn = nil
             // Played here again (the Lock Screen, say): the TV stops, as Play Here would.
             if CastController.shared.device != nil { Task { await CastController.shared.stop() } }
         }
-        .onChange(of: nowPlayingState, initial: true) { nowPlaying.update(title: channel.name, session: session) }
-        .onChange(of: nowPlayingArtwork, initial: true) { _, artwork in nowPlaying.show(artwork, session: session) }
+        .compatOnChange(of: nowPlayingState, initial: true) { nowPlaying.update(title: channel.name, session: session) }
+        .compatOnChange(of: nowPlayingArtwork, initial: true) { _, artwork in nowPlaying.show(artwork, session: session) }
         .sensoryFeedback(trigger: episodeSlide?.ready) { _, ready in ready == true ? .selection : nil }
         // Pausing ends the faster speed in the session; another episode or quality plays at the chosen one.
-        .onChange(of: session.boost == nil) { _, ended in if ended, boost?.locked != true { boost = nil; keyboardBoost = false } }
+        .compatOnChange(of: session.boost == nil) { _, ended in if ended, boost?.locked != true { boost = nil; keyboardBoost = false } }
         // A kept speed carries into the next episode (#4626); one that wasn't kept ends here.
-        .onChange(of: clock.item) {
+        .compatOnChange(of: clock.item) {
             if let boost, boost.locked { session.setBoost(Float(boost.rate)) } else { endBoost() }
         }
-        .onChange(of: zoomOwner) { old, new in zoomOwnerChanged(from: old, to: new) }
-        .onChange(of: store.resolvingEpisode?.name) { _, name in
+        .compatOnChange(of: zoomOwner) { old, new in zoomOwnerChanged(from: old, to: new) }
+        .compatOnChange(of: store.resolvingEpisode?.name) { _, name in
             if let name { askedEpisode = name; showEpisodeFailure(nil) }
         }
-        .onChange(of: store.episodeError) { _, reason in showEpisodeFailure(reason) }
+        .compatOnChange(of: store.episodeError) { _, reason in showEpisodeFailure(reason) }
         .sensoryFeedback(trigger: boost) { old, new in
             guard let new else { return nil }
             guard let old else { return .impact(weight: .light) }
@@ -602,7 +602,7 @@ struct MobilePlayerView: View {
         // the status bar above it.
         .statusBarHidden(!inline)
         // A failure, or a watch page's player back from full screen, has controls to reach.
-        .onChange(of: session.error != nil || inline) { _, unlock in if unlock { setLocked(false) } }
+        .compatOnChange(of: session.error != nil || inline) { _, unlock in if unlock { setLocked(false) } }
         .modifier(MobilePlayerKeyboard(enabled: keyboardEnabled, canPlay: showsTransport,
                                        canSeek: seekable, canBoost: boosts && !holding, item: clock.item.map(ObjectIdentifier.init),
                                        action: keyboardAction))
@@ -643,19 +643,19 @@ struct MobilePlayerView: View {
         #endif
         .sheet(isPresented: $showsDanmakuList) {
             DanmakuListView(player: session.player, comments: session.danmaku) { showsDanmakuList = false }
-                .danmakuListPresentation().environment(store)
+                .danmakuListPresentation().environmentObject(store)
         }
         .sheet(isPresented: $showsDanmakuSettings) {
-            CatalogDanmakuSettingsView(model: session.catalogDanmaku, channelName: channel.name).playerSheet().environment(store)
+            CatalogDanmakuSettingsView(model: session.catalogDanmaku, channelName: channel.name).playerSheet().environmentObject(store)
         }
-        .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environment(store) }
+        .sheet(isPresented: $showsSkip) { EpisodeSkipSettingsView(session: session).playerSheet().environmentObject(store) }
         .sheet(isPresented: $showsSubtitleSettings) { SubtitleSettingsSheet() }
         .sheet(isPresented: Binding(get: { showsPanel && panelInSheet }, set: { if !$0 { closePanel() } }), onDismiss: runPanelAction) {
             panel(docked: false)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .playerSheet()
-                .environment(store)
+                .environmentObject(store)
         }
         // A watch page's player is too small to hold the panel: it sits in a sheet under the picture instead.
         .sheet(isPresented: Binding(get: { showsSync && inline }, set: { if !$0 { showsSync = false } })) {
@@ -667,7 +667,7 @@ struct MobilePlayerView: View {
         }
         .driveTVSignIn($tvSignIn) {}
         // A sheet or prompt over the player holds the controls, as the seek bar does while held (#2341).
-        .onChange(of: presentationOpen) { _, open in hold(open) }
+        .compatOnChange(of: presentationOpen) { _, open in hold(open) }
     }
 
     // MARK: Hardware keyboard
@@ -1228,7 +1228,7 @@ struct MobilePlayerView: View {
             // in a player that seemed frozen (#729, #731).
             HStack(spacing: 8) {
                 Image(systemName: locked ? "lock.fill" : "lock.open.fill").font(.playerGlyph).frame(width: 24, height: 24)
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                 if locked { Text(L10n.text("Unlock Controls")).font(.subheadline.weight(.semibold)).fixedSize() }
             }
         }
@@ -1381,10 +1381,10 @@ struct MobilePlayerView: View {
             // speed or keeping it. While held it stays: the finger is still choosing.
             .opacity(boost.locked && !holding && boostLabelFaded && !(chromeVisible && !locked) ? 0 : 1)
             .animation(.easeOut(duration: 0.4), value: boostLabelFaded)
-            .onChange(of: boost.locked, initial: true) { revealBoostLabel() }
-            .onChange(of: holding) { revealBoostLabel() }
-            .onChange(of: rate) { revealBoostLabel() }
-            .onChange(of: session.boostWanted) { revealBoostLabel() }
+            .compatOnChange(of: boost.locked, initial: true) { revealBoostLabel() }
+            .compatOnChange(of: holding) { revealBoostLabel() }
+            .compatOnChange(of: rate) { revealBoostLabel() }
+            .compatOnChange(of: session.boostWanted) { revealBoostLabel() }
             // Below the top row when the controls show.
             .padding(.top, inline ? (chromeVisible ? 58 : 10) : chromeVisible ? 112 : 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1813,7 +1813,7 @@ struct MobilePlayerView: View {
     private var controlLeaves: PlayerControlsController.Leaves {
         func leaf(_ view: some View) -> AnyView {
             AnyView(view.foregroundStyle(.white).environment(\.colorScheme, .dark).environment(\.chromeGrouped, true)
-                .environment(\.classicPlayerControls, controlsStyle == PlayerControlsStyle.classic.rawValue).environment(store))
+                .environment(\.classicPlayerControls, controlsStyle == PlayerControlsStyle.classic.rawValue).environmentObject(store))
         }
         return .init(status: leaf(PlayerStatusBadge()),
                      titleStatus: leaf(PlayerStatusBadge(grouped: false).shadow(color: .black.opacity(0.6), radius: 4)),
@@ -1945,7 +1945,7 @@ struct MobilePlayerView: View {
             }
             Button { session.togglePlayback() } label: {
                 // Swapped as the music player's is.
-                Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
+                Image(systemName: session.paused ? "play.fill" : "pause.fill").compatSymbolReplaceTransition()
             }
                 .buttonStyle(PlayerCircleStyle(size: inline ? 50 : 68))
                 .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
@@ -2255,7 +2255,7 @@ private struct PictureInPictureFeedChoice: View {
         Color.clear.frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onChange(of: Choice(source: source, mpv: session.mpv.map(ObjectIdentifier.init), showsDanmaku: showsDanmaku), initial: true) { _, choice in
+            .compatOnChange(of: Choice(source: source, mpv: session.mpv.map(ObjectIdentifier.init), showsDanmaku: showsDanmaku), initial: true) { _, choice in
                 pip.show(choice.source, session: session, showsDanmaku: choice.showsDanmaku)
             }
     }
@@ -2473,10 +2473,14 @@ struct SeekBar<Accessory: View>: View {
             if drag == nil && !sliding { accessory().frame(height: Self.timeRow).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.15), value: drag == nil && !sliding)
+#if !MACOS13
         .sensoryFeedback(.selection, trigger: fineness)
+#endif
         // The handle taken hold of, then a tick at each chapter and at either end (#1600): nothing while it only slides.
+#if !MACOS13
         .sensoryFeedback(trigger: drag != nil) { _, held in held ? .impact(flexibility: .soft, intensity: 0.6) : nil }
         .sensoryFeedback(.selection, trigger: ticks)
+#endif
     }
 
     /// How often the playing bar is drawn: each time its handle moves about half a point, at most 60 times a second, and
@@ -2815,7 +2819,7 @@ private struct PlayerTitle: View {
                     .accessibilityHidden(true)
                 }
             }
-            .onChange(of: moving, initial: true) { _, isMoving in
+            .compatOnChange(of: moving, initial: true) { _, isMoving in
                 if isMoving {
                     since = .now
                 } else if let start = since {
@@ -2823,8 +2827,8 @@ private struct PlayerTitle: View {
                     since = nil
                 }
             }
-            .onChange(of: scroll) { _, _ in restart() }
-            .onChange(of: name) { _, _ in restart() }
+            .compatOnChange(of: scroll) { _, _ in restart() }
+            .compatOnChange(of: name) { _, _ in restart() }
     }
 
     private func elapsed(at date: Date) -> Double {
@@ -3259,7 +3263,7 @@ struct PlayerStatusBadge: View {
         .onAppear { battery.start(); if showsConnection { connection.start() } }
         .onDisappear { battery.stop(); connection.stop() }
         // Turned on or off from the player's own panel while the readout shows.
-        .onChange(of: showsConnection) { _, on in if on { connection.start() } else { connection.stop() } }
+        .compatOnChange(of: showsConnection) { _, on in if on { connection.start() } else { connection.stop() } }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("player.status")
     }
@@ -3328,12 +3332,12 @@ struct PlayerStatusCorner: View {
 /// with the switch on: started on appear, cancelled on disappear or when the switch goes off. The controls' readout
 /// and the corner's (#3061) each have one, as each has its battery. Only the kind is read from a path: no network
 /// name, address or carrier.
-@MainActor @Observable final class PlayerConnection {
+@MainActor final class PlayerConnection: ObservableObject {
     /// nil until the monitor's first path, and again once stopped.
     private(set) var kind: ConnectionKind?
-    @ObservationIgnored private var monitor: NWPathMonitor?
+    private var monitor: NWPathMonitor?
     /// The running monitor's; a path a cancelled monitor had already queued doesn't set the kind.
-    @ObservationIgnored private var run = UUID()
+    private var run = UUID()
 
     func start() {
         guard monitor == nil else { return }
@@ -3368,13 +3372,13 @@ struct PlayerStatusCorner: View {
 private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesChanged")
 #endif
 
-@MainActor @Observable final class PlayerBattery {
+@MainActor final class PlayerBattery: ObservableObject {
     /// 0 to 1; nil where the device has no battery to report.
     private(set) var level: Double?
     private(set) var charging = false
     #if os(iOS)
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var watching = false
+    private var observers: [NSObjectProtocol] = []
+    private var watching = false
     /// The controls' readout and the corner's (#3061) can show at once: the first one on turns the device's battery
     /// monitoring on, and only the last one off turns it off again (if it was off before).
     private static var watchers = 0
@@ -3418,8 +3422,8 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
     }
     #else
     /// A Mac's internal battery from IOKit's power sources (#3327); a Mac without one shows the time alone.
-    @ObservationIgnored private var source: CFRunLoopSource?
-    @ObservationIgnored private var observer: NSObjectProtocol?
+    private var source: CFRunLoopSource?
+    private var observer: NSObjectProtocol?
 
     func start() {
         guard source == nil else { return }
@@ -3471,7 +3475,7 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
 #if os(iOS)
 
 /// Picture in Picture for the player layer: the button, and carrying on in a floating window when the app is left.
-@MainActor @Observable final class PictureInPicture: NSObject, AVPictureInPictureControllerDelegate {
+@MainActor final class PictureInPicture: NSObject, AVPictureInPictureControllerDelegate, ObservableObject {
     let supported = AVPictureInPictureController.isPictureInPictureSupported()
     private(set) var possible = false
     private(set) var state = MobilePiPState()
@@ -3513,15 +3517,15 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
         get { avKit.wanted }
         set { avKit.wanted = newValue }
     }
-    @ObservationIgnored private let avKit = AVKitParts()
+    private let avKit = AVKitParts()
     /// The last refusal to open the window, logged once (`failedToStartPictureInPictureWithError`).
-    @ObservationIgnored private var lastFailure: (detail: String, at: Date)?
+    private var lastFailure: (detail: String, at: Date)?
     /// The feed was started as the app was about to leave, for a window that may open on its own (`leaving`).
-    @ObservationIgnored private var primed = false
+    private var primed = false
     /// A manual start is waiting for the feed's first frame: another tap doesn't start a second wait over it.
-    @ObservationIgnored private var starting = false
+    private var starting = false
     /// Settings › Playback › Picture in Picture: off, leaving the app doesn't start it.
-    @ObservationIgnored var startsWhenLeaving = PictureInPicturePreference.startsWhenLeaving() {
+    var startsWhenLeaving = PictureInPicturePreference.startsWhenLeaving() {
         didSet {
             controller?.canStartPictureInPictureAutomaticallyFromInline = startsWhenLeaving
             applyPreference()
@@ -3805,7 +3809,7 @@ private final class AVKitParts: @unchecked Sendable {
 /// button that returns to the app opens the player again where the video is. A watch page stays instead: its detail
 /// page is where the video comes back to (#2970). Closing the window ends the video, and so does another video starting.
 /// Observable for `MusicRemoteControl`, which leaves Now Playing to the floating video.
-@MainActor @Observable final class FloatingPlayback {
+@MainActor final class FloatingPlayback: ObservableObject {
     static let shared = FloatingPlayback()
     struct Parked {
         let channel: Channel
@@ -3816,9 +3820,9 @@ private final class AVKitParts: @unchecked Sendable {
         let landscape: Bool
     }
     private(set) var parked: Parked?
-    @ObservationIgnored private weak var store: Store?
+    private weak var store: Store?
     /// The window's return to the app, waiting for the player screen to open.
-    @ObservationIgnored private var restoring: ((Bool) -> Void)?
+    private var restoring: ((Bool) -> Void)?
 
     /// The player screen is closing while its window floats: the session plays on in it.
     func park(_ channel: Channel, session: PlaybackSession, pip: PictureInPicture, store: Store) {
@@ -3846,7 +3850,7 @@ private final class AVKitParts: @unchecked Sendable {
 
     /// Locking the device with Pause When Locked on pauses the floating video too (#8520): its player screen, which
     /// does it otherwise, is closed. It stays paused in the window until played there.
-    @ObservationIgnored private var lockObserver: NSObjectProtocol?
+    private var lockObserver: NSObjectProtocol?
 
     private func watchForLock() {
         guard lockObserver == nil else { return }
@@ -3986,7 +3990,7 @@ struct BufferedTrack: Shape {
 }
 
 /// The playing item's position and duration, four times a second while it plays.
-@MainActor @Observable final class PlayerClock {
+@MainActor final class PlayerClock: ObservableObject {
     private(set) var position: Double = 0
     /// Zero until the item has a finite duration.
     private(set) var duration: Double = 0
@@ -3995,11 +3999,11 @@ struct BufferedTrack: Shape {
     private(set) var scrubbing: Double?
     /// Every loaded time range, including separate segments retained after a seek (#8088).
     private(set) var bufferedRanges: [Range<Double>] = []
-    @ObservationIgnored private weak var player: AVPlayer?
-    @ObservationIgnored private var token: Any?
+    private weak var player: AVPlayer?
+    private var token: Any?
     /// The item's loaded ranges, which grow while it is paused too.
-    @ObservationIgnored private var loading: NSKeyValueObservation?
-    @ObservationIgnored private var durationObservation: NSKeyValueObservation?
+    private var loading: NSKeyValueObservation?
+    private var durationObservation: NSKeyValueObservation?
 
     func attach(_ player: AVPlayer) {
         detach()
@@ -4018,7 +4022,7 @@ struct BufferedTrack: Shape {
             }
         }
     }
-    @ObservationIgnored private var aheadTicks: Task<Void, Never>?
+    private var aheadTicks: Task<Void, Never>?
 
     /// Follows the mpv engine instead (`MPVPlayback`), four times a second as with AVPlayer.
     func attach(_ playback: MPVPlayback) {
@@ -4034,8 +4038,8 @@ struct BufferedTrack: Shape {
             }
         }
     }
-    @ObservationIgnored private weak var mpv: MPVPlayback?
-    @ObservationIgnored private var mpvTicks: Task<Void, Never>?
+    private weak var mpv: MPVPlayback?
+    private var mpvTicks: Task<Void, Never>?
 
     func detach() {
         mpvTicks?.cancel(); mpvTicks = nil; mpv = nil
@@ -4060,33 +4064,33 @@ struct BufferedTrack: Shape {
 
     /// The frame the seek bar shows above its handle while dragged; nil until one is made, or where none can be.
     private(set) var preview: CGImage?
-    @ObservationIgnored private var generator: AVAssetImageGenerator?
-    @ObservationIgnored private var generatorItem: ObjectIdentifier?
+    private var generator: AVAssetImageGenerator?
+    private var generatorItem: ObjectIdentifier?
     /// The generator's asset when it is a drive file's preview asset (`dropPreviewAsset`).
-    @ObservationIgnored private var previewAsset: AVAsset?
+    private var previewAsset: AVAsset?
     /// An item AVFoundation made no frame from (an HLS stream, say): no more tries for it.
-    @ObservationIgnored private var previewless: ObjectIdentifier?
-    @ObservationIgnored private var generating = false
-    @ObservationIgnored private var nextPreview: Double?
+    private var previewless: ObjectIdentifier?
+    private var generating = false
+    private var nextPreview: Double?
     /// A stream's frames come from a second reader of it (`StreamPreviewReader`, #1600): made at the first drag of an
     /// item the generator made nothing from, kept a moment after the drag for the next one, then let go.
-    @ObservationIgnored private var reader: (item: ObjectIdentifier, reader: StreamPreviewReader)?
-    @ObservationIgnored private var readerIdle: Task<Void, Never>?
+    private var reader: (item: ObjectIdentifier, reader: StreamPreviewReader)?
+    private var readerIdle: Task<Void, Never>?
     /// The item the generator made no frame from, whose frames the reader makes.
-    @ObservationIgnored private var streamed: ObjectIdentifier?
+    private var streamed: ObjectIdentifier?
     /// The time of the stream's frame showing or being fetched, so a finger that barely moves fetches nothing.
-    @ObservationIgnored private var streamFrame: Double?
+    private var streamFrame: Double?
     /// A finger is on the bar or the picture: a frame that arrives after it lifts isn't shown.
-    @ObservationIgnored private var held = false
+    private var held = false
     /// False while the video plays elsewhere (another device, Picture in Picture): no second reader then.
-    @ObservationIgnored var streamPreviews = true { didSet { if !streamPreviews { dropReader() } } }
+    var streamPreviews = true { didSet { if !streamPreviews { dropReader() } } }
 
     /// Off with Settings › Playback › Scrub Preview Thumbnails (#4280): a drag makes no frame and opens no second reader.
-    @ObservationIgnored var makesPreviews = true
+    var makesPreviews = true
 
     /// How much time one point of the drag moves (at its scrubbing speed): how close to the target the seek it ends
     /// with has to land (`SeekTolerance.release`).
-    @ObservationIgnored private var scrubPrecision = 0.0
+    private var scrubPrecision = 0.0
 
     /// While dragging, only the bar, the time and the preview follow the finger; the playing video is left alone
     /// until the finger lifts (Telegram).

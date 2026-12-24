@@ -69,7 +69,7 @@ actor WatchAudienceReporter {
     private var kept: [Saved]?
     private var saving: Task<Void, Never>?
 
-    @Observable final class Entry {
+    final class Entry: ObservableObject {
         var summary: Audience.Summary?
     }
 
@@ -153,7 +153,7 @@ actor WatchAudienceReporter {
 @MainActor final class DoubanMatchStore {
     static let shared = DoubanMatchStore()
 
-    @Observable final class Entry {
+    final class Entry: ObservableObject {
         var match: TMDBMatch.SearchResult?
         /// The Worker answered: `match` is the title, or nil when TMDB has none that fits.
         var known = false

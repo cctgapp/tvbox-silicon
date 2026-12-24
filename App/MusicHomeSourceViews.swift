@@ -83,7 +83,7 @@ struct MusicHomeSourceBar: View {
 /// Every source the Music page can show, to choose one: the catalogs, the sources marked music, the music extensions with
 /// lists. Choosing goes back to the page, which shows that source.
 struct MusicHomeSourcePicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     private var openSection = SectionOpener()
     @StoredSetting(MusicHomeSource.key) private var chosenID = MusicHomeSource.standard.id
@@ -196,7 +196,7 @@ struct MusicHomeSourcePicker: View {
 /// One music source's own page: its charts and playlists in the Music page's design, and a search of its songs, as a video
 /// source's page has its categories and search. A source marked music opens here from Sources too, not on the video page.
 struct MusicSourcePage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let source: MusicHomeSource
     @State private var query = ""
     /// The query the results are for; empty shows the source's lists.
@@ -238,7 +238,7 @@ struct MusicSourcePage: View {
             await search(text)
         }
         #else
-        .onChange(of: query) { _, text in if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clear() } }
+        .compatOnChange(of: query) { _, text in if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clear() } }
         #endif
         .task(id: "\(source.id)|\(store.musicHomes.revision)") { await model.load() }
         #if os(iOS)

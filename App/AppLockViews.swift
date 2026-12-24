@@ -240,10 +240,12 @@ struct PasscodeScreen: View {
         .onExitCommand(perform: request == nil ? nil : { cancel() })
         #else
         .focusable()
-        .focusEffectDisabled()
+        .compatFocusEffectDisabled()
         .focused($keyboard)
-        .onKeyPress(phases: .down) { press in keyPressed(press) }
+#if !MACOS13
+        .compatOnKeyPress(phases: .down) { press in keyPressed(press) }
         .onAppear { keyboard = true }
+#endif
         #endif
         #if os(iOS)
         .sensoryFeedback(.error, trigger: shakes)
@@ -270,6 +272,7 @@ struct PasscodeScreen: View {
 
     #if !os(tvOS)
     /// A Mac's or iPad's keyboard: digits, Delete, Return (to go on with a new passcode) and Escape.
+#if !MACOS13
     private func keyPressed(_ press: KeyPress) -> KeyPress.Result {
         if press.characters.count == 1, let character = press.characters.first, character.isASCII, character.isNumber {
             type(character); return .handled
@@ -281,6 +284,7 @@ struct PasscodeScreen: View {
         default: return .ignored
         }
     }
+#endif
     #endif
 
     private var header: some View {

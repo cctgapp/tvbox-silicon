@@ -149,7 +149,7 @@ struct MangaChapterSelectionBar: View {
                     if all { selection = chosen.subtracting(uncached.map(\.id)) } else { selection = chosen.union(uncached.map(\.id)) }
                 }
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .buttonStyle(.bordered).compatCapsuleButtonBorder()
             .accessibilityIdentifier("manga.chapters.selectAll")
             Spacer(minLength: 8)
             Text(L10n.text("%lld selected", fresh.count)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
@@ -229,7 +229,7 @@ struct ComicDownloadsView: View {
         } else {
             page.screenTitle(Self.title)
                 #if os(macOS)
-                .toolbar(removing: .title)
+                .compatToolbarRemovingTitle()
                 #endif
         }
     }
@@ -252,7 +252,7 @@ private struct ComicDownloadsHeader: View {
                 if !library.items.isEmpty {
                     Button(action: deleteAll) { Label(L10n.text("Delete All"), systemImage: "trash") }
                         .font(.subheadline.weight(.semibold))
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule).appControlSize(.small)
+                        .buttonStyle(.bordered).compatCapsuleButtonBorder().appControlSize(.small)
                         .accessibilityIdentifier("comics.cache.deleteAll")
                 }
             }
@@ -303,7 +303,7 @@ private struct ComicPendingActions: View {
         }
         .labelStyle(.titleAndIcon)
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).appControlSize(.small)
+        .buttonStyle(.bordered).compatCapsuleButtonBorder().appControlSize(.small)
         .fixedSize()
     }
 }
@@ -421,7 +421,7 @@ struct ComicDownloadedComicView: View {
                     Button(L10n.text("Remove from Cache"), role: .destructive) { library.remove(comic: id); dismiss() }
                 }
                 #if os(macOS)
-                .onChange(of: reading?.id) { _, _ in
+                .compatOnChange(of: reading?.id) { _, _ in
                     if let reading { openRoute?(Route { AnyView(MangaReaderView(reading: reading)) }); self.reading = nil }
                 }
                 #else

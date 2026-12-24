@@ -227,7 +227,7 @@ public actor MusicPlaylistMatcher {
 
 /// One import, from reading the link or list to the review: songs are matched a few at a time with progress, results
 /// reach the screen in batches, and Cancel stops it with what was matched kept.
-@MainActor @Observable public final class MusicPlaylistImportSession {
+@MainActor public final class MusicPlaylistImportSession: ObservableObject {
     public enum Phase: Equatable { case idle, reading, matching, finished, failed(String) }
 
     public struct Item: Identifiable, Hashable, Sendable {
@@ -249,7 +249,7 @@ public actor MusicPlaylistMatcher {
     private let reader: MusicPlaylistReader
     private let matcher: MusicPlaylistMatcher
     /// Ended when the page goes away and the session with it: the task holds the session only weakly.
-    @ObservationIgnored nonisolated(unsafe) private var task: Task<Void, Never>?
+    nonisolated(unsafe) private var task: Task<Void, Never>?
     static let concurrency = 3
     static let flushInterval: Duration = .milliseconds(300)
 

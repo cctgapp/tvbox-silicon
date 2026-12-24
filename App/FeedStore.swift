@@ -8,7 +8,7 @@ import TVCore
 /// Memory stays small however many feeds are subscribed: the feeds list is light, the article list holds
 /// listing copies (no full text) of what the section shows and is let go when the section closes, and the
 /// reader reads one article's text when it opens. Reading and sorting happen off the main thread.
-@MainActor @Observable final class FeedStore {
+@MainActor final class FeedStore: ObservableObject {
     static let shared = FeedStore()
 
     /// The most articles the All Feeds list shows: the newest across every feed. A feed's own list shows all it keeps.
@@ -50,17 +50,17 @@ import TVCore
     func unreadCount(in feed: URL) -> Int { feeds.first { $0.address == feed }?.unread ?? 0 }
     func title(of feed: URL) -> String { titles[feed] ?? feed.host() ?? feed.absoluteString }
 
-    @ObservationIgnored private var titles: [URL: String] = [:]
+    private var titles: [URL: String] = [:]
     /// Which list `articles` holds (nil: the feeds in `shownAmong`), while `showing`.
-    @ObservationIgnored private var shownFeed: URL?
+    private var shownFeed: URL?
     /// The feeds the All Feeds list is narrowed to by the filter; nil is every feed.
-    @ObservationIgnored private var shownAmong: Set<URL>?
+    private var shownAmong: Set<URL>?
     /// The All Feeds list leaves off feeds out; the Off and Couldn't refresh filters name their feeds
     /// in `shownAmong` and show them as they are.
-    @ObservationIgnored private var shownExcludesOff = true
-    @ObservationIgnored private var showing = false
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
-    @ObservationIgnored private var articlesChanged = false
+    private var shownExcludesOff = true
+    private var showing = false
+    private var reloadTask: Task<Void, Never>?
+    private var articlesChanged = false
 
     private init() {
         let size = UserDefaults.standard.double(forKey: "feed.fontSize")
@@ -264,13 +264,13 @@ import TVCore
 }
 
 /// A search on the RSS page: the saved articles that match, then what the feeds' scripts find, page by page.
-@MainActor @Observable final class FeedSearch {
+@MainActor final class FeedSearch: ObservableObject {
     /// The words searched for; empty while nothing is.
     private(set) var words = ""
     private(set) var saved: [FeedArticle] = []
     private(set) var reading = false
     let browser = FeedBrowser()
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
 
     var busy: Bool { reading || browser.busy }
     var articles: [FeedArticle] { saved + browser.articles.filter { !savedIDs.contains($0.id) } }

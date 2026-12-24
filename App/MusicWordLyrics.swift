@@ -221,6 +221,7 @@ struct MusicLyricText: View {
     private func canvas(time: Double, active: Bool) -> some View {
         Canvas { context, _ in
             guard let drawing else { return }
+            #if !MACOS13
             let resolved = color.resolve(in: context.environment)
             let idle = dim?.resolve(in: context.environment).cgColor
             let sweep = highlight?.resolve(in: context.environment).cgColor
@@ -228,6 +229,7 @@ struct MusicLyricText: View {
                 drawing.draw(in: cg, time: time, active: active,
                              color: resolved.cgColor, dim: idle, sweep: sweep, reduceMotion: reduceMotion, floats: floats, sung: sung)
             }
+            #endif
         }
     }
 }

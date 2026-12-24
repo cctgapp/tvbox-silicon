@@ -50,7 +50,7 @@ struct DoubanSubjectEditor: View {
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.search).onSubmit(search)
                         .focused($fieldFocused)
-                        .onChange(of: input) { _, _ in match = nil; failed = false; lookupID = nil }
+                        .compatOnChange(of: input) { _, _ in match = nil; failed = false; lookupID = nil }
                 } footer: {
                     Text(L10n.text("Paste the link to the title's Douban page, or the number in it."))
                 }
@@ -92,7 +92,7 @@ struct DoubanSubjectEditor: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(L10n.text("Match Douban Title")).font(.headline)
             TextField(L10n.text("Douban link or ID"), text: $input)
-                .onChange(of: input) { _, _ in match = nil; failed = false; lookupID = nil }
+                .compatOnChange(of: input) { _, _ in match = nil; failed = false; lookupID = nil }
             if let match {
                 Text(match.title).font(.headline)
                 if let score = match.score { Text(score.caption).foregroundStyle(.secondary) }
@@ -221,7 +221,7 @@ struct CatalogRatings: View {
 
 /// A video page's TMDB details (`TMDBMatch`): what this device already knows shows at once; otherwise the lookup runs
 /// while the page is open and its steps show, since a title nobody opened before takes some seconds.
-@MainActor @Observable final class TMDBLookup {
+@MainActor final class TMDBLookup: ObservableObject {
     enum Phase: Equatable {
         case idle, looking, matched, ambiguous, notFound, failed, off
     }
@@ -232,7 +232,7 @@ struct CatalogRatings: View {
     /// Douban's score for the matched work.
     private(set) var douban: DoubanRating.Score?
     private var doubanFor: CatalogRatingTitle?
-    @ObservationIgnored private var doubanTask: Task<Void, Never>?
+    private var doubanTask: Task<Void, Never>?
     private(set) var answer: TMDBMatch.Answer?
     /// The viewer chose the work (or "none of these") for this video.
     private(set) var chosen = false
@@ -510,7 +510,7 @@ struct TMDBChoices: View {
                 .padding(.vertical, TMDBMetrics.focusRoom)
             }
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         .padding(14)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -601,7 +601,7 @@ struct TMDBPeopleRow: View {
                 .padding(.vertical, TMDBMetrics.focusRoom)
             }
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
     }
 
@@ -673,7 +673,7 @@ struct TMDBGenreRow: View {
                 .padding(.vertical, TMDBMetrics.focusRoom)
             }
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
     }
 
@@ -746,7 +746,7 @@ struct TMDBRelatedRow: View {
                 .padding(.vertical, TMDBMetrics.focusRoom)
             }
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
     }
 }

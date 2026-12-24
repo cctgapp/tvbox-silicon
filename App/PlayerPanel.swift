@@ -59,7 +59,7 @@ struct PlayerPanel: View {
     let close: () -> Void
     @State private var page: PlayerPanelPage?
 
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// This title's size, owned by the player (#8257).
     @Binding var videoFill: VideoFill
     @Binding var pictureAspect: PictureAspect
@@ -502,10 +502,10 @@ struct PlayerPanel: View {
         // the screen's side safe area (the Dynamic Island's strip) as the panel slides over that strip, so it changed its
         // width and laid out every row again each frame, and the tiles jumped between three and four across. With no
         // margin at all, a list draws its rows edge to edge, with square corners.
-        .contentMargins(.horizontal, docked ? 1 : Self.inset, for: .scrollContent)
+        .compatContentMargins(.horizontal, docked ? 1 : Self.inset, for: .scrollContent)
         .padding(.horizontal, docked ? Self.inset - 1 : 0)
-        .contentMargins(.top, 6, for: .scrollContent)
-        .contentMargins(.bottom, Self.inset, for: .scrollContent)
+        .compatContentMargins(.top, 6, for: .scrollContent)
+        .compatContentMargins(.bottom, Self.inset, for: .scrollContent)
     }
 }
 
@@ -725,7 +725,7 @@ struct PlayerFineSpeedSlider: View {
                 )
         }
         .foregroundStyle(.white)
-        .onChange(of: touching) { _, touching in if !touching { drag = nil } }
+        .compatOnChange(of: touching) { _, touching in if !touching { drag = nil } }
         .sensoryFeedback(.selection, trigger: shown)
         .animation(.snappy(duration: 0.15), value: shown)
         .accessibilityElement(children: .ignore)

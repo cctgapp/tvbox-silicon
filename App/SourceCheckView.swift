@@ -69,7 +69,7 @@ extension Store {
 /// source is listed again at the end of the Sources page and comes back from there (the owner's rule: nothing is
 /// hidden automatically).
 struct SourceCheckView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var confirmsHiding = false
     #if os(tvOS)
     @FocusState private var focusedSite: Site.ID?
@@ -115,7 +115,7 @@ struct SourceCheckView: View {
         #if os(tvOS)
         ScrollViewReader { proxy in
             page(check: check, failing: failing, shown: shown)
-                .onChange(of: shown.map(\.id)) { _, _ in
+                .compatOnChange(of: shown.map(\.id)) { _, _ in
                     guard focusAfterHide else { return }
                     focusAfterHide = false
                     // If everything is hidden or still being asked, leave the remaining controls reachable.

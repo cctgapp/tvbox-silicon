@@ -23,7 +23,7 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// The profiles on this device and the one open. The list itself lives in the main defaults; it is not synced.
-@MainActor @Observable public final class Profiles {
+@MainActor public final class Profiles: ObservableObject {
     public static let shared = Profiles()
     nonisolated static let listKey = "profiles.v1"
     nonisolated static let currentKey = "profiles.current"
@@ -33,10 +33,10 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     /// The main profile first, then the others in the order they were added.
     public private(set) var all: [Profile]
     public private(set) var currentID: String
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let root: URL
-    @ObservationIgnored private let suitePrefix: String
-    @ObservationIgnored private var suites: [String: UserDefaults] = [:]
+    private let defaults: UserDefaults
+    private let root: URL
+    private let suitePrefix: String
+    private var suites: [String: UserDefaults] = [:]
 
     public init(defaults: UserDefaults = .standard, root: URL? = nil, suitePrefix: String = "com.tvbox.yingxia.profile.") {
         self.defaults = defaults; self.suitePrefix = suitePrefix

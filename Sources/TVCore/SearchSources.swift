@@ -6,7 +6,7 @@ import Observation
 /// - `.except`: every source but the listed ones (a blacklist). A new source is searched.
 /// - `.only`: just the listed ones (a whitelist). A new source waits until it is ticked.
 /// Keys are subscription-qualified, as `HiddenSources`'s.
-@MainActor @Observable public final class SearchSources {
+@MainActor public final class SearchSources: ObservableObject {
     public enum Mode: String, Sendable, CaseIterable, Codable { case except, only }
 
     public private(set) var mode: Mode
@@ -18,7 +18,7 @@ import Observation
     public private(set) var revision = 0
     private let defaults: UserDefaults
     /// Called after the viewer changes it (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private static let keysKey = "searchSources.keys.v1"
     private static let modeKey = "searchSources.mode.v1"
     private static let groupsKey = "searchSources.groups.v1"

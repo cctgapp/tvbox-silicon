@@ -9,7 +9,7 @@ import UIKit
 /// The assistant as the app shows it (Docs/agent.md): the conversation, built from the viewer's connection, the app's
 /// tools and a system prompt that carries what is on screen; and whether its panel (or Apple TV's page) is open.
 /// One for the app, in the environment from the App root.
-@MainActor @Observable final class AssistantController {
+@MainActor final class AssistantController: ObservableObject {
     /// The panel (iPhone, iPad, Mac) or page (Apple TV) is open.
     var isOpen = false {
         didSet { if isOpen { hasOpened = true; prepare() } }
@@ -30,9 +30,9 @@ import UIKit
     private(set) var conversation: AgentConversation?
     /// Why there is no conversation: nothing set up yet, or the connection's client couldn't be made.
     private(set) var setupProblem: String?
-    @ObservationIgnored private weak var store: Store?
+    private weak var store: Store?
     /// The connection the conversation was built for, so a change in Settings builds it again.
-    @ObservationIgnored private var builtFor: AgentConnection?
+    private var builtFor: AgentConnection?
     #if DEBUG
     /// `-qaAssistant demo` and friends: a made-up conversation for screenshots.
     var demo: AssistantDemo?
@@ -40,7 +40,7 @@ import UIKit
 
     /// The model the conversation uses: the one picked in Settings, else the connection's first.
     private(set) var model = ""
-    @ObservationIgnored private var client: (any AgentModelClient)?
+    private var client: (any AgentModelClient)?
 
     init() {
         #if DEBUG
@@ -60,7 +60,7 @@ import UIKit
         #endif
     }
     #if DEBUG && (os(macOS) || os(tvOS))
-    @ObservationIgnored private var opensAtLaunch = false
+    private var opensAtLaunch = false
     #endif
 
     /// Called from the root view: the tools reach the app through the store.
@@ -126,7 +126,7 @@ import UIKit
         if toolContext?.store !== store { toolContext = AgentToolContext(store: store) }
         return AppAgentTools.all(toolContext ?? AgentToolContext(store: store))
     }
-    @ObservationIgnored private var toolContext: AgentToolContext?
+    private var toolContext: AgentToolContext?
 
     /// No model picked in Settings: the preset's own model when the server lists it, else the server's first.
     private func resolveModel() async {

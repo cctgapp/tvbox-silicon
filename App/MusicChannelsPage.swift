@@ -7,7 +7,7 @@ import TVCore
 /// channel's page, with its catalogs, key, credit and the subscription's notes about it. The switches and keys are the
 /// ones Music Settings had: `musicDisabledProviders` and the Keychain's channel keys, unchanged.
 struct MusicChannelsSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if !os(tvOS)
     @Environment(\.openRoute) private var openRoute
     #endif
@@ -98,7 +98,7 @@ struct MusicChannelsSection: View {
 /// A channel's page: what it is, the catalogs it plays from, its switch, its key, and what its makers ask (credit, limits).
 struct MusicChannelDetail: View {
     let channel: CloudMusic.Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let music = store.music

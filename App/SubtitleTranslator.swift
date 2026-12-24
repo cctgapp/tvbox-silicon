@@ -75,16 +75,16 @@ struct OnDeviceSubtitleTranslator: SubtitleTranslating {
 /// The repackager's requests, in order, for the session the player's view holds (`subtitleTranslation()`). A session
 /// translates one pair of languages, so a request in another pair starts a new one once this one has nothing left.
 @available(iOS 18.0, macOS 15.0, *)
-@MainActor @Observable final class SubtitleTranslationQueue {
+@MainActor final class SubtitleTranslationQueue: ObservableObject {
     static let shared = SubtitleTranslationQueue()
     /// The pair the view's session translates; nil until the first request.
     private(set) var configuration: TranslationSession.Configuration?
-    @ObservationIgnored private var jobs: [Job] = []
-    @ObservationIgnored private var wake: CheckedContinuation<Void, Never>?
-    @ObservationIgnored private var serving = false
+    private var jobs: [Job] = []
+    private var wake: CheckedContinuation<Void, Never>?
+    private var serving = false
     /// Pairs that failed lately (a language download declined, say), with when: their requests fail at once for a
     /// while instead of asking again for every segment.
-    @ObservationIgnored private var failed: [String: Date] = [:]
+    private var failed: [String: Date] = [:]
     private static let pause: TimeInterval = 120
 
     private struct Job: Sendable {
@@ -198,15 +198,15 @@ private struct SubtitleTranslationHost: ViewModifier {
 /// subtitle lines (`SubtitleTranslationMemory`), so the page opened again shows them at once and asks nothing.
 /// Offered only where the device translates (iPhone and iPad from iOS 18, Mac from macOS 15; not Apple TV), and only
 /// for words in another language than the app's.
-@MainActor @Observable final class DetailTranslation {
+@MainActor final class DetailTranslation: ObservableObject {
     enum Phase: Equatable { case original, translating, translated, failed(String) }
     private(set) var phase: Phase = .original
     /// What the page shows instead of each original, once translated.
     private var translations: [String: String] = [:]
-    @ObservationIgnored private var originals: [String] = []
-    @ObservationIgnored private var translator: LiveSubtitleTranslator?
+    private var originals: [String] = []
+    private var translator: LiveSubtitleTranslator?
     /// The last words `offers` read, and what it found: the page asks while it draws.
-    @ObservationIgnored private var offered: (texts: [String], offers: Bool)?
+    private var offered: (texts: [String], offers: Bool)?
 
     /// Whether Translate is offered for these words: the device translates, and they aren't in the app's language.
     func offers(_ texts: [String]) -> Bool {

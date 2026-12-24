@@ -6,7 +6,7 @@ import TVCore
 
 /// Like or Unlike on an artist's page, beside Play and Shuffle.
 struct MusicArtistLikeButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let name: String
     /// Their picture from the catalog, kept for Liked Artists.
     var artwork: URL?
@@ -19,7 +19,7 @@ struct MusicArtistLikeButton: View {
             Label(L10n.text(on ? "Unlike" : "Like"), systemImage: on ? "heart.fill" : "heart")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(on ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.primary))
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .help(L10n.text(on ? "Unlike" : "Like"))
         .accessibilityLabel(on ? L10n.text("Remove %@ from favorites", name) : L10n.text("Add %@ to favorites", name))
@@ -56,7 +56,7 @@ struct MusicLikedArtistsLink: View {
 
 /// The artists liked from their pages, newest first. Each opens their songs; Unlike from the row's heart or menu.
 struct MusicLikedArtistsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("Liked Artists") }
 
@@ -82,7 +82,7 @@ struct MusicLikedArtistsView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -92,7 +92,7 @@ struct MusicLikedArtistsView: View {
 }
 
 private struct MusicLikedArtistRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let artist: MusicLikedArtist
 
     var body: some View {

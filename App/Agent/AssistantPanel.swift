@@ -34,7 +34,7 @@ enum AssistantMetrics {
 /// full-height panel, the iPad's and Mac's trailing panel; Apple TV lays the same pieces out as a page
 /// (`AssistantTVPage`).
 struct AssistantPanel: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     /// A close button in the header (iPhone, iPad, Mac).
     var closes = true
     #if os(macOS)
@@ -42,7 +42,7 @@ struct AssistantPanel: View {
     @State private var width: CGFloat = 380
     #endif
     var body: some View {
-        @Bindable var assistant = assistant
+        @ObservedObject var assistant = assistant
         VStack(spacing: 0) {
             #if !os(macOS)
             AssistantHeader(closes: closes)
@@ -119,7 +119,7 @@ struct AssistantPanel: View {
 
 /// Export Conversation, Clear Conversation, and Assistant Settings.
 private struct AssistantMoreMenu<Icon: View>: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @ViewBuilder let icon: () -> Icon
     var body: some View {
         Menu {
@@ -138,7 +138,7 @@ private struct AssistantMoreMenu<Icon: View>: View {
 }
 
 private struct AssistantHeader: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     let closes: Bool
     var body: some View {
         HStack(spacing: 10) {
@@ -197,7 +197,7 @@ private enum TranscriptItem: Identifiable {
 }
 
 struct AssistantTranscript: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     private static let bottom = "assistant.bottom"
 
     private var items: [TranscriptItem] {
@@ -276,15 +276,17 @@ struct AssistantTranscript: View {
                 .glassRowInsets()
                 #endif
             }
+#if !MACOS13
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+#endif
             #if os(tvOS)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             #endif
-            .onChange(of: assistant.messages.count) { scrollDown(proxy) }
-            .onChange(of: assistant.streamingText.count / 40) { scrollDown(proxy, animated: false) }
-            .onChange(of: assistant.pendingConfirmation?.id) { scrollDown(proxy) }
-            .onChange(of: assistant.failure != nil) { scrollDown(proxy) }
+            .compatOnChange(of: assistant.messages.count) { scrollDown(proxy) }
+            .compatOnChange(of: assistant.streamingText.count / 40) { scrollDown(proxy, animated: false) }
+            .compatOnChange(of: assistant.pendingConfirmation?.id) { scrollDown(proxy) }
+            .compatOnChange(of: assistant.failure != nil) { scrollDown(proxy) }
         }
     }
 
@@ -401,7 +403,9 @@ private struct AssistantBlockView: View {
             // A soft caret after the last word while the answer arrives; steady with Reduce Motion.
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let on = reduceMotion || Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
+#if !MACOS13
                 words + Text(" ▍").foregroundStyle(Brand.cyan.opacity(on ? 0.8 : 0.2))
+#endif
             }
         } else {
             words
@@ -575,7 +579,7 @@ struct AssistantToolRow: View {
 private struct AssistantCardRow: View {
     let callID: String
     let cards: [AgentCard]
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             strip
@@ -591,8 +595,8 @@ private struct AssistantCardRow: View {
         #if os(tvOS)
         ScrollView(.horizontal) { covers }
             .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, AssistantMetrics.gutter, for: .scrollContent)
-            .scrollClipDisabled()
+            .compatContentMargins(.horizontal, AssistantMetrics.gutter, for: .scrollContent)
+            .compatScrollClipDisabled()
             .padding(.horizontal, -AssistantMetrics.gutter)
         #else
         // A mouse wheel can't scroll sideways: on the Mac the strip can also be dragged, and has arrows at its ends
@@ -619,7 +623,7 @@ private struct AssistantCardRow: View {
 private struct AssistantVideoCard: View {
     let card: AgentCard
     let key: String
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     /// On the Mac the cover under the pointer gets the mouse-up that ends a drag of the row, which must not play it.
     @Environment(\.stripDrag) private var drag
     private var starting: Bool { assistant.startingCard == key }
@@ -688,7 +692,7 @@ private struct AssistantVideoCard: View {
 
 /// The assistant wants to change something: what, and the viewer's yes or no.
 private struct AssistantConfirmationCard: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     let confirmation: AgentConfirmation
     private var destructive: Bool { confirmation.effect == .destructive }
     /// A diff (a script's change) shows in monospace; a one-line note ("Now: 1×") is plain words under the question.
@@ -802,7 +806,7 @@ private struct AssistantDiff: View {
 
 /// Why the last answer didn't come, and what to do about it.
 private struct AssistantFailureBanner: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @Environment(\.openURL) private var openURL
     let failure: AgentFailure
     static let usage = URL(string: "https://chatgpt.com/settings/usage")!
@@ -863,7 +867,7 @@ private struct AssistantFailureBanner: View {
 
 /// Before the first message: what the assistant can do, and a few things to ask.
 struct AssistantEmptyState: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     static var suggestions: [String] {
         [L10n.text("Find the playback speed setting"), L10n.text("Search 庆余年"), L10n.text("What's playing?"), L10n.text("Fix my Python source")]
     }
@@ -899,8 +903,10 @@ struct AssistantEmptyState: View {
             .padding(.vertical, 40)
             .frame(maxWidth: .infinity)
         }
+#if !MACOS13
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(.center)
+#endif
     }
     private var titleFont: Font {
         #if os(tvOS)
@@ -913,7 +919,7 @@ struct AssistantEmptyState: View {
 
 /// On but not connected: where to set it up.
 private struct AssistantSetupState: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     var body: some View {
         VStack(spacing: AssistantMetrics.spacing) {
             AssistantBadge()
@@ -951,13 +957,13 @@ struct AssistantBadge: View {
 // MARK: Composer
 
 struct AssistantComposer: View {
-    @Environment(AssistantController.self) private var assistant
+    @EnvironmentObject private var assistant: AssistantController
     @FocusState private var focused: Bool
     #if os(iOS)
     @State private var dictation = AssistantDictation()
     #endif
     var body: some View {
-        @Bindable var assistant = assistant
+        @ObservedObject var assistant = assistant
         let canSend = !assistant.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 6) {
         #if os(iOS)
@@ -1024,7 +1030,7 @@ struct AssistantComposer: View {
                 try? await Task.sleep(for: .milliseconds(300))
                 focused = true
             }
-            .onChange(of: assistant.composerFocus) { focused = true }
+            .compatOnChange(of: assistant.composerFocus) { focused = true }
             .accessibilityIdentifier("assistant.field")
         #else
         TextField(L10n.text("Ask the assistant"), text: text, axis: .vertical)
@@ -1050,7 +1056,7 @@ struct AssistantComposer: View {
         let listening = dictation.state != .idle
         return Image(systemName: listening ? "waveform" : "mic.fill")
             .font(.system(size: 16, weight: .semibold))
-            .symbolEffect(.variableColor.iterative, isActive: dictation.state == .listening)
+            .compatVariableColorSymbolEffect(isActive: true)
             .foregroundStyle(listening ? Color.white : Color.primary)
             .frame(width: 38, height: 38)
             .background(Circle().fill(listening ? Color.red : Color.primary.opacity(0.1)))

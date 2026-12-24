@@ -29,7 +29,7 @@ struct NovelDetailView: View {
     #endif
     @State private var heroCover: CGImage?
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     #if os(macOS)
     @State private var macPastHero = false
     #endif
@@ -61,13 +61,13 @@ struct NovelDetailView: View {
             // Listening starts here and Now Playing minimizes back to this page (#9132).
             .musicPlayerInset()
             // The reader changed the source (#1450): the page follows, so Continue opens the copy the place belongs to.
-            .onChange(of: entry?.book.id) { _, _ in
+            .compatOnChange(of: entry?.book.id) { _, _ in
                 guard let saved = entry?.book, saved.sourceKey != book.sourceKey else { return }
                 if !alternatives.contains(where: { $0.id == book.id }) { alternatives.insert(book, at: 0) }
                 book = saved; details = nil; chapters = []; heroCover = nil
             }
             #if os(macOS)
-            .onChange(of: reading?.id) { _, _ in
+            .compatOnChange(of: reading?.id) { _, _ in
                 if let reading { openRoute?(Route { AnyView(NovelReaderView(reading: reading)) }); self.reading = nil }
             }
             #else
@@ -365,7 +365,7 @@ struct NovelDetailView: View {
                 Button { withAnimation(.smooth) { toggleShelf() } } label: {
                     Image(systemName: shelved ? "books.vertical.fill" : "plus").font(.system(size: 20))
                         .foregroundStyle(shelved ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.white))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .frame(width: 54, height: 54).glassSurface(.regular, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -505,7 +505,7 @@ struct NovelDetailView: View {
             }
             .padding(.bottom, 60)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .animation(.smooth(duration: 0.3), value: chapters.isEmpty)
@@ -601,7 +601,7 @@ struct NovelTOCView: View {
     @State private var store = NovelStore.shared
     @State private var reading: NovelReading?
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
 
     private var last: Int? { store.shelfBook(book).flatMap { $0.started ? $0.chapterIndex : nil } }
 
@@ -610,7 +610,7 @@ struct NovelTOCView: View {
             .background { Backdrop() }
             .screenTitle(L10n.text("Contents"))
             #if os(macOS)
-            .onChange(of: reading?.id) { _, _ in
+            .compatOnChange(of: reading?.id) { _, _ in
                 if let reading { openRoute?(Route { AnyView(NovelReaderView(reading: reading)) }); self.reading = nil }
             }
             #else

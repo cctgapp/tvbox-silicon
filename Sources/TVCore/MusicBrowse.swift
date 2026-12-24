@@ -69,7 +69,7 @@ public enum MusicBrowse {
 /// The shelves, fetched when the Music page first shows with nothing searched and kept for the session.
 /// A catalog that failed is asked again the next time the page shows; all of them after a few hours,
 /// since charts change daily. Each catalog's shelves show as soon as it answers.
-@MainActor @Observable public final class MusicBrowseModel {
+@MainActor public final class MusicBrowseModel: ObservableObject {
     public private(set) var sections: [MusicBrowseSection] = []
     public private(set) var loading = false
     /// A load has finished at least once: empty sections then mean the source has no lists, not

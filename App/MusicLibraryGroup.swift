@@ -151,7 +151,7 @@ struct MusicLibraryShelf: View {
                 }
                 .padding(.vertical, 24)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         .focusSection()
     }
@@ -326,8 +326,10 @@ private struct MusicLibraryChip: View {
             .font(.subheadline)
             .lineLimit(1)
             .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 6)
+#if !MACOS13
             .background(.fill.tertiary, in: Capsule())
             .contentShape(Capsule())
+#endif
         }
         .buttonStyle(LiftButtonStyle())
         .accessibilityElement(children: .ignore)
@@ -362,8 +364,10 @@ private struct MusicLibraryTile: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: Metrics.tileHeight, maxHeight: Metrics.tileHeight, alignment: .topLeading)
+#if !MACOS13
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
+#endif
         }
         .buttonStyle(LiftButtonStyle())
         .accessibilityElement(children: .combine)

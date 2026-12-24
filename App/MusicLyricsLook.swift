@@ -85,17 +85,21 @@ extension Color {
 extension MusicLyricsColor {
     /// The colour a colour well picked, in sRGB.
     init?(_ color: Color) {
+        #if MACOS13
+        return nil
+        #else
         let resolved = color.resolve(in: EnvironmentValues())
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let converted = resolved.cgColor.converted(to: space, intent: .defaultIntent, options: nil),
               let parts = converted.components, parts.count >= 3 else { return nil }
         self.init(red: Double(parts[0]), green: Double(parts[1]), blue: Double(parts[2]), alpha: Double(converted.alpha))
+        #endif
     }
 }
 
 /// The listener's lyrics options, read by every lyrics view: one copy, so a change in Music Settings shows at once in
 /// whatever is on screen, including the preview beside it. Saved as it changes.
-@MainActor @Observable final class MusicLyricsLook {
+@MainActor final class MusicLyricsLook: ObservableObject {
     static let shared = MusicLyricsLook()
 
     var appearance: MusicLyricsAppearance {

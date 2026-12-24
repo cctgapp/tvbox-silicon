@@ -10,7 +10,7 @@ import UIKit
 /// this covers the TVs most homes have. The TV fetches the video itself: straight from the source when the address
 /// needs nothing else, otherwise through `CastRelay` on this device. While the TV plays, the player here stays paused
 /// and its panel drives the TV.
-@MainActor @Observable final class CastController {
+@MainActor final class CastController: ObservableObject {
     static let shared = CastController()
 
     /// The renderers the last search found.
@@ -18,8 +18,8 @@ import UIKit
     private(set) var searching = false
     /// iOS without Apple's multicast entitlement: only TVs that answer a unicast search show up.
     private(set) var multicastBlocked = false
-    @ObservationIgnored private var searchedAt: Date?
-    @ObservationIgnored private var search: Task<Void, Never>?
+    private var searchedAt: Date?
+    private var search: Task<Void, Never>?
 
     /// The TV playing what was sent, while a player here drives it.
     private(set) var device: DLNADevice?
@@ -30,18 +30,18 @@ import UIKit
     private(set) var relayed = false
     private(set) var volume: Int?
     var failure: String?
-    @ObservationIgnored private var poll: Task<Void, Never>?
-    @ObservationIgnored private var cleanup: Task<Void, Never>?
-    @ObservationIgnored private var loading: Task<Void, Error>?
-    @ObservationIgnored private var controls: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var loadingTarget: DLNADevice?
-    @ObservationIgnored private var operation = UUID()
+    private var poll: Task<Void, Never>?
+    private var cleanup: Task<Void, Never>?
+    private var loading: Task<Void, Error>?
+    private var controls: [UUID: Task<Void, Never>] = [:]
+    private var loadingTarget: DLNADevice?
+    private var operation = UUID()
     /// A seek just sent: the TV's old position isn't shown meanwhile, so the bar doesn't jump back.
-    @ObservationIgnored private var heldUntil = Date.distantPast
+    private var heldUntil = Date.distantPast
     #if os(iOS)
-    @ObservationIgnored private var idleBefore: Bool?
+    private var idleBefore: Bool?
     /// Keeps a relayed cast going while Yingxia is in the background (#5770): only then, and only while relayed.
-    @ObservationIgnored private let keepAlive = CastKeepAlive()
+    private let keepAlive = CastKeepAlive()
     #endif
 
     /// Looks for TVs when the player opens: a few packets, at most every ten minutes unless asked again.

@@ -179,9 +179,11 @@ struct FestivalScenery: View {
     var body: some View {
         let time = Float(frame.time), index = style.shaderIndex, tilt = frame.tilt
         ZStack {
+#if !MACOS13
             Rectangle().visualEffect { content, proxy in
                 content.colorEffect(ShaderLibrary.festivalSky(.float2(proxy.size), .float(time), .float(index), .float2(tilt)))
             }
+#endif
             Canvas { context, size in
                 FestivalTrimmings(style: style, size: size, scale: unit).draw(in: context, frame: frame, ornaments: ornaments, room: room)
             }
@@ -203,9 +205,11 @@ struct FestivalMetalText: View {
             .font(.system(size: size, weight: .heavy, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(.white)
+#if !MACOS13
             .visualEffect { content, proxy in
                 content.colorEffect(ShaderLibrary.festivalFoil(.float2(proxy.size), .float(light), .float(index)))
             }
+#endif
             // Pressed into the card, with a warm glow around it.
             .shadow(color: .black.opacity(0.6), radius: 0.5, y: 1.2)
             .shadow(color: glow.opacity(0.4), radius: size * 0.35)
@@ -229,10 +233,12 @@ struct FestivalWeather: View {
             let _ = motion.step(to: timeline.date)
             let time = Float(motion.time), drift = motion.drift, index = style.shaderIndex
             let first = Float(layers.lowerBound), last = Float(layers.upperBound), dark: Float = scheme == .dark ? 1 : 0
+#if !MACOS13
             Rectangle().visualEffect { content, proxy in
                 content.colorEffect(ShaderLibrary.festivalWeather(.float2(proxy.size), .float(time), .float2(drift), .float(first),
                                                                   .float(last), .float(index), .float(dark)))
             }
+#endif
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

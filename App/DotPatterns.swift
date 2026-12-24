@@ -422,13 +422,15 @@ struct BreathingField: View {
                 // A still pattern with Reduce Motion: a moment in, where every pattern has something to show.
                 let time = reduceMotion ? 2.4 : Float(clockTime + context.date.timeIntervalSince(clock) * tuning.breathing)
                 Rectangle()
+#if !MACOS13
                     .colorEffect(grid.dots(grid.levels(pattern, time: time), pixel: pixel, foot: false,
                                            dotSize: Float(tuning.dotSize), glow: Float(tuning.dotGlow)))
+#endif
                     .frame(width: box.width, height: box.height)
                     .scaleEffect(shrink, anchor: .topLeading)
             }
         }
-        .onChange(of: tuning.breathing) { old, _ in
+        .compatOnChange(of: tuning.breathing) { old, _ in
             let now = Date()
             clockTime += now.timeIntervalSince(clock) * old
             clock = now
@@ -453,12 +455,14 @@ struct DotLeave: ViewModifier {
         let eased = Float(HeroCoverLook.ease(progress)), kind = Float(reveal.index)
         let seconds = Float(progress * duration), on = progress > 0 && DotShaders.supported
         let pitch = Float(tuning.pitch), noise = Float(tuning.noiseScale)
+#if !MACOS13
         return content.visualEffect { view, proxy in
             let frame = Float(DotTuning.frameScale(proxy.size.width))
             return view.layerEffect(ShaderLibrary.dotLeave(.float2(proxy.size), .float(eased), .float(kind), .float(seconds),
                                                            .float(pitch * frame), .float(noise * frame)),
                                     maxSampleOffset: .zero, isEnabled: on)
         }
+#endif
     }
 
     static func seconds(_ pattern: DotPattern) -> TimeInterval {
@@ -504,7 +508,7 @@ struct PlaybackWaitLayer<Start: View, Stall: View>: View {
             }
             if let waiting, !waiting.starting { stall(waiting).transition(.opacity) }
         }
-        .onChange(of: starting, initial: true) { _, now in
+        .compatOnChange(of: starting, initial: true) { _, now in
             if now {
                 kept = waiting
                 leftAt = nil

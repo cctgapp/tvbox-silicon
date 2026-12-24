@@ -4,7 +4,7 @@ import Observation
 /// Music search across the catalogs, for songs, albums or playlists. Typing waits 350 ms before
 /// searching; each catalog answers on its own, and results show as they arrive, merged and
 /// ranked. A newer query cancels the older one, and a late answer never replaces newer results.
-@MainActor @Observable public final class MusicSearchModel {
+@MainActor public final class MusicSearchModel: ObservableObject {
     public private(set) var query = ""
     public private(set) var kind: MusicSearchKind = .songs
     /// Narrows what shows, and stays on for the next query until changed (#649).
@@ -13,8 +13,8 @@ import Observation
     public private(set) var results: [MusicTrack] = []
     public private(set) var collections: [MusicCollection] = []
     /// Everything the catalogs answered, before the filter.
-    @ObservationIgnored private var allResults: [MusicTrack] = [] { didSet { results = allResults.filter(filter.admits) } }
-    @ObservationIgnored private var allCollections: [MusicCollection] = [] { didSet { collections = allCollections.filter(filter.admits) } }
+    private var allResults: [MusicTrack] = [] { didSet { results = allResults.filter(filter.admits) } }
+    private var allCollections: [MusicCollection] = [] { didSet { collections = allCollections.filter(filter.admits) } }
     public private(set) var busy = false
     /// Why a catalog failed this time, by catalog. One failing catalog is not a failed search.
     public private(set) var failures: [MusicPlatform: MusicProviderError] = [:]

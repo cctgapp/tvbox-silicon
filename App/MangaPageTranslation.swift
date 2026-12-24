@@ -10,7 +10,7 @@ import Vision
 /// tapped; while it is on, the page being read goes first and the next few are read and translated ahead
 /// (`MangaTranslationPlan`), so a page turned to is already done. What a page said is kept in memory for the sitting,
 /// so turning back to it shows the translation at once.
-@MainActor @Observable final class MangaPageTranslation {
+@MainActor final class MangaPageTranslation: ObservableObject {
     typealias Spot = MangaTranslationPlan.Spot
 
     /// One recognised line and where it sits on the page, in fractions of the page as shown, from its top left.
@@ -34,31 +34,31 @@ import Vision
     private var pages: [String: [Block]] = [:]
     /// Pages that failed, by key, with why: shown while they are on screen, and retried when translation is turned on
     /// again instead of spinning on "Translating…" for good.
-    @ObservationIgnored private var failures: [String: String] = [:]
+    private var failures: [String: String] = [:]
     /// Pages whose every line has been through the engine.
-    @ObservationIgnored private var complete: Set<String> = []
+    private var complete: Set<String> = []
     /// Where each page part is in the comic, by key.
-    @ObservationIgnored private var spots: [String: Spot] = [:]
+    private var spots: [String: Spot] = [:]
     /// Page parts on screen now, and their pictures until they have been read.
-    @ObservationIgnored private var onScreen: [String: Spot] = [:]
-    @ObservationIgnored private var pictures: [String: CGImage] = [:]
+    private var onScreen: [String: Spot] = [:]
+    private var pictures: [String: CGImage] = [:]
     /// Pages fetched to be read ahead, by `preparedKey`: the parts each turned out to have (both halves of a spread the
     /// paged reader splits, or the whole page); empty when it couldn't be fetched.
-    @ObservationIgnored private var prepared: [String: [String]] = [:]
+    private var prepared: [String: [String]] = [:]
     /// The page being read now (one at a time: Vision takes the memory of a page, and the next is read while this one
     /// is translated).
-    @ObservationIgnored private var reading: (spot: Spot, task: Task<Void, Never>)?
+    private var reading: (spot: Spot, task: Task<Void, Never>)?
     /// Page parts whose picture is being read now, so turning translation off and on again does not read the same
     /// page twice side by side while the cancelled read is still stopping.
-    @ObservationIgnored private var readingKeys: Set<String> = []
+    private var readingKeys: Set<String> = []
     /// Lines waiting for a request, by key: ranges of the page's blocks.
-    @ObservationIgnored private var waiting: [String: [Range<Int>]] = [:]
-    @ObservationIgnored private var jobs: [Job] = []
+    private var waiting: [String: [Range<Int>]] = [:]
+    private var jobs: [Job] = []
     /// When each page was read, for the log's waiting times.
-    @ObservationIgnored private var readAt: [String: Date] = [:]
+    private var readAt: [String: Date] = [:]
     /// The assistant's client and model, made once for the sitting: each page used to list the models again first.
-    @ObservationIgnored private var connection: Task<LiveSubtitleTranslator.Connection, Error>?
-    @ObservationIgnored weak var reader: MangaReaderModel?
+    private var connection: Task<LiveSubtitleTranslator.Connection, Error>?
+    weak var reader: MangaReaderModel?
 
     /// One request: some of a page's lines, through a translator of their own.
     private final class Job {

@@ -68,9 +68,11 @@ struct MusicFloatingLyricsContent: Equatable {
     }
 
     private func observe() {
+#if !MACOS13
         withObservationTracking { _ = state } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update(); self?.observe() }
         }
+#endif
         update()
     }
 
@@ -115,7 +117,7 @@ struct MusicFloatingLyricsContent: Equatable {
         panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
         panel.title = L10n.text("Floating Lyrics")
-        let host = NSHostingView(rootView: MusicFloatingLyricsView().environment(store))
+        let host = NSHostingView(rootView: MusicFloatingLyricsView().environmentObject(store))
         host.frame = NSRect(origin: .zero, size: Self.size)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
@@ -149,7 +151,7 @@ struct MusicFloatingLyricsContent: Equatable {
 /// Floating Lyrics on and off, and Lock, for the song's menu and the Window menu.
 struct MusicFloatingLyricsMenuItems: View {
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
+        @ObservedObject var look = MusicLyricsLook.shared
         Toggle(L10n.text("Floating Lyrics"), isOn: $look.floating.enabled)
         if look.floating.enabled {
             Toggle(L10n.text("Lock Floating Lyrics"), isOn: $look.floating.locked)
@@ -160,7 +162,7 @@ struct MusicFloatingLyricsMenuItems: View {
 /// The floating window's lines: large, centred, with a dark outline so they read over any window; the line being sung
 /// lights word by word when its lyrics are timed that way.
 struct MusicFloatingLyricsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovering = false
 
     var body: some View {

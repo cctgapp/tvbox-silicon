@@ -2,7 +2,7 @@ import SwiftUI
 import TVCore
 
 /// The Novels section's state: subscribed Legado book source lists, the bookshelf and the reader's settings.
-@MainActor @Observable final class NovelStore {
+@MainActor final class NovelStore: ObservableObject {
     static let shared = NovelStore()
 
     private(set) var lists: [NovelSourceList] = NovelSources.shared.lists
@@ -110,7 +110,7 @@ import TVCore
     var longPressReadAloud: Bool { didSet { UserDefaults.standard.set(longPressReadAloud, forKey: "novel.longPressReadAloud") } }
     /// The picture behind the page, decoded off the main thread when the reader first opens; nil when none is set.
     private(set) var backgroundImage: CGImage?
-    @ObservationIgnored private var backgroundLoaded = false
+    private var backgroundLoaded = false
 
     static let lineHeightRange: ClosedRange<Double> = 1.3...2.4
     static let autoAdvanceRange: ClosedRange<Double> = 2...20
@@ -280,7 +280,7 @@ import TVCore
     /// The groups of the searchable sources, biggest first.
     private(set) var searchGroups: [(name: String, count: Int)] = []
     private(set) var currentExplore: NovelSource?
-    @ObservationIgnored private var names: [String: String] = [:]
+    private var names: [String: String] = [:]
     func name(of key: String) -> String {
         if key == NovelLibrary.localSourceKey { return L10n.text("Local Files") }
         return names[key] ?? URL(string: key)?.host() ?? key
@@ -372,7 +372,7 @@ import TVCore
     func isOnShelf(_ book: NovelBook) -> Bool { shelfBook(book) != nil }
     /// Books the details page's shelf button took off in this session, by id: adding one back restores its place and
     /// bookmarks. One Select on On Bookshelf took a started book off, and the next put it back as unread (QA, 12-22).
-    @ObservationIgnored private var takenOff: [String: NovelLibrary.ShelfBook] = [:]
+    private var takenOff: [String: NovelLibrary.ShelfBook] = [:]
     func toggleShelf(_ book: NovelBook, count: Int) {
         if let entry = shelfBook(book) {
             shelf.removeAll { $0.id == entry.id }
@@ -415,7 +415,7 @@ import TVCore
     }
 
     // The check belongs to the shelf, so opening the full grid does not cancel the remaining books.
-    @ObservationIgnored private lazy var checks = NovelShelfChecks { [weak self] book, chapters in
+    private lazy var checks = NovelShelfChecks { [weak self] book, chapters in
         self?.syncChapters(chapters, for: book)
     }
 
@@ -839,7 +839,7 @@ struct NovelShelfBookLink: View {
     @State private var cover = CoverZoom()
     @Environment(\.openedCover) private var openedCover
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
 
     var body: some View {
         Button { Task { await open() } } label: {
@@ -949,7 +949,7 @@ struct NovelShelfRow<Item: Identifiable, Content: View>: View {
                 }
                 .padding(.horizontal, DiscoverLayout.gutter)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         #endif
     }

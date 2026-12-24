@@ -5,7 +5,7 @@ import Observation
 /// search, asked of the script page by page as the list scrolls. A site can have millions of articles, so there is no
 /// end but the script's own, and nothing here is saved: lists hold titles and short summaries, and `FeedLibrary` keeps
 /// only the texts of the articles listed last.
-@MainActor @Observable public final class FeedBrowser {
+@MainActor public final class FeedBrowser: ObservableObject {
     public enum Request: Hashable, Sendable {
         /// The feed itself: its saved articles are page 1, and older pages follow them.
         case latest
@@ -41,11 +41,11 @@ import Observation
     /// The most pages one scroll to the end asks a script for while they bring nothing new.
     private static let pagesPerScroll = 25
 
-    @ObservationIgnored private let library: FeedLibrary
-    @ObservationIgnored private let fetch: Fetch
+    private let library: FeedLibrary
+    private let fetch: Fetch
     private var lanes: [Lane] = []
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var pending: Task<[Answer], Never>?
+    private var generation = 0
+    private var pending: Task<[Answer], Never>?
 
     public convenience init() {
         self.init(library: .shared) { try await FeedScript.page($0, of: $1, page: $2, http: HTTPClient()) }

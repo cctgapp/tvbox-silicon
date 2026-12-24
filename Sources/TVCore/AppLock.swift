@@ -193,7 +193,7 @@ public final class MemoryAppPasscodeStore: AppPasscodeStore, @unchecked Sendable
 }
 
 /// What is locked, and the one passcode that opens it all. Kept in the main defaults (not a profile's) and never synced.
-@MainActor @Observable public final class AppLockSettings {
+@MainActor public final class AppLockSettings: ObservableObject {
     public static let shared = AppLockSettings()
     nonisolated static let enabledKey = "appLock.enabled"
     nonisolated static let delayKey = "appLock.delay"
@@ -211,9 +211,9 @@ public final class MemoryAppPasscodeStore: AppPasscodeStore, @unchecked Sendable
     /// The passcode's number of digits; nil while there is none.
     public private(set) var passcodeLength: Int?
     public private(set) var attempts: PasscodeAttempts
-    @ObservationIgnored private var passcode: AppPasscode?
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let store: AppPasscodeStore
+    private var passcode: AppPasscode?
+    private let defaults: UserDefaults
+    private let store: AppPasscodeStore
 
     public init(defaults: UserDefaults = .standard, store: AppPasscodeStore = KeychainAppPasscodeStore()) {
         self.defaults = defaults; self.store = store

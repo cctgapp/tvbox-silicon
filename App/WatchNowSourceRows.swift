@@ -39,16 +39,16 @@ extension Store {
 
 /// Each added source's home, kept for the app's life as category rows are (`WatchNowRows`): older than ten minutes, it
 /// loads again when its row comes on screen, showing the old covers until then.
-@MainActor @Observable final class WatchNowHomes {
+@MainActor final class WatchNowHomes: ObservableObject {
     struct Home { var items: [Recommendation]; var categories: [TVCore.Category]; var failed: Bool; var date: Date }
     private(set) var homes: [String: Home] = [:]
-    @ObservationIgnored private var loading: Set<String> = []
-    @ObservationIgnored private let answers: AnswerCache?
+    private var loading: Set<String> = []
+    private let answers: AnswerCache?
     private let profile: String
-    @ObservationIgnored private var restoring: Task<Void, Never>?
+    private var restoring: Task<Void, Never>?
     private var restored = false
     /// Kept home keys in write order, oldest first.
-    @ObservationIgnored private var index: [String] = []
+    private var index: [String] = []
 
     /// `answers: nil` for tests and QA's isolated data, which keep nothing on disk.
     init(answers: AnswerCache? = nil, profile: String = Profile.mainID) {
@@ -154,7 +154,7 @@ private var emptyHomeMessage: String { L10n.text("This source has nothing to sho
 /// An added source on Apple TV's Watch Now: its picks as a row under its name; See All opens the source. A source whose
 /// home only names categories shows its first one.
 struct WatchNowTVSourceRail: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let config: Subscription
 
@@ -200,7 +200,7 @@ struct WatchNowTVSourceRail: View {
 #else
 /// An added source on Watch Now on iPhone and the Mac: its picks as a row under its name, which opens the source.
 struct WatchNowPhoneSourceRail: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let config: Subscription
 
@@ -241,7 +241,7 @@ struct WatchNowPhoneSourceRail: View {
 
 /// An added source in Watch Now's grid (a full-width iPad): its name, which opens it, over a row of its picks.
 struct WatchNowClassicSourceRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     let site: Site
     let config: Subscription
@@ -282,7 +282,7 @@ struct WatchNowClassicSourceRow: View {
 /// Use the source's actual category for both the first page and See All. Rows from the same
 /// source share its home request, including the opening filters.
 struct WatchNowCustomRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let custom: WatchNowLayout.CustomRow
     let config: Subscription
@@ -316,7 +316,7 @@ struct WatchNowCustomRow: View {
 
 /// A custom row in Watch Now's grid (a full-width iPad): its title, which opens the source on it, over its covers.
 struct WatchNowClassicCustomRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     let site: Site
     let category: TVCore.Category
@@ -367,7 +367,7 @@ struct WatchNowClassicCustomRow: View {
 
 /// A pick from a source's home: its page, or for a list-only source a search for it across sources.
 private struct WatchNowRecommendationLink<Label: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: Recommendation
     let client: CatalogClient
     @ViewBuilder let label: () -> Label
@@ -383,7 +383,7 @@ private struct WatchNowRecommendationLink<Label: View>: View {
 
 /// A source's long-press menu: put its home on Watch Now as a row, or take it off (#3808).
 struct WatchNowRowButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let origin: URL
     var body: some View {

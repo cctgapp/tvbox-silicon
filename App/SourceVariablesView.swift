@@ -5,7 +5,7 @@ import TVCore
 /// allowed (`DriveAccess`) and the viewer's own values (`SourceVariables`), a site's cookie say, for every subscription
 /// or for one, and the cookies their requests send (`SourceCookies`). Opened from the Sources tab's Manage section.
 struct SourceVariablesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var variables: [SourceVariable] = []
     @State private var cookies: [SourceCookie] = []
     @State private var configs: [String] = []

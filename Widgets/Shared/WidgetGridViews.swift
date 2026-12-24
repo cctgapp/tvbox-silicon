@@ -10,7 +10,13 @@ struct WidgetPosterWall: View {
     @Environment(\.widgetStrings) private var strings
 
     private var items: [WidgetItem] { entry.library.items(.favorites) }
-    private var columns: Int { family == .systemExtraLarge ? 7 : 4 }
+    private var columns: Int {
+        #if MACOS13
+        4
+        #else
+        family == .systemExtraLarge ? 7 : 4
+        #endif
+    }
     private var rows: Int { family == .systemMedium ? 1 : 2 }
     private var titled: Bool { family != .systemMedium }
 

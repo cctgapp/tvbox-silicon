@@ -575,8 +575,7 @@ public actor MangaSearchLane {
 
 /// Keep a whole Explore page or none of it. A cursor only makes sense alongside the
 /// grid and shelves it came with. The most recent request owns each page until it ends.
-@MainActor @Observable
-public final class MangaGridKept {
+@MainActor public final class MangaGridKept: ObservableObject {
     public static let shared = MangaGridKept()
     public struct State {
         public let comics: [MangaComic]
@@ -598,8 +597,8 @@ public final class MangaGridKept {
     private static let entryBudget = 24
     private static let ttl: TimeInterval = 10 * 60
     private var entries: [String: State] = [:]
-    @ObservationIgnored private var order: [String] = []
-    @ObservationIgnored private var latest: [String: UUID] = [:]
+    private var order: [String] = []
+    private var latest: [String: UUID] = [:]
     private var generations: [String: Int] = [:]
     public private(set) var profileGeneration = 0
 

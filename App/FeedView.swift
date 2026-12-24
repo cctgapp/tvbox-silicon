@@ -5,7 +5,7 @@ import TVCore
 /// at the top left to narrow to one feed. Feeds are added with Add a Source, which recognises a feed or OPML
 /// address like any other subscription; Sources lists RSS from the first feed.
 struct FeedView: View {
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     @Environment(\.openRoute) private var openRoute
     @State private var store = FeedStore.shared
     /// The feed the list is narrowed to; nil is every feed together.
@@ -159,7 +159,7 @@ struct FeedView: View {
                 #if !os(tvOS)
                 .catalogSearchable(text: $query, prompt: L10n.text("Search"), endsWhenIdle: true)
                 .onSearchSubmit { search.run(query, in: searchedFeeds, immediately: true) }
-                .onChange(of: query) { _, text in search.run(text, in: searchedFeeds, immediately: false) }
+                .compatOnChange(of: query) { _, text in search.run(text, in: searchedFeeds, immediately: false) }
                 #endif
             }
         }
@@ -228,10 +228,10 @@ struct FeedView: View {
             }
             #endif
         }
-        .onChange(of: store.feeds) { _, feeds in
+        .compatOnChange(of: store.feeds) { _, feeds in
             if let selected, !feeds.contains(where: { $0.address == selected }) { self.selected = nil }
         }
-        .onChange(of: scriptState, initial: true) { old, new in
+        .compatOnChange(of: scriptState, initial: true) { old, new in
             categories = scriptFeed?.categories ?? []
             // A refresh keeps the category on screen; another feed starts from its own list, or its first category.
             if old.feed == new.feed, let category, categories.contains(where: { $0.id == category }) { return }
@@ -239,7 +239,7 @@ struct FeedView: View {
             browser.reset(to: scriptFeed)
             if scriptFeed?.categoriesOnly == true, let first = categories.first { open(first.id) }
         }
-        .onChange(of: selected) { if isSearching { search.run(query, in: searchedFeeds, immediately: true) } }
+        .compatOnChange(of: selected) { if isSearching { search.run(query, in: searchedFeeds, immediately: true) } }
         // The filter narrows the articles themselves, not only the picker: picking one, or a feed
         // entering or leaving its scope, re-reads the list.
         .task(id: selected == nil ? scopedAddresses : nil) {

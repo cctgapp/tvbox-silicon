@@ -347,7 +347,7 @@ public final class PodcastStore: @unchecked Sendable {
 /// The podcasts the listener subscribed to, their episodes and where listening is in each (#7406). Subscriptions and
 /// places stay in memory (a few hundred small rows) and in `PodcastStore`; a show's episodes are read when its page
 /// opens. Both lists sync through iCloud as the music playlists do (`syncValues`, `progressSyncValues`).
-@MainActor @Observable public final class PodcastLibrary {
+@MainActor public final class PodcastLibrary: ObservableObject {
     /// The source key of a podcast episode played as a source's episode (`PodcastEpisode.track`).
     public nonisolated static let sourceKey = "yingxia.podcast"
     /// Its source name: one of `MusicSourceSong.spokenWords`, so no lyrics are looked up for talk.
@@ -369,11 +369,11 @@ public final class PodcastStore: @unchecked Sendable {
     /// Why each feed's last fetch failed; gone after one that worked.
     public private(set) var failures: [String: String] = [:]
     /// The listener subscribed or unsubscribed (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onShowsChange: (@MainActor () -> Void)?
+    public var onShowsChange: (@MainActor () -> Void)?
     /// A place was saved or an episode marked (not after `adoptProgress`), for iCloud sync.
-    @ObservationIgnored public var onProgressChange: (@MainActor () -> Void)?
-    @ObservationIgnored private let store: PodcastStore?
-    @ObservationIgnored private var fetchedAt: [String: Date] = [:]
+    public var onProgressChange: (@MainActor () -> Void)?
+    private let store: PodcastStore?
+    private var fetchedAt: [String: Date] = [:]
 
     /// `store`: where to keep it all; nil keeps it in memory only (isolated QA data).
     public init(store: PodcastStore?) {

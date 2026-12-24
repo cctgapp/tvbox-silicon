@@ -167,7 +167,7 @@ private struct NovelWelcome: View {
 /// One source's explore lists (`exploreUrl`): its categories as chips, the chosen one as a grid.
 struct NovelExploreBrowse: View {
     let source: NovelSource
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     @State private var store = NovelStore.shared
     @State private var kinds: [NovelExploreKind]?
     @State private var failure: String?
@@ -245,7 +245,7 @@ struct NovelExploreBrowse: View {
         }
         .task(id: revision) { if loadedRevision != revision { await load() } }
         // Picking a category leaves the search and shows that list again.
-        .onChange(of: selected) { _, _ in query = ""; submitted = ""; searchFocused = false }
+        .compatOnChange(of: selected) { _, _ in query = ""; submitted = ""; searchFocused = false }
         #if os(tvOS)
         .alert(L10n.text("Search This Source"), isPresented: $editingSearch) {
             TextField(L10n.text("Search"), text: $searchDraft).autocorrectionDisabled()
@@ -278,7 +278,7 @@ struct NovelExploreBrowse: View {
                     .submitLabel(.search)
                     .focused($searchFocused)
                     .onSubmit { submitSearch() }
-                    .onChange(of: query) { _, text in
+                    .compatOnChange(of: query) { _, text in
                         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { submitted = "" }
                     }
                     .accessibilityIdentifier("novel.explore.search")
@@ -680,7 +680,7 @@ struct NovelSearchView: View {
         .onSearchSubmit { submit(query) }
         // Emptied, the field ends the search, and the page and the next visit start empty: the words used to come back
         // whenever the page opened again (#1841).
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             guard text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !submitted.isEmpty else { return }
             submitted = ""; hits = []; searched = 0; failed = 0; searchedKey = nil
             store.lastSearch = ("", [])
@@ -696,10 +696,10 @@ struct NovelSearchView: View {
         #if !os(tvOS)
         .toolbar { ToolbarItem { scopeMenu } }
         #endif
-        .onChange(of: store.searchGroup) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchSourceKey) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchGroup) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchSourceKey) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
         .task(id: "\(submitted)#\(round)#\(stopping)") { await search() }
         .onAppear {
             if submitted.isEmpty, !store.lastSearch.keyword.isEmpty {

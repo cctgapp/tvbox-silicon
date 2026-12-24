@@ -66,7 +66,7 @@ struct MangaDetailView: View {
             .modifier(MangaNoticeBanner())
             .task { if details == nil { await load() } }
             #if os(macOS)
-            .onChange(of: reading?.id) { _, _ in
+            .compatOnChange(of: reading?.id) { _, _ in
                 if let reading { openRoute?(Route { AnyView(MangaReaderView(reading: reading)) }); self.reading = nil }
             }
             #else
@@ -109,7 +109,7 @@ struct MangaDetailView: View {
             }
             .padding(.bottom, 60)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
@@ -382,15 +382,17 @@ struct MangaDetailView: View {
 
     /// One quiet line: the status (a coloured dot and the word in the viewer's language), how many chapters, the source and
     /// the day it last updated.
-    private var factsText: Text {
+    private var factsText: AnyView {
         var parts: [String] = []
         if let details, !details.isSingle, !chapters.isEmpty { parts.append(L10n.text("%lld Chapters", chapters.count)) }
         parts.append(store.name(of: comic.sourceKey))
         if let update = details?.updateTime, !update.isEmpty { parts.append(L10n.text("Updated %@", update)) }
         let rest = Text(parts.joined(separator: " · "))
-        guard let status = details?.facts.status else { return rest }
-        return Text(Image(systemName: "circle.fill")).font(.system(size: 7)).foregroundStyle(Self.statusColor(MangaStatus(status.value)))
-            + Text(" ") + Text(MangaStatus.text(status.value)).fontWeight(.semibold) + Text("  ·  ") + rest
+        guard let status = details?.facts.status else { return AnyView(rest) }
+        let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 7))
+            .foregroundStyle(Self.statusColor(MangaStatus(status.value)))
+        let label = Text(MangaStatus.text(status.value)).fontWeight(.semibold)
+        return AnyView(HStack(spacing: 0) { dot; Text(" "); label; Text("  ·  "); rest })
     }
     #endif
 
@@ -409,7 +411,7 @@ struct MangaDetailView: View {
                     // As the episode lists: the heading turns the list around, its arrow showing the order.
                     Button { withAnimation(.smooth) { newestFirst.toggle() } } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: newestFirst ? "arrow.down" : "arrow.up").contentTransition(.symbolEffect(.replace))
+                            Image(systemName: newestFirst ? "arrow.down" : "arrow.up").compatSymbolReplaceTransition()
                             Text(L10n.text("Chapters"))
                             Text("\(chapters.count)").monospacedDigit().foregroundStyle(.secondary)
                         }
@@ -546,7 +548,7 @@ struct MangaDetailView: View {
                 Button { withAnimation(.smooth(duration: 0.4)) { newestFirst.toggle() } } label: {
                     Image(systemName: newestFirst ? "arrow.down" : "arrow.up")
                         .font(.subheadline.weight(.bold))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .frame(width: 34, height: 34)
                         .glassOrFill(.regular.interactive(), Color.primary.opacity(0.07), in: Circle())
                         .contentShape(Circle())
@@ -995,7 +997,7 @@ struct MangaDetailView: View {
             Button { withAnimation(.smooth) { store.toggleFavorite(current) } } label: {
                 Image(systemName: saved ? "heart.fill" : "heart").font(.system(size: 20))
                     .foregroundStyle(saved ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.white))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .frame(width: 52, height: 52).glassSurface(.regular, in: Circle()).contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -1152,7 +1154,7 @@ struct MangaDetailView: View {
                 .padding(.horizontal, MacHeroMetrics.gutter)
             }
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
     }
 

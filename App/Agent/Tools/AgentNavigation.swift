@@ -18,12 +18,12 @@ extension View {
 }
 
 private struct AgentPageFollower: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let accepts: (AppSection) -> Bool
     let push: (Route) -> Void
     func body(content: Content) -> some View {
         // `initial`: a tab whose stack is first built for this request (iOS builds a tab's page when it is chosen).
-        content.onChange(of: store.agentPage, initial: true) { _, request in
+        content.compatOnChange(of: store.agentPage, initial: true) { _, request in
             guard let request, accepts(request.section) else { return }
             store.agentPage = nil
             push(request.route)

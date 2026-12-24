@@ -129,7 +129,7 @@ struct ProTestFlightView: View {
                     .focused($codeFocused)
                     .onSubmit(confirm)
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                    .onChange(of: code) { _, typed in
+                    .compatOnChange(of: code) { _, typed in
                         let digits = String(typed.filter(\.isNumber).prefix(6))
                         if digits != typed { code = digits }
                     }

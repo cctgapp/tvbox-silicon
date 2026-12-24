@@ -207,8 +207,8 @@ extension View {
         #if os(tvOS)
         controlButton(prominent: prominent)
         #elseif os(iOS)
-        if prominent { buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(systemAccent) }
-        else { buttonStyle(.bordered).buttonBorderShape(.capsule).tint(systemAccent) }
+        if prominent { buttonStyle(.borderedProminent).compatCapsuleButtonBorder().tint(systemAccent) }
+        else { buttonStyle(.bordered).compatCapsuleButtonBorder().tint(systemAccent) }
         #else
         if prominent { buttonStyle(.borderedProminent).tint(systemAccent) } else { buttonStyle(.bordered) }
         #endif
@@ -261,7 +261,7 @@ struct SettingsPage<Content: View>: View {
         ScrollViewReader { proxy in
             Form { Group { content }.settingsRows(glass: glassCards) }.settingsForm(title)
                 .environment(\.settingsHighlight, highlight)
-                .onChange(of: jumpRequest, initial: true) { _, request in
+                .compatOnChange(of: jumpRequest, initial: true) { _, request in
                     guard let request else { return }
                     Task {
                         try? await Task.sleep(for: .milliseconds(120))
@@ -437,7 +437,7 @@ enum SubscriptionExtra: Identifiable, Hashable {
 /// One LX Music source, opened from Settings › Subscriptions: on or off, what it plays, where it came from, and Remove.
 struct LXSourcePage: View {
     let source: LXSource
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsRemoval = false
     /// Until when this source is asked after the others, having failed or timed out lately (#1374).
@@ -1057,10 +1057,10 @@ extension View {
             // under the title, and a grouped form takes no scroll edge style. In a window narrow enough that the rows
             // pass under the title, the toolbar leaves the title out (the window keeps it, and the sidebar or the
             // back button says where you are), so rows never run through it (#7403).
-            Group { if extra > 0 { form.contentMargins(.horizontal, extra, for: .scrollContent) } else { form } }
+            Group { if extra > 0 { form.compatContentMargins(.horizontal, extra, for: .scrollContent) } else { form } }
                 .toolbarTitleLeftOut(extra < Self.titleRoom(title))
             #else
-            if extra > 0 { form.contentMargins(.horizontal, extra, for: .scrollContent) } else { form }
+            if extra > 0 { form.compatContentMargins(.horizontal, extra, for: .scrollContent) } else { form }
             #endif
             #endif
         }
@@ -1068,7 +1068,9 @@ extension View {
     }
     #if os(macOS)
     @ViewBuilder fileprivate func toolbarTitleLeftOut(_ leftOut: Bool) -> some View {
+#if !MACOS13
         if leftOut { toolbar(removing: .title) } else { self }
+#endif
     }
     /// How far from the page's leading edge its toolbar title reaches: the title in the toolbar's bold face, after a
     /// back button on pages under Settings. Wider side margins keep the rows clear of it.
@@ -1130,8 +1132,8 @@ enum SettingsNote {
 }
 
 struct FormSettingsView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
     @State private var cloudSummary = ""
     @State private var bilibiliSummary = ""
     @State private var douyinSummary = ""
@@ -1220,7 +1222,7 @@ struct FormSettingsView: View {
     }
 
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         ZStack {
             ScrollViewReader { proxy in
@@ -1434,7 +1436,7 @@ struct FormSettingsView: View {
                         FormLabel(symbol: "tv.and.mediabox.fill", tint: BilibiliMark.blue, title: L10n.text("Cast from the Bilibili App"),
                                   subtitle: L10n.text("With your phone on the same network, tap the TV button in a Bilibili video and choose %@.", L10n.text("Yingxia")))
                     }
-                    .onChange(of: receivesCasts) { _, on in
+                    .compatOnChange(of: receivesCasts) { _, on in
                         if on { BilibiliCastController.shared.start(store) } else { BilibiliCastController.shared.stop() }
                     }
                     .settingsAnchor(.bilibiliCast)
@@ -1444,7 +1446,7 @@ struct FormSettingsView: View {
                               subtitle: L10n.text("With Yingxia open here, your other devices on the same network can send it what they play: tap Play On in their player."))
                 }
                 .settingsSwitch()
-                .onChange(of: receivesPlayOn) { _, on in
+                .compatOnChange(of: receivesPlayOn) { _, on in
                     if on { PlayOnController.shared.start(store) } else { PlayOnController.shared.stop() }
                 }
                 .settingsAnchor(.playOn)
@@ -1527,7 +1529,7 @@ struct FormSettingsView: View {
                     FormLabel(symbol: "arrow.triangle.merge", tint: .indigo, title: L10n.text("Merge Channels Across Playlists"), subtitle: L10n.text("With Merge Channels Across Playlists on, a channel also gets the lines of channels with the same name in your other playlists, and the player moves to the next line when one fails."))
                 }
                 .settingsSwitch()
-                .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
                 .settingsAnchor(.playbackRow("liveMergePlaylists"))
                 // Optional 0.1× steps for people who find the standard speeds too far apart (#4032).
                 Toggle(isOn: $fineSpeedControl) {
@@ -1536,7 +1538,7 @@ struct FormSettingsView: View {
                 }
                 .settingsSwitch()
                 // Turning fine steps off can leave the picker below showing a speed its menu no longer offers.
-                .onChange(of: fineSpeedControl) { _, _ in startSpeed = PlaybackSpeed.load() }
+                .compatOnChange(of: fineSpeedControl) { _, _ in startSpeed = PlaybackSpeed.load() }
                 // The speed every new title starts at, as on iPhone and iPad (the player's own menu changes this title's).
                 Picker(selection: Binding(get: { startSpeed }, set: { startSpeed = $0; PlaybackSpeed.save($0) })) {
                     ForEach(PlaybackSpeed.menuSpeeds(), id: \.self) { Text(PlaybackSpeed.speedLabel($0)).tag($0) }
@@ -1646,7 +1648,7 @@ struct FormSettingsView: View {
                 }
                 .settingsSwitch()
                 .onAppear { skipsIntros = EpisodeSkipSettings.isAutomatic(defaults: store.playbackDefaults) }
-                .onChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
+                .compatOnChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
                 .settingsAnchor(.skipIntroOutro)
                 // Off unless chosen: each lookup tells three outside services what plays (#2653).
                 Toggle(isOn: $looksUpSkipTimes) {
@@ -1739,7 +1741,7 @@ struct FormSettingsView: View {
                     FormLabel(symbol: "ladybug.fill", tint: .red, title: L10n.text("Send Error Reports"), subtitle: errorReportsNote)
                 }
                 .settingsSwitch()
-                .onChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
+                .compatOnChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
                 .settingsAnchor(.errorReports)
                 Toggle(isOn: $looksUpTMDB) {
                     FormLabel(symbol: "film.stack.fill", tint: .teal, title: L10n.text("Look Up Titles on TMDB"), subtitle: tmdbNote)
@@ -1871,7 +1873,7 @@ struct FormSettingsView: View {
         // Cards a little closer together than the system's spacing, as the page now leads with cards.
         .listSectionSpacing(20)
         // Room between the search field and the account card (the system's top inset left them almost touching).
-        .contentMargins(.top, 14, for: .scrollContent)
+        .compatContentMargins(.top, 14, for: .scrollContent)
         #endif
         .environment(\.settingsHighlight, highlightedTarget)
         .environment(\.settingsJumpRequest, jumpRequest)
@@ -1903,7 +1905,7 @@ struct FormSettingsView: View {
             }
         }
         // A row the assistant opened (`settings_open`), as a search result opens it.
-        .onChange(of: store.agentSettingsAnchor, initial: true) { _, anchor in
+        .compatOnChange(of: store.agentSettingsAnchor, initial: true) { _, anchor in
             guard let anchor else { return }
             store.agentSettingsAnchor = nil
             jumpRequest = SettingsJumpRequest(anchor: anchor)
@@ -2369,7 +2371,7 @@ private extension FormSettingsView {
         } label: {
             FormLabel(symbol: "globe", tint: .blue, title: L10n.text("Language"))
         }
-        .onChange(of: language) { _, code in AppLanguage.choose(code) }
+        .compatOnChange(of: language) { _, code in AppLanguage.choose(code) }
         .accessibilityIdentifier("settings.language")
         .settingsAnchor(.language)
         if language != AppLanguage.launched {
@@ -2409,9 +2411,13 @@ private extension FormSettingsView {
     @ViewBuilder func searchResultsContent(query: String) -> some View {
         let matches = SettingsSearchEngine.search(query: query, in: searchItems)
         if matches.isEmpty {
+#if !MACOS13
             ContentUnavailableView.search(text: query)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
+#else
+            Text(L10n.text("No results")).padding(.vertical, 32)
+#endif
         } else {
             Section {
                 ForEach(matches) { item in
@@ -2950,7 +2956,7 @@ private struct PressableStyle: ButtonStyle {
 
 /// Playback on iPhone and iPad: the player's gestures, danmaku and picture, each note under the group it explains.
 struct PlaybackSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(DanmakuPreference.key) private var showsDanmaku = true
     @StoredSetting(SpeedBoost.key) private var holdSpeed = SpeedBoost.standard
     @StoredSetting(PictureLevel.key) private var slidesLevels = true
@@ -3022,7 +3028,7 @@ struct PlaybackSettingsView: View {
                 .settingsSwitch()
                 .accessibilityIdentifier("settings.skipIntros")
                 .onAppear { skipsIntros = EpisodeSkipSettings.isAutomatic(defaults: store.playbackDefaults) }
-                .onChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
+                .compatOnChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
                 .settingsAnchor(.playbackRow("skipIntros"))
             }
             // Off unless chosen: each lookup tells three outside services what plays (#2653).
@@ -3133,7 +3139,7 @@ struct PlaybackSettingsView: View {
                 }
                 .settingsSwitch()
                 // Turning fine steps off can leave the picker below showing a speed its menu no longer offers.
-                .onChange(of: fineSpeedControl) { _, _ in playbackSpeed = PlaybackSpeed.load() }
+                .compatOnChange(of: fineSpeedControl) { _, _ in playbackSpeed = PlaybackSpeed.load() }
                 Picker(selection: Binding(get: { playbackSpeed }, set: { playbackSpeed = $0; PlaybackSpeed.save($0) })) {
                     ForEach(PlaybackSpeed.menuSpeeds(), id: \.self) { Text(PlaybackSpeed.speedLabel($0)).tag($0) }
                 } label: {
@@ -3217,7 +3223,7 @@ struct PlaybackSettingsView: View {
                     FormLabel(symbol: "arrow.triangle.merge", tint: .indigo, title: L10n.text("Merge Channels Across Playlists"))
                 }
                 .settingsSwitch()
-                .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
                 .accessibilityIdentifier("settings.liveMergePlaylists")
                 .settingsAnchor(.playbackRow("liveMergePlaylists"))
             }
@@ -3547,7 +3553,7 @@ struct PlaybackSettingsView: View {
 // scrolls to its row, as it does on the Playback page (#3098).
 #if os(iOS)
 struct AppearanceSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting("app.appearance") private var appearance = "system"
     @AppStorage(PhoneTabs.labelsKey) private var showsTabLabels = true
     @AppStorage(PhoneTabs.collapsesKey) private var collapsesTabBar = true
@@ -3594,7 +3600,7 @@ struct AppearanceSettingsView: View {
                 } label: {
                     FormLabel(symbol: "globe", tint: .blue, title: L10n.text("Language"))
                 }
-                .onChange(of: language) { _, code in AppLanguage.choose(code) }
+                .compatOnChange(of: language) { _, code in AppLanguage.choose(code) }
                 .accessibilityIdentifier("settings.language")
                 .settingsAnchor(.language)
                 if ContentText.offered {
@@ -3677,7 +3683,7 @@ struct AppearanceSettingsView: View {
 /// no comic sources, say) aren't listed: a switch here couldn't show them. Settings has no switch — without it this
 /// page is unreachable. Incognito can go: while it is on, its toolbar indicator still turns it off.
 struct SectionVisibilitySettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     var body: some View {
         let tabs = PhoneTabs(stored: storedTabs)
@@ -3715,7 +3721,7 @@ struct PrivacySettingsView: View {
                     FormLabel(symbol: "ladybug.fill", tint: .red, title: L10n.text("Send Error Reports"))
                 }
                 .settingsSwitch()
-                .onChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
+                .compatOnChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
             }
             SettingsGroup(footer: SettingsNote.tmdb) {
                 Toggle(isOn: $looksUpTMDB) {
@@ -3742,7 +3748,7 @@ struct PrivacySettingsView: View {
 /// Adding a subscription: the address, a shortcut to the default one, and Add in the toolbar.
 /// Closes itself once the import succeeds; a failure stays here under the field.
 struct AddSubscriptionSheet: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var choosesFile = false
@@ -3756,7 +3762,7 @@ struct AddSubscriptionSheet: View {
     private var canAdd: Bool { !store.importing && !store.subscriptionAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         NavigationStack {
             Form { Group {
                 Section {
@@ -3917,7 +3923,7 @@ private struct CopyingPickerSheet: ViewModifier {
             }
             .ignoresSafeArea()
         }
-        .onChange(of: isPresented) { _, shown in if shown { handoff.opened() } }
+        .compatOnChange(of: isPresented) { _, shown in if shown { handoff.opened() } }
     }
 }
 
@@ -3951,7 +3957,7 @@ private struct CopyingDocumentPicker: UIViewControllerRepresentable {
 
 /// One subscription: switch it on or off, move it (earlier subscriptions win duplicate sources), or remove it.
 struct SubscriptionDetailView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let entry: SubscriptionEntry
     @State private var confirmsRemoval = false
@@ -4020,7 +4026,7 @@ struct SubscriptionDetailView: View {
                             #endif
                             .focused($addressFocused)
                             .onSubmit { changeAddress(current) }
-                            .onChange(of: addressFocused) { _, isFocused in
+                            .compatOnChange(of: addressFocused) { _, isFocused in
                                 // Leaving the field saves the edit (#2309): without this, an edit was
                                 // lost unless Return was pressed, with no sign anything happened.
                                 if !isFocused { commitAddressOnFocusLoss() }
@@ -4139,7 +4145,7 @@ struct SubscriptionDetailView: View {
 /// Removing many subscriptions at once: tick them, or take all or the switched-off ones, then remove.
 /// The subscriptions in their order, to drag into another (#1184). When two have the same source, the higher one's is used.
 struct ArrangeSubscriptionsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         List {
             Section {
@@ -4172,7 +4178,7 @@ struct ArrangeSubscriptionsView: View {
 #if !os(tvOS)
 /// Turning several subscriptions off or on at once (#2645), selected as they are removed.
 struct TurnSubscriptionsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var selection: Set<String> = []
 
     var body: some View {
@@ -4240,7 +4246,7 @@ struct TurnSubscriptionsView: View {
 #endif
 
 struct RemoveSubscriptionsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var selection: Set<String> = []
     @State private var confirmsRemoval = false
@@ -4298,7 +4304,7 @@ struct RemoveSubscriptionsView: View {
 
 /// Playing a media address directly.
 private struct PlayURLView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var address = ""
     private var empty: Bool { address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var body: some View {
@@ -4703,8 +4709,8 @@ private struct DiagnosticDetail: View {
 // and anything that needs typing or choosing opens a page of its own.
 
 struct TVSettingsView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
     private var openSection = SectionOpener()
     @AppStorage(DanmakuPreference.key) private var showsDanmaku = true
     @AppStorage(VideoEnhancement.upscaleKey) private var upscalesVideo = false
@@ -4825,12 +4831,12 @@ struct TVSettingsView: View {
                     TVSettingsToggle(title: L10n.text("Show Danmaku"), isOn: $showsDanmaku)
                     TVSettingsLink(title: L10n.text("Danmaku Settings")) { DanmakuSettingsView() }
                     TVSettingsToggle(title: L10n.text("Cast from the Bilibili App"), isOn: $receivesCasts)
-                        .onChange(of: receivesCasts) { _, on in
+                        .compatOnChange(of: receivesCasts) { _, on in
                             if on { BilibiliCastController.shared.start(store) } else { BilibiliCastController.shared.stop() }
                         }
                 }
                 TVSettingsToggle(title: L10n.text("Play from Other Devices"), isOn: $receivesPlayOn)
-                    .onChange(of: receivesPlayOn) { _, on in
+                    .compatOnChange(of: receivesPlayOn) { _, on in
                         if on { PlayOnController.shared.start(store) } else { PlayOnController.shared.stop() }
                     }
                 TVSettingsToggle(title: L10n.text("Skip Ad Segments"), isOn: $skipsAds)
@@ -4862,7 +4868,7 @@ struct TVSettingsView: View {
                 TVSettingsToggle(title: L10n.text("Play Last Channel"), isOn: $playsLastChannel)
                 TVSettingsToggle(title: L10n.text("On-Air Badges"), isOn: $showsOnAirBadges)
                 TVSettingsToggle(title: L10n.text("Merge Channels Across Playlists"), isOn: $mergesPlaylists)
-                    .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
+                    .compatOnChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
             }
             // What plays when a source offers several qualities (#2609, #1708). Selecting the row moves to the next choice.
             TVSettingsSection(footer: QualityDefault.note) {
@@ -4885,7 +4891,7 @@ struct TVSettingsView: View {
             TVSettingsSection(footer: L10n.text("Each series and audiobook keeps its own times. While one plays, open the menu in the playback controls, choose Skip intro / outro, and pick Intro Ends Here when the intro ends.")) {
                 TVSettingsToggle(title: L10n.text("Automatically skip intro and outro"), isOn: $skipsIntros)
                     .onAppear { skipsIntros = EpisodeSkipSettings.isAutomatic(defaults: store.playbackDefaults) }
-                    .onChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
+                    .compatOnChange(of: skipsIntros) { _, on in EpisodeSkipSettings.setAutomatic(on, defaults: store.playbackDefaults) }
             }
             // Off unless chosen: each lookup tells three outside services what plays (#2653).
             TVSettingsSection(footer: L10n.text("Looks up a TV episode's or movie's intro and outro times in TheIntroDB, IntroDB and TheOtherDB, which then learn what you play. Their times show a Skip button; they don't skip by themselves.")) {
@@ -4946,7 +4952,7 @@ struct TVSettingsView: View {
                 if store.extrasUnlocked { TVSettingsLink(title: L10n.text("JAR Runtime and Compatibility")) { RuntimeView() } }
                 TVSettingsLink(title: L10n.text("Diagnostic Logs")) { DiagnosticsView() }
                 TVSettingsToggle(title: L10n.text("Send Error Reports"), isOn: $sendsErrorReports)
-                    .onChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
+                    .compatOnChange(of: sendsErrorReports) { _, on in if !on { ErrorReports.shared.discard() } }
                 TVSettingsToggle(title: L10n.text("Look Up Titles on TMDB"), isOn: $looksUpTMDB)
                 TVSettingsToggle(title: L10n.text("Keep the Source's Own Intro"), isOn: $keepsSourceIntro)
                 TVSettingsToggle(title: L10n.text("Load Pictures and Info Through Yingxia"), isOn: $proxiesMetadata)
@@ -5015,7 +5021,7 @@ struct TVSettingsLayout<Hero: View, List: View>: View {
                     .glassRowInsets()
                     .padding(.vertical, 40)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .tvFocusSection()
         }
         .padding(.horizontal, Layout.gutter)
@@ -5145,7 +5151,7 @@ struct TVSettingsAction: View {
 
 /// TV launch page choices (#5157): a checked list, as other TV settings pages.
 struct LaunchPageSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         TVSettingsLayout { TVSettingsHero() } list: {
             TVSettingsSection {
@@ -5210,7 +5216,7 @@ struct TVSidebarLayout: Equatable {
 /// Settings › Sidebar on Apple TV (#5975, #5359, #1633): each section with On / Off, in the sidebar's order. Press and
 /// hold a section to move it, as Discover's Edit Layout does on Apple TV; no dialog, which hangs on pushed tvOS pages.
 struct TVSidebarSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let layout = store.sidebarLayout
         let listed = layout.order.filter { !store.hiddenSections.contains($0) }
@@ -5284,7 +5290,7 @@ struct TVSettingsField: View {
         }
         // Closing the alert any way but Cancel keeps the text. tvOS 18 also shows the text field as a second
         // button under it, which closes the alert without running any action, so a typed address was lost (#291).
-        .onChange(of: editing) { _, open in
+        .compatOnChange(of: editing) { _, open in
             if !open, !cancelled { text = draft.trimmingCharacters(in: .whitespacesAndNewlines) }
         }
     }
@@ -5353,7 +5359,7 @@ struct TVSettingsListPage<Content: View>: View {
             .glassRowInsets()
             .padding(.top, 20).padding(.bottom, 60)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .tvFocusSection()
         .padding(.horizontal, Layout.gutter)
         .screenBackdrop()
@@ -5381,7 +5387,7 @@ struct TVSettingsSymbol: View {
 
 /// One subscription: switch it on or off, move it (earlier subscriptions win duplicate sources), or remove it.
 struct TVSubscriptionPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let entry: SubscriptionEntry
     @State private var confirmsRemoval = false
@@ -5450,7 +5456,7 @@ struct TVSubscriptionPage: View {
 
 /// Removing many subscriptions at once: tick them, or take all or the switched-off ones, then remove.
 struct TVRemoveSubscriptionsPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var selection: Set<String> = []
     @State private var confirmsRemoval = false
@@ -5496,10 +5502,10 @@ struct TVRemoveSubscriptionsPage: View {
 
 /// Adding a subscription: the address, then add it or fill in the default one.
 struct TVAddSubscriptionPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         let empty = store.subscriptionAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         TVSettingsSubpage(symbol: "plus.rectangle.on.rectangle", title: L10n.text("Add Subscription")) {
             TVSettingsSection(title: L10n.text("Subscription"), footer: store.importError ?? store.notice) {
@@ -5524,7 +5530,7 @@ struct TVAddSubscriptionPage: View {
 
 /// Playing a media address directly.
 private struct TVPlayURLPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var address = ""
     var body: some View {
         TVSettingsSubpage(symbol: "play.rectangle", title: L10n.text("Play a URL")) {
@@ -5544,7 +5550,7 @@ private struct TVPlayURLPage: View {
 // MARK: Contributors
 
 /// The last 30 days' contributors that Settings lists, kept between launches and asked for at most every six hours.
-@MainActor @Observable final class ContributorList {
+@MainActor final class ContributorList: ObservableObject {
     static let shared = ContributorList()
     /// At most this many rows; the list is ranked, so the rest have the fewest commits.
     static let shown = 20
@@ -5721,7 +5727,7 @@ struct ContributorsSection: View {
 
 /// The last people to buy Pro, newest first (the accounts server's /v1/supporters), kept between launches and asked
 /// for at most once an hour.
-@MainActor @Observable final class SupporterList {
+@MainActor final class SupporterList: ObservableObject {
     static let shared = SupporterList()
     /// At most this many rows; like Contributors, the rest fold behind a Show All row (#3241).
     static let shown = 20
@@ -5913,7 +5919,7 @@ enum AppLanguage {
 /// Settings › Profiles: one library per person on a shared device. Choosing a profile opens it at once, on Watch Now;
 /// its menu (a long press, or a right click on the Mac) renames or deletes it.
 struct ProfilesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var profiles = Profiles.shared
     /// Profile Lock (#3000): a locked profile asks for the app passcode, Face ID or Touch ID before it opens.
     @State private var lock = AppLock.shared
@@ -5957,7 +5963,7 @@ struct ProfilesView: View {
         }
         .alert(L10n.text("Add Profile"), isPresented: $adding) {
             TextField(L10n.text("Name"), text: $name)
-                .onChange(of: name) { _, newValue in
+                .compatOnChange(of: name) { _, newValue in
                     if newValue.count > Profiles.maxNameLength { name = String(newValue.prefix(Profiles.maxNameLength)) }
                 }
             Button(L10n.text("Cancel"), role: .cancel) {}
@@ -5965,7 +5971,7 @@ struct ProfilesView: View {
         }
         .alert(L10n.text("Rename Profile"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L10n.text("Name"), text: $name)
-                .onChange(of: name) { _, newValue in
+                .compatOnChange(of: name) { _, newValue in
                     if newValue.count > Profiles.maxNameLength { name = String(newValue.prefix(Profiles.maxNameLength)) }
                 }
             Button(L10n.text("Cancel"), role: .cancel) {}
@@ -6052,7 +6058,7 @@ struct FollowAlertsSettingsGroup: View {
                 FormLabel(symbol: "bell.badge.fill", tint: .red, title: L10n.text("New Episode Alerts"))
             }
             .settingsSwitch()
-            .onChange(of: alerts) { _, on in if on { FollowNotifications.requestAuthorizationIfNeeded() } }
+            .compatOnChange(of: alerts) { _, on in if on { FollowNotifications.requestAuthorizationIfNeeded() } }
             .accessibilityIdentifier("settings.followAlerts")
             .settingsAnchor(.followAlerts)
         }
@@ -6065,7 +6071,7 @@ struct FollowAlertsSettingsGroup: View {
 /// The iCloud switch with Sync Now under it, alike on every platform: when this device last synced, a spinner while
 /// Sync Now runs, how much of iCloud's 1 MB the app uses, iCloud refusing, and imported files that don't go.
 struct ICloudSyncSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(CloudSync.enabledKey) private var syncsWithICloud = true
     /// Whether the switch is Settings search's iCloud target here (not on iPhone, where the dashboard tile is).
     var anchored = false
@@ -6090,13 +6096,13 @@ struct ICloudSyncSection: View {
     @ViewBuilder private var switchRow: some View {
         #if os(tvOS)
         TVSettingsToggle(title: L10n.text("iCloud Sync"), isOn: $syncsWithICloud)
-            .onChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
+            .compatOnChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
         #else
         Toggle(isOn: $syncsWithICloud) {
             FormLabel(symbol: "icloud.fill", tint: .blue, title: L10n.text("iCloud Sync"))
         }
         .settingsSwitch()
-        .onChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
+        .compatOnChange(of: syncsWithICloud) { _, on in store.cloudSync?.setEnabled(on) }
         .accessibilityIdentifier("settings.iCloudSwitch")
         #endif
     }

@@ -6,7 +6,7 @@ import IOKit.pwr_mgt
 import CoreAudio
 #endif
 
-@MainActor @Observable final class PlaybackSession: SkipTimesEditing {
+@MainActor final class PlaybackSession: SkipTimesEditing, ObservableObject {
     /// A queue, so the next episode can wait behind this one and play straight on.
     let player: AVQueuePlayer
     /// The mpv engine while it plays the episode instead of `player` (`MPVPlayback`): a file the repackager would
@@ -14,18 +14,18 @@ import CoreAudio
     private(set) var mpv: MPVPlayback?
     #if os(tvOS)
     /// AVKit's player drives mpv through a stand-in item on Apple TV (`MPVStandInSync`).
-    @ObservationIgnored private var mpvStandIn: MPVStandInSync?
+    private var mpvStandIn: MPVStandInSync?
     #endif
-    @ObservationIgnored private var mpvSoundObservations: [NSKeyValueObservation] = []
+    private var mpvSoundObservations: [NSKeyValueObservation] = []
     /// The engines that failed on this episode (`PlayerEngine.engine(after:)`): after AetherEngine it plays in mpv,
     /// after mpv converted, through AVPlayer, as before.
-    @ObservationIgnored private var failedEngines: Set<PlayerEngine> = []
+    private var failedEngines: Set<PlayerEngine> = []
     /// mpv plays this file only because Player Engine is set to mpv: AVPlayer would show it as it is.
-    @ObservationIgnored private var mpvByChoice = false
+    private var mpvByChoice = false
     /// Automatic plays this file in AetherEngine for its Dolby Vision 7 FEL (`DolbyVisionFEL.playsInAether`).
-    @ObservationIgnored private var aetherForFEL = false
+    private var aetherForFEL = false
     /// This file plays in AetherEngine for its AV1 picture, which AVPlayer can't show here (`AV1Playback`, #8060).
-    @ObservationIgnored private var aetherForAV1 = false
+    private var aetherForAV1 = false
     /// The video player's volume, remembered across launches. Every change goes through the KVO observer below:
     /// AVKit's own slider, the Mac wheel and arrow keys, and the Sleep Timer's fade (which restores its starting level).
     private static func storedVolume() -> Float {
@@ -87,17 +87,17 @@ import CoreAudio
     private var sleepFadeRevision: UUID?
     var history = PlaybackHistory.shared
     var skipDefaults = UserDefaults.standard
-    @ObservationIgnored var recordCachedPlayback: ((Channel, Double, Double) -> Void)?
+    var recordCachedPlayback: ((Channel, Double, Double) -> Void)?
     private var historyContext: PlaybackHistoryContext?
     /// This player's last saved position, independent of history imported from another device. A paused player
     /// must not write its old episode back just because iCloud replaced the shared history entry meanwhile.
-    @ObservationIgnored private var lastHistoryPosition: Double?
+    private var lastHistoryPosition: Double?
     private var pendingResume: Double?
     /// Where the item was asked to open (`seekAhead`), until it is ready.
-    @ObservationIgnored private var soughtAhead: Double?
+    private var soughtAhead: Double?
     /// True when `pendingResume` is an in-session handoff (`repackageSegments`): land on the exact second instead of
     /// jumping back up to 10 s to a keyframe and repeating audio just heard (#2032, #1680, #2454).
-    @ObservationIgnored private var exactResume = false
+    private var exactResume = false
     private var restoringPosition = false
     private(set) var restoredPosition: Double?
     private(set) var requestedResumePosition: Double?
@@ -106,7 +106,7 @@ import CoreAudio
     private(set) var duration: Double = 0
     private var skipScope: String?
     /// The title whose speed the player keeps: another title starts at the speed set in Settings › Playback.
-    @ObservationIgnored private var speedScope: String?
+    private var speedScope: String?
     private var skipPass = EpisodeSkipPass()
     private var editingSkip = false
     private var resumeAfterEditing = false
@@ -117,17 +117,17 @@ import CoreAudio
     private(set) var skipOffer: PlaybackSkip?
     private var skippedSource = Set<PlaybackSkip>()
     /// Offers a source's Skip Intro / Outro button for a short window instead of the whole credits stretch (#8293).
-    @ObservationIgnored private var offerExpiry: Task<Void, Never>?
+    private var offerExpiry: Task<Void, Never>?
     private var skipOfferWindow = PlaybackSkipOfferWindow()
-    @ObservationIgnored var skipMatchKey: ((Channel) -> String?)?
-    @ObservationIgnored private var skipLookup: Task<Void, Never>?
-    @ObservationIgnored private var skipLookupRevision = UUID()
-    @ObservationIgnored private var skipLookupStarted = false
-    @ObservationIgnored private var skipChannel: Channel?
+    var skipMatchKey: ((Channel) -> String?)?
+    private var skipLookup: Task<Void, Never>?
+    private var skipLookupRevision = UUID()
+    private var skipLookupStarted = false
+    private var skipChannel: Channel?
     /// Not before then: a title not identified yet is looked for again every 30 s, not on every sample.
-    @ObservationIgnored private var skipLookupNotBefore = Date.distantPast
+    private var skipLookupNotBefore = Date.distantPast
     /// Works whose details were fetched again for an IMDb ID this run: once each, whatever came back.
-    @ObservationIgnored private static var skipDetailsRefreshed = Set<String>()
+    private static var skipDetailsRefreshed = Set<String>()
     private var remoteSkips: [PlaybackSkip] = []
     /// The viewer's switch for online intro and outro times, in Settings and in the player's menus (#2653): off drops
     /// what the services sent; on looks this episode up at its next time sample.
@@ -193,15 +193,15 @@ import CoreAudio
     /// Trakt (#2957): where the playing video is on TMDB (nil for a live stream or a video with no match key), and the
     /// scrobbles its plays, pauses and stop have sent. Only the main profile checks in (`scrobblesToTrakt`), as only its
     /// library syncs.
-    @ObservationIgnored private var traktPlayback: TraktPlayback?
-    @ObservationIgnored private var traktSession = TraktScrobbleSession()
-    @ObservationIgnored var scrobblesToTrakt = false
+    private var traktPlayback: TraktPlayback?
+    private var traktSession = TraktScrobbleSession()
+    var scrobblesToTrakt = false
     /// The same TMDB match for the title's audience (App/WatchAudience.swift), whether or not Trakt is signed in; main
     /// profile only, like Trakt.
-    @ObservationIgnored private var audiencePlayback: TraktPlayback?
+    private var audiencePlayback: TraktPlayback?
     /// The Emby, Jellyfin or Plex item playing (#3658), which hears how far playback got, and the reports sent so far.
-    @ObservationIgnored private var serverItem: MediaServerItem?
-    @ObservationIgnored private var serverSession = MediaServerReportSession()
+    private var serverItem: MediaServerItem?
+    private var serverSession = MediaServerReportSession()
 
     /// Skips the source's credits playing now: to their end, or for ending credits that run out the video, to the end.
     func skipSourceSegment(_ marker: PlaybackSkip? = nil) {
@@ -458,19 +458,19 @@ import CoreAudio
     var buffering = false
     /// Whether the picture has started moving: the waiting screen stays until then, so no black frame shows between.
     private(set) var showsPicture = false
-    @ObservationIgnored private var pictureReadiness = PictureReadiness()
+    private var pictureReadiness = PictureReadiness()
     /// Whether `checkSegmentedPicture` is still watching a playlist that has shown no video frames yet.
-    @ObservationIgnored private var checkingSegmentsActive = false
+    private var checkingSegmentsActive = false
     /// Whether `repackageSegments` is currently opening `HLSRemux`.
-    @ObservationIgnored private var repackagingSegments = false
+    private var repackagingSegments = false
     /// The item playing now was repackaged because its picture didn't show (`repackage`, `repackageSegments`), and
     /// `watchRepackagedPicture` follows whether it shows now.
-    @ObservationIgnored private var repackagedForPicture = false
+    private var repackagedForPicture = false
     /// Playlists found to carry HEVC in MPEG-TS ahead of the picture (`checkPictureAhead`) that couldn't be repackaged:
     /// they open as they are again, and `checkSegmentedPicture` watches their frames as before.
-    @ObservationIgnored private var aheadNotRepackaged: Set<URL> = []
-    @ObservationIgnored private var pictureWatch: Task<Void, Never>?
-    @ObservationIgnored private var pictureWatchItem: ObjectIdentifier?
+    private var aheadNotRepackaged: Set<URL> = []
+    private var pictureWatch: Task<Void, Never>?
+    private var pictureWatchItem: ObjectIdentifier?
     /// Called by the player layer / controller when `isReadyForDisplay` changes, so the waiting backdrop drops on the
     /// exact frame the video appears (#2636, #1629, #1956) instead of lagging behind it.
     func setDisplayReady(_ ready: Bool) {
@@ -506,17 +506,17 @@ import CoreAudio
     /// draw plays its sound alone for the seconds `checkSegmentedPicture` takes to tell, and it was heard over the
     /// waiting screen before the repackaged video came. The player is muted for that while, and `muted` keeps
     /// showing the viewer's own choice; the sound comes back with the picture, an error, or the viewer's unmute.
-    @ObservationIgnored private var soundHeld = false
+    private var soundHeld = false
     /// The item whose stream lists a picture, or may list one (`HLSPicture.listed` couldn't tell):
     /// only its sound is held. Radio — a stream known to list none — never is.
-    @ObservationIgnored private var listsPicture: ObjectIdentifier?
+    private var listsPicture: ObjectIdentifier?
     /// Whether the item playing now lists a picture, in its tracks or in its stream.
     private var itemListsPicture: Bool {
         guard let item = player.currentItem else { return false }
         return listsPicture == ObjectIdentifier(item) || item.tracks.contains { $0.assetTrack?.mediaType == .video }
     }
     /// Missing track metadata alone is not evidence of a radio stream.
-    @ObservationIgnored private var radioConfirmed = false
+    private var radioConfirmed = false
     private func confirmRadioIfPlaying() {
         guard radioConfirmed, let item, player.currentItem === item, !itemListsPicture,
               item.tracks.contains(where: { $0.isEnabled && $0.assetTrack?.mediaType == .audio }) else { return }
@@ -632,7 +632,7 @@ import CoreAudio
     private(set) var audioChoices: [UngroupedAudio.Choice] = []
     private(set) var audioChoice: CMPersistentTrackID?
     /// Those of the tracks that nothing here decodes (TrueHD in an MP4, `PlayableSound`): never the one kept playing.
-    @ObservationIgnored private var ungroupedUnplayable: Set<CMPersistentTrackID> = []
+    private var ungroupedUnplayable: Set<CMPersistentTrackID> = []
     /// The item has subtitle tracks of its own (shown in AVKit's Subtitles menu, not with the subtitle files).
     var hasOwnSubtitles: Bool { mediaTracks.legible?.options.isEmpty == false }
     /// A live stream: played at the live edge, without scrubbing.
@@ -646,14 +646,14 @@ import CoreAudio
     /// The programme's scheduled duration, shown as progress while its media duration is unavailable.
     private(set) var replayProgressDuration: Double?
     private(set) var canSeekReplay = false
-    @ObservationIgnored private var replayCanReopen = false
-    @ObservationIgnored private var replayOffset = 0.0
-    @ObservationIgnored private var replaySeek: Task<Void, Never>?
+    private var replayCanReopen = false
+    private var replayOffset = 0.0
+    private var replaySeek: Task<Void, Never>?
     private var replaySeekTarget: Double?
-    @ObservationIgnored private var replaySeekID: UUID?
-    @ObservationIgnored private var replayReopenPaused = false
-    @ObservationIgnored private var replayTimeOrigin: Double?
-    @ObservationIgnored private var timelineObservation: NSKeyValueObservation?
+    private var replaySeekID: UUID?
+    private var replayReopenPaused = false
+    private var replayTimeOrigin: Double?
+    private var timelineObservation: NSKeyValueObservation?
 
     var replayElapsed: Double {
         if let replaySeekTarget { return replaySeekTarget }
@@ -741,7 +741,7 @@ import CoreAudio
     private(set) var paused = false
     private(set) var muted = false
     private(set) var volume: Float = 1
-    @ObservationIgnored private var volumeSave: Task<Void, Never>?
+    private var volumeSave: Task<Void, Never>?
     private(set) var quality: Int?
     private var playing: Channel?
     /// What plays now, its live room or plugin address already resolved: what a TV is sent (#749).
@@ -751,26 +751,26 @@ import CoreAudio
     private var automatic: URL?
     #if os(iOS)
     /// What `attach` opened last, to open again from `CastRelay` once AirPlay is chosen (`followAirPlay`).
-    @ObservationIgnored private var attached: (channel: Channel, url: URL, generation: UUID)?
+    private var attached: (channel: Channel, url: URL, generation: UUID)?
     /// The relay's address for that stream, which the next `attach` of it fetches from; and the stream it serves now.
-    @ObservationIgnored private var relayAddress: (url: URL, address: URL)?
-    @ObservationIgnored private var relayedForAirPlay: URL?
-    @ObservationIgnored private var airPlayRelay: Task<Void, Never>?
-    @ObservationIgnored private var airPlayRestore: Task<Void, Never>?
-    @ObservationIgnored private var airPlayRestoreID: UUID?
-    @ObservationIgnored private var wasOnAirPlay = false
-    @ObservationIgnored private var restoreAfterAirPlay = false
-    @ObservationIgnored private var routeObserver: NSObjectProtocol?
-    @ObservationIgnored private var interruptionObserver: NSObjectProtocol?
-    @ObservationIgnored private var wasPlayingBeforeInterruption = false
-    @ObservationIgnored private var externalObservation: NSKeyValueObservation?
-    @ObservationIgnored private var loggedRoute: String?
+    private var relayAddress: (url: URL, address: URL)?
+    private var relayedForAirPlay: URL?
+    private var airPlayRelay: Task<Void, Never>?
+    private var airPlayRestore: Task<Void, Never>?
+    private var airPlayRestoreID: UUID?
+    private var wasOnAirPlay = false
+    private var restoreAfterAirPlay = false
+    private var routeObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var wasPlayingBeforeInterruption = false
+    private var externalObservation: NSKeyValueObservation?
+    private var loggedRoute: String?
     #elseif os(tvOS)
-    @ObservationIgnored private var routeObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
     /// The address last looked at once the sound went to an AirPlay speaker, and its repackaging under way
     /// (`followAirPlaySpeaker`).
-    @ObservationIgnored private var airPlayLooked: URL?
-    @ObservationIgnored private var airPlaySpeaker: Task<Void, Never>?
+    private var airPlayLooked: URL?
+    private var airPlaySpeaker: Task<Void, Never>?
     #endif
     /// The drive plays its transcoded copy, which has none of the file's subtitles (#1343).
     var playsDriveCopy: Bool { driveCopy != nil }
@@ -780,7 +780,7 @@ import CoreAudio
     /// A line said once at the top of the picture for a few seconds (`DriveCopyNotice`): what
     /// the drive gave instead of the file, or why a picked engine can't take this video.
     private(set) var playerNotice: String?
-    @ObservationIgnored private var driveCopyNoticed: URL?
+    private var driveCopyNoticed: URL?
     private func showNotice(_ notice: String) {
         playerNotice = notice
         Task { @MainActor [weak self] in
@@ -825,9 +825,9 @@ import CoreAudio
     /// When the episode last asked its source for a fresh link after the server refused the one playing (`renewRefusedLink`).
     private var refusalRenewedAt: ContinuousClock.Instant?
     /// How long a drive file has waited with no bytes coming (`reopenIfSilent`, #2109).
-    @ObservationIgnored private var silentStall = SilentStall()
+    private var silentStall = SilentStall()
     /// How long the player has waited at one position while the video kept coming in (`leaveIfStuck`, #4716).
-    @ObservationIgnored private var stuckPlayback = StuckPlayback()
+    private var stuckPlayback = StuckPlayback()
     /// Remembers whether playback was already paused when a reconnect started, so it stays paused (#1641).
     private var recoveryPause = PlaybackRecoveryPause()
     /// Whether AVPlayer shows the picture of the file it just opened is being checked; the saved position waits.
@@ -855,10 +855,10 @@ import CoreAudio
     }
     private(set) var transfer = Transfer()
     /// The playing item's access and error logs for the once-a-second sample, read off the main thread (#6517).
-    @ObservationIgnored private let itemLogs = ItemLogReader()
+    private let itemLogs = ItemLogReader()
     /// How fast the opening video comes in, and whether this item was asked for the short buffer it then starts on.
-    @ObservationIgnored private var openingStart = OpeningStart()
-    @ObservationIgnored private var openingBuffer = false
+    private var openingStart = OpeningStart()
+    private var openingBuffer = false
     /// What the player did for this episode so far, newest last: the wait's small print.
     private(set) var steps: [String] = []
     /// Adds a step to the wait's small print; once the picture shows there is no wait to tell about.
@@ -936,7 +936,7 @@ import CoreAudio
     #if os(macOS)
     /// Feedback for the desktop window's relative seeks, including skips sent by system transport commands.
     /// Kept out of observable state: only the window's small HUD needs to redraw.
-    @ObservationIgnored var onRelativeSeek: ((Double, Double, Double) -> Void)?
+    var onRelativeSeek: ((Double, Double, Double) -> Void)?
     #endif
 
     func skip(_ seconds: Double) {
@@ -1896,7 +1896,7 @@ import CoreAudio
     /// item allows, and goes back up to it with the next item that can play faster. Observed, so the menus show a
     /// title's own speed once its episode begins (#3813).
     private(set) var chosenSpeed: Float = 1
-    @ObservationIgnored private var speedLimitObservations: [NSKeyValueObservation] = []
+    private var speedLimitObservations: [NSKeyValueObservation] = []
     private func setDefaultSpeed(_ speed: Float) {
         let playable = PlaybackSpeed.playable(speed, limit: speedLimit)
         speedWanted = playable < speed ? speed : nil
@@ -1925,8 +1925,8 @@ import CoreAudio
     private(set) var boost: Float?
     private(set) var boostWanted: Float?
     private(set) var boostAtLimit = false
-    @ObservationIgnored private var boostAsked: Float?
-    @ObservationIgnored private var throttle: SpeedBoost.Throttle?
+    private var boostAsked: Float?
+    private var throttle: SpeedBoost.Throttle?
     func setBoost(_ rate: Float?) {
         guard rate == nil || !paused else { return }
         boostAsked = rate
@@ -2237,9 +2237,9 @@ import CoreAudio
     }
     private var styleObserver: NSObjectProtocol?
     private var sleepObservers: [NSObjectProtocol] = []
-    @ObservationIgnored private var backgroundObservers: [NSObjectProtocol] = []
-    @ObservationIgnored private let backgroundGrace = BackgroundGrace(name: "Video")
-    @ObservationIgnored private var thermalObserver: NSObjectProtocol?
+    private var backgroundObservers: [NSObjectProtocol] = []
+    private let backgroundGrace = BackgroundGrace(name: "Video")
+    private var thermalObserver: NSObjectProtocol?
     private func recordThermalState() {
         guard player.currentItem != nil else { return }
         let state = switch ProcessInfo.processInfo.thermalState {
@@ -2253,11 +2253,11 @@ import CoreAudio
         Diagnostics.shared.record(.info, "player", "thermal=\(state) at=\(seconds.isFinite ? Int(seconds) : -1)s playing=\(player.timeControlStatus == .playing) "
             + "smoothing=\(enhancer.status.smoothing) upscaling=\(enhancer.status.upscaling) danmaku=\(!danmaku.isEmpty)")
     }
-    @ObservationIgnored private var jumpObserver: NSObjectProtocol?
-    @ObservationIgnored private var jumpResume: Task<Void, Never>?
+    private var jumpObserver: NSObjectProtocol?
+    private var jumpResume: Task<Void, Never>?
     /// Where the clock was at the last jump notice or once-a-second sample: none before the first sample, so the
     /// seek that restores a saved place (which has its own start, `restorePositionIfNeeded`) isn't taken for one.
-    @ObservationIgnored private var clockMark: SeekResume.Clock?
+    private var clockMark: SeekResume.Clock?
     private func markClock() {
         let seconds = player.currentTime().seconds
         clockMark = seconds.isFinite
@@ -2291,9 +2291,9 @@ import CoreAudio
             }
         }
     }
-    @ObservationIgnored private var delayObserver: NSObjectProtocol?
+    private var delayObserver: NSObjectProtocol?
     /// Shows delayed subtitle lines at the player's clock (`SubtitleCues.advance`), only while a delay is set.
-    @ObservationIgnored private var subtitleTimeObserver: Any?
+    private var subtitleTimeObserver: Any?
     /// Subtitles moved earlier or later (#599, #6030) reach the screen on a tenth-of-a-second clock rather than on the
     /// once-a-second sample: the Sync panel moves them a tenth at a time. A subtitle file the app shows itself (#576)
     /// has a twentieth-of-a-second one, so its lines are on time to a frame or so. Otherwise the lines go up as AVPlayer
@@ -2320,11 +2320,11 @@ import CoreAudio
             MainActor.assumeIsolated { self?.subtitles.advance(to: time.seconds) }
         }
     }
-    @ObservationIgnored private var subtitleClockInterval: Double?
+    private var subtitleClockInterval: Double?
     let mediaTracks = MediaTracks()
-    @ObservationIgnored private var subtitleScope: String?
+    private var subtitleScope: String?
     /// The source the video plays from, as subtitle and audio picks are remembered for it (#6818).
-    @ObservationIgnored private(set) var trackSource: String?
+    private(set) var trackSource: String?
 
     private static func subtitleScope(for channel: Channel) -> String? {
         if let scope = channel.historyContext?.id ?? channel.skipScope { return scope }
@@ -2504,9 +2504,9 @@ import CoreAudio
     }
     private var observation: NSKeyValueObservation?
     private var tracksObservation: NSKeyValueObservation?
-    @ObservationIgnored private var observedAudioTracks: [CMPersistentTrackID] = []
+    private var observedAudioTracks: [CMPersistentTrackID] = []
     /// The legible options the late subtitle restore last ran for, per generation (#7713).
-    @ObservationIgnored private var lateSubtitleRestore: (generation: UUID, options: [String])?
+    private var lateSubtitleRestore: (generation: UUID, options: [String])?
     private var failureObserver: NSObjectProtocol?
     private var preparation: Task<Void, Never>?
     /// The local HLS proxy the stream plays through, including ad filtering and recovery.
@@ -2523,13 +2523,13 @@ import CoreAudio
     /// The live channel whose lines `lines` are, for remembering the line the viewer chooses (`LiveLineMemory`).
     private var lineScope: String?
     /// `lines` are a replay's (catch-up): they open in the playlist's order, never by measured speed (#8326 review).
-    @ObservationIgnored private var linesOfReplay = false
+    private var linesOfReplay = false
     /// The line playing was picked by the viewer (`choose(line:)`), not opened by itself or reached by a fallback: a
     /// lock keeps that owner, so an automatic line is automatic again once unlocked (#8326 review).
-    @ObservationIgnored private var lineChosenByHand = false
+    private var lineChosenByHand = false
     /// Whether the line that opened has really started playing, before it is remembered automatically (#8326 review).
     private var lineMemoryRevision = 0
-    @ObservationIgnored private var livePlayCheck = LiveLineMemory.PlayCheck()
+    private var livePlayCheck = LiveLineMemory.PlayCheck()
     func start(_ channel: Channel, livePlaylist: Bool = false) {
         Self.current = self
         // The queue has already moved on to this episode by itself; never swallow an explicit restart after an error.
@@ -2984,9 +2984,12 @@ import CoreAudio
         // best-effort and is not a guarantee for every redirected HLS segment.
         // A subscription `hosts` redirect names where the stream really comes from; the relay's
         // loopback address is already final and is never redirected.
+        let options = Self.assetOptions(headers: channel.headers)
+            #if !MACOS13
+            .merging(MediaTypeHint.mimeType(for: url).map { [AVURLAssetOverrideMIMETypeKey: $0] } ?? [:]) { $1 }
+            #endif
         let asset = CloudStreams.asset(for: url) ?? CENCStreams.asset(for: url) ?? DashStreams.asset(for: url) ?? LiveRepair.asset(for: url)
-            ?? AVURLAsset(url: relayed ?? HostRedirects.shared.rewrite(url), options: Self.assetOptions(headers: channel.headers)
-                .merging(MediaTypeHint.mimeType(for: url).map { [AVURLAssetOverrideMIMETypeKey: $0] } ?? [:]) { $1 })
+            ?? AVURLAsset(url: relayed ?? HostRedirects.shared.rewrite(url), options: options)
         let item = AVPlayerItem(asset: asset)
         if url.scheme == CloudStreams.scheme {
             // The duration sets how far ahead the file is read, on this device and for this bitrate (#702).
@@ -3058,7 +3061,7 @@ import CoreAudio
         return PictureShape.landscape(track: track, presented: item?.presentationSize ?? .zero)
     }
     /// The shown size of the item's video track (`recordVideoFormat`), with the item it belongs to.
-    @ObservationIgnored private var trackPicture: (item: ObjectIdentifier, size: CGSize)?
+    private var trackPicture: (item: ObjectIdentifier, size: CGSize)?
 
     /// A file AVPlayer reads by itself and `Remux` can read too: not HLS, and not already repackaged.
     private static func repackagable(_ url: URL) -> Bool {

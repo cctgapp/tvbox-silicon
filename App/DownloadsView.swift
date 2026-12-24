@@ -10,7 +10,7 @@ import BackgroundTasks
 
 /// Downloaded episodes, the download queue, and how much space they take.
 struct DownloadsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var action: CachedShowAction?
     /// Videos or songs, once there are songs; videos first unless only songs are saved.
     @State private var kind = Kind.videos
@@ -42,7 +42,7 @@ struct DownloadsView: View {
         .screenBackdrop()
         .tabTitle(L10n.text("Offline Cache"))
         .task { await library.measure() }
-        .onChange(of: library.completedItems.count) { Task { await library.measure() } }
+        .compatOnChange(of: library.completedItems.count) { Task { await library.measure() } }
         #if os(macOS)
         // Space in one line under the window title, as Finder's status bar has it: beside a whole disk the
         // downloads were a sliver on a bar that was nearly all "Other".
@@ -73,8 +73,8 @@ struct DownloadsView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: selection == nil)
-        .onChange(of: library.completedItems.isEmpty) { _, empty in if empty { selection = nil } }
-        .onChange(of: kind) { _, _ in selection = nil }
+        .compatOnChange(of: library.completedItems.isEmpty) { _, empty in if empty { selection = nil } }
+        .compatOnChange(of: kind) { _, _ in selection = nil }
         #if DEBUG
         // `-qaSelectDownloads 1` opens the page selecting, with the first show picked.
         .onAppear {
@@ -323,7 +323,7 @@ private struct DownloadQueueSection: View {
 
 /// The finished shows section, observing only `completedItems` so download progress ticks don't re-group or re-diff it.
 private struct DownloadedShowsSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var sort: DownloadSort
     @Binding var reversed: Bool
     @Binding var action: CachedShowAction?
@@ -449,7 +449,7 @@ private struct DownloadedShowsSection: View {
                     }
                     .controlButton()
                     .focused($deleteAllFocused)
-                    .onChange(of: deleteAllFocused) { _, focused in if !focused { confirmsDeleteAll = false } }
+                    .compatOnChange(of: deleteAllFocused) { _, focused in if !focused { confirmsDeleteAll = false } }
                     .accessibilityIdentifier("downloads.deleteAll")
                     #else
                     Button(role: .destructive) { confirmsDeleteAll = true } label: {
@@ -702,7 +702,7 @@ private struct QueueRow: View {
     let item: DownloadItem
     let rate: Double?
     let position: Int?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     private var library: DownloadLibrary { .shared }
     var body: some View {
         #if os(macOS)
@@ -931,7 +931,7 @@ extension View {
 /// device however old it is, so it shows offline too; or the work the viewer picked on that page. A show never looked
 /// up is looked up once with what its download knows, one show at a time while the page is open. Shows TMDB doesn't
 /// have, and sources it doesn't cover (short dramas, Bilibili), keep the source's cover.
-@MainActor @Observable final class DownloadArtwork {
+@MainActor final class DownloadArtwork: ObservableObject {
     static let shared = DownloadArtwork()
     struct Entry {
         let details: TMDBMatch.Details
@@ -940,7 +940,7 @@ extension View {
     }
     private(set) var entries: [String: Entry] = [:]
     /// Shows looked at in this run of the app, found or not.
-    @ObservationIgnored private var tried: Set<String> = []
+    private var tried: Set<String> = []
 
     func details(for show: DownloadShow) -> TMDBMatch.Details? { entries[show.tmdbKey]?.details }
 
@@ -1018,7 +1018,7 @@ extension View {
 
 /// A downloaded show on the Downloads page: its picture with TMDB's logo over it, then the name and what is saved.
 private struct DownloadShowCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let show: DownloadShow
     /// Picked (or not) while selecting; nil otherwise.
     var selected: Bool? = nil
@@ -1126,8 +1126,8 @@ private struct DownloadShowArt: View {
                 }
             }
         }
-        .onChange(of: backdrop) { backdropAspect = nil }
-        .onChange(of: details?.logo) { logoAspect = nil }
+        .compatOnChange(of: backdrop) { backdropAspect = nil }
+        .compatOnChange(of: details?.logo) { logoAspect = nil }
         .accessibilityHidden(true)
     }
 }
@@ -1136,7 +1136,7 @@ private struct DownloadShowArt: View {
 /// saved episodes as tiles with TMDB's stills and titles, in the source's order or, with 倒序, the other way round.
 struct DownloadShowPage: View {
     let id: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @StoredSetting("downloads.episodesReversed") private var reversed = false
     @State private var action: CachedShowAction?
@@ -1154,7 +1154,7 @@ struct DownloadShowPage: View {
         .screenBackdrop()
         .screenTitle(show.map { artwork.details(for: $0)?.name ?? $0.title } ?? "")
         // Its last episode deleted: back to Downloads.
-        .onChange(of: show == nil) { _, gone in if gone { dismiss() } }
+        .compatOnChange(of: show == nil) { _, gone in if gone { dismiss() } }
         .task { if let show { await artwork.load([show]) } }
         .cachedShowAction($action)
         #if !os(tvOS)
@@ -1360,7 +1360,7 @@ private extension View {
 
 private struct MoreCachedEpisodes: View {
     let item: DownloadItem
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var listing: (video: Video, site: Site, flag: String, episodes: [Episode])?
     @State private var failure: String?
@@ -1452,7 +1452,7 @@ private struct DownloadPickMark: View {
         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
             .font(.title2).symbolRenderingMode(.palette)
             .foregroundStyle(selected ? Brand.onAccent : .white, selected ? Brand.accent : .black.opacity(0.35))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .accessibilityHidden(true)
     }
 }
@@ -1737,8 +1737,10 @@ struct DownloadPicker: View {
                     .padding(16)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
             }
+#if !MACOS13
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(max(listHeight, 56), 380))
+#endif
             Divider()
             HStack(spacing: 10) {
                 Toggle(L10n.text("Select All"), isOn: Binding(

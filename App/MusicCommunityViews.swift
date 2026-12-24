@@ -104,11 +104,11 @@ import AppKit
 
 /// The music charts (`MusicCommunity.Popular`), kept on disk so the rows show at once on the next visit, and asked for
 /// again every half hour at most (the server's answer changes no faster).
-@MainActor @Observable final class MusicHotModel {
+@MainActor final class MusicHotModel: ObservableObject {
     static let shared = MusicHotModel()
     private(set) var popular: MusicCommunity.Popular?
-    @ObservationIgnored private var loading = false
-    @ObservationIgnored private var restored = false
+    private var loading = false
+    private var restored = false
     static let freshFor: TimeInterval = 30 * 60
     nonisolated static let cacheKey = AnswerCache.key("music", "popular", "7")
 
@@ -144,7 +144,7 @@ enum MusicHotShelvesSetting {
 /// The Music page's Popular Songs and Popular Albums on Yingxia: what the most people played this week. Like Popular on
 /// Yingxia on Discover, only for someone who has played something here, and left out while nobody has.
 struct MusicHotShelves: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     private let model = MusicHotModel.shared
 
     var body: some View {
@@ -171,7 +171,7 @@ private func playable(_ songs: [MusicCommunity.Popular.Song]) -> [(song: MusicCo
 }
 
 private struct MusicHotSongsShelf: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let songs: [MusicCommunity.Popular.Song]
 
     var body: some View {
@@ -322,7 +322,7 @@ struct MusicListenerFaces: View {
 
 /// Every song on the chart, as a list: a row plays the chart from it.
 struct MusicHotSongsPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let songs: [MusicCommunity.Popular.Song]
 
     var body: some View {
@@ -343,7 +343,7 @@ struct MusicHotSongsPage: View {
         .screenBackdrop()
         .screenTitle(title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -374,7 +374,7 @@ struct MusicPlaylistShareItem: View {
 /// link. A page, not a sheet: a sheet on a pushed page hangs tvOS 27.
 struct MusicPlaylistSharePage: View {
     let id: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var link: URL?
     @State private var failure: String?
     @State private var working = false
@@ -414,7 +414,7 @@ struct MusicPlaylistSharePage: View {
         .screenBackdrop()
         .screenTitle(L10n.text("Share Playlist"))
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         .task { if link == nil, AccountStore.shared.signedIn { await share() } }

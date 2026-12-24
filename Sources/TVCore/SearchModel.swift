@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-@MainActor @Observable public final class SearchModel {
+@MainActor public final class SearchModel: ObservableObject {
     public var draft = ""
     public var selectedSource: String?
     public var results: [SearchSourceResult] = [] { didSet { revision &+= 1 } }
@@ -15,32 +15,32 @@ import Observation
     public var stopped = false
     /// A single bounded notice also covers answers omitted because even their error would exceed the budget.
     public private(set) var resultLimitMessage: String?
-    @ObservationIgnored private var omittedSources = Set<String>()
+    private var omittedSources = Set<String>()
     /// Sources this search left out because they are failing (`SourceHealth.paused`); a retry asks them.
     public private(set) var paused: [Site] = []
     /// Keys of the sources this search asks: searchable, not hidden by the viewer, not paused.
     public private(set) var asking: Set<String> = []
     /// Asks only the first sources, each for a set time (#4925: Discover's title page); nil asks every source for as long
     /// as it takes, as the Search tab does. Read when a search starts: change it before calling `search`.
-    @ObservationIgnored public var limits: SearchLimits?
+    public var limits: SearchLimits?
     /// The sources `limits` left out of this search, in the order they would have been asked. A retry or a resumed
     /// search doesn't ask them; `askLeftOut` does, when the viewer asks.
     public private(set) var leftOut: [Site] = []
     /// Sources a limited search asks wherever they come in the order: the one a title last played from (#4726).
-    @ObservationIgnored public var keeping: Set<String> = []
+    public var keeping: Set<String> = []
     /// Paused because the viewer left the results, not by Stop; `resumeSuspended` continues it.
     public private(set) var suspended = false
     /// The result at the top of the page, kept so a page built again opens where the viewer left it. SwiftUI
     /// writes it on every row scrolled past; observed, each write ran the whole search page again (TitleMatch over
     /// every result, the source chips) and scrolling a long list stuttered (#910). Nothing has to redraw when it changes.
-    @ObservationIgnored public var scrollID: String?
+    public var scrollID: String?
     /// Later result pages, in the order they arrived, so the grid only ever grows at its end.
     public private(set) var batches: [SearchBatch] = [] { didSet { revision &+= 1 } }
     public private(set) var loadingMore = false
     /// The next page to ask each source for; `Int.max` once a source has no more.
     private var nextPage: [String: Int] = [:]
     /// Next pages that failed in a row, per source: one more try, then the source is done for this search.
-    @ObservationIgnored private var pageFailures: [String: Int] = [:]
+    private var pageFailures: [String: Int] = [:]
     private(set) var moreTask: Task<Void, Never>?
     private var pageGeneration = UUID()
     private var resultsVisible = true
@@ -58,23 +58,23 @@ import Observation
     public private(set) var runStart: (date: Date, completed: Int)?
     /// How long the search had run when the viewer left it, and what was done when it began: its clock goes on from there
     /// on the way back rather than from 0:00 (#9168).
-    @ObservationIgnored private var elapsedBefore: (seconds: TimeInterval, completed: Int)?
+    private var elapsedBefore: (seconds: TimeInterval, completed: Int)?
     /// Sources cut off mid-answer when the viewer left the search, longest-waiting first. They are asked again after the
     /// ones not asked yet: asked first, a few slow ones took every place each time, and a search looked in on and left
     /// again never got past them (#9168).
-    @ObservationIgnored private var cutOff: [String] = []
+    private var cutOff: [String] = []
     private var generation = UUID()
     private(set) var task: Task<Void, Never>?
     /// Sources that started and answers that came in since the page last changed. They are applied together, at most
     /// `batchInterval` apart: each change redraws the whole search page (summary, every source chip, the results), and
     /// a 200-source search changed it about 13 times a second, so scrolling while it ran stuttered (#3961).
-    @ObservationIgnored private var pendingStarts: [Site] = []
-    @ObservationIgnored private var pendingResults: [SearchSourceResult] = []
-    @ObservationIgnored private var batchTask: Task<Void, Never>?
+    private var pendingStarts: [Site] = []
+    private var pendingResults: [SearchSourceResult] = []
+    private var batchTask: Task<Void, Never>?
     static let batchInterval: Duration = .milliseconds(250)
     /// While the viewer scrolls the results or the source chips, batches wait (`holdUpdates`), up to this long.
     static let longestHold: Duration = .seconds(2)
-    @ObservationIgnored private var holders = Set<String>()
+    private var holders = Set<String>()
 
     /// Holds batches back while `holder` (a scroll view) is scrolling, so the page under a moving finger doesn't
     /// change; what came in meanwhile shows as soon as it stops, or after `longestHold`.
@@ -90,28 +90,28 @@ import Observation
     private let store: SearchResultStore?
     private let owner = UUID().uuidString
     /// This search's run in `store`.
-    @ObservationIgnored private var storeRun: Int?
+    private var storeRun: Int?
     /// The cards kept in memory: about 1% of the device's memory (`SearchPayloadBudget.window`).
     var payloadBudget = SearchPayloadBudget()
     /// What this search may still put on disk.
-    @ObservationIgnored private var diskBudget = SearchPayloadBudget.disk
+    private var diskBudget = SearchPayloadBudget.disk
     /// Sources whose cards wait on disk: from which page on, and how many. Their answers in `results` keep only the
     /// page count; `videos(for:)` reads the cards back.
     private var spilled: [String: (from: Int, count: Int)] = [:] { didSet { revision &+= 1 } }
     /// The disk cards read last, so a chip opened again doesn't read them again.
-    @ObservationIgnored private var diskCards: [(source: String, videos: [Video])] = []
+    private var diskCards: [(source: String, videos: [Video])] = []
     /// False once an answer of this search couldn't be written: then it can't answer a repeated search.
-    @ObservationIgnored private var persisted = true
+    private var persisted = true
     private var subscriptionID: String?
     /// Each source's position in `SourceStrategy` order, or the viewer's own; matches are listed in this order.
     private var rank: [String: Int] = [:] { didSet { revision &+= 1 } }
     /// Changes with `results`, `batches` and `rank`, so what is worked out from them is worked out once per change.
-    @ObservationIgnored private var revision = 0
+    private var revision = 0
     /// The answers in source order and each source's videos, for `revision`. The search page reads them several
     /// times per redraw, once per source chip too, and it redraws each time a source starts or answers: sorting
     /// every answer each time kept the main thread busy for nearly half of a 200-source search, and scrolling
     /// the results or the chips while it ran dropped frames (#3961).
-    @ObservationIgnored private var derivedCache: Derived?
+    private var derivedCache: Derived?
     private struct Derived {
         let revision: Int
         let matches: [SearchSourceResult]
@@ -123,9 +123,9 @@ import Observation
     public var order: SourceOrder?
     /// Told of each source's answer as it arrives, for a page that reads the answers once each instead of on every redraw
     /// (Discover's title page, `DiscoverSources`).
-    @ObservationIgnored public var onResult: (@MainActor (SearchSourceResult) -> Void)?
+    public var onResult: (@MainActor (SearchSourceResult) -> Void)?
     /// Progress can advance without a retained answer when its payload does not fit.
-    @ObservationIgnored public var onProgress: (@MainActor () -> Void)?
+    public var onProgress: (@MainActor () -> Void)?
     public init(http: HTTPClient = HTTPClient(), store: SearchResultStore? = .shared, limits: SearchLimits? = nil) {
         self.http = http; self.store = store; self.limits = limits
     }

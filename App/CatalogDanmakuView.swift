@@ -3,7 +3,7 @@ import AVKit
 import TVCore
 import UniformTypeIdentifiers
 
-@MainActor @Observable final class CatalogDanmakuModel: NSObject {
+@MainActor final class CatalogDanmakuModel: NSObject, ObservableObject {
     private(set) var comments: [CatalogDanmakuComment] = []
     private(set) var track = ""
     private(set) var revision = UUID()
@@ -38,11 +38,11 @@ import UniformTypeIdentifiers
     private var allowsAutomatic = true
     private var manuallySelected = false
     private var selectedOverridesSource = false
-    @ObservationIgnored private var currentResolver: DanmakuResolver?
-    @ObservationIgnored private var synchronizingPreferences = false
-    @ObservationIgnored private var preferences = Preferences.load()
-    @ObservationIgnored private var preferencesTask: Task<Void, Never>?
-    @ObservationIgnored private var retriesSavedPreferences = false
+    private var currentResolver: DanmakuResolver?
+    private var synchronizingPreferences = false
+    private var preferences = Preferences.load()
+    private var preferencesTask: Task<Void, Never>?
+    private var retriesSavedPreferences = false
     private(set) var automaticState = "idle"
     private(set) var source = ""
     private(set) var fromCache = false
@@ -152,8 +152,8 @@ import UniformTypeIdentifiers
         }
     }
 
-    @ObservationIgnored private var renderedKey: String?
-    @ObservationIgnored private var rendered: [Danmaku] = []
+    private var renderedKey: String?
+    private var rendered: [Danmaku] = []
     var renderedRevision: String { "\(revision):\(offset)" }
     var renderedComments: [Danmaku] {
         let key = renderedRevision
@@ -169,9 +169,9 @@ import UniformTypeIdentifiers
     }
 
     /// What the video page's TMDB match says about the title (`DanmakuQuery.Hint`), read as matching starts.
-    @ObservationIgnored private var hint: (@Sendable () async -> DanmakuQuery.Hint?)?
+    private var hint: (@Sendable () async -> DanmakuQuery.Hint?)?
     /// The last one read: a show's next episode asks with it too (`prefetch`).
-    @ObservationIgnored private var lastHint: DanmakuQuery.Hint?
+    private var lastHint: DanmakuQuery.Hint?
 
     /// The names automatic matching asks for (`DanmakuQuery`), with the file's name for a server's match. A show
     /// picked by hand under its names as they were (before they were read) keeps them, so the pick is still followed.
@@ -524,7 +524,7 @@ struct CatalogDanmakuSettingsView: View {
                 }
                 .padding(.horizontal, 40)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             // The remote goes straight to what was found: the show's episode playing now, or the first tile.
             .task(id: tiles.first?.id) {
                 guard let target = tvTarget ?? tiles.first?.id else { return }
@@ -551,7 +551,7 @@ struct CatalogDanmakuSettingsView: View {
     }
     #else
     private var form: some View {
-        @Bindable var model = model
+        @ObservedObject var model = model
         return NavigationStack {
             ScrollViewReader { proxy in
                 Form {
@@ -679,9 +679,9 @@ struct CatalogDanmakuSettingsView: View {
         #endif
         .onAppear { keyword = CatalogDanmakuMatcher.withoutReleaseNotes(channelName.components(separatedBy: " · ").first ?? channelName) }
         .onDisappear { cancelWork() }
-        .onChange(of: server) { _, _ in resetSearch() }
-        .onChange(of: preferredSource) { _, _ in resetSearch() }
-        .onChange(of: searchServer) { _, _ in resetSearch() }
+        .compatOnChange(of: server) { _, _ in resetSearch() }
+        .compatOnChange(of: preferredSource) { _, _ in resetSearch() }
+        .compatOnChange(of: searchServer) { _, _ in resetSearch() }
         .onReceive(NotificationCenter.default.publisher(for: DanmakuService.changed)) { _ in
             servers = DanmakuService.servers()
             if !servers.contains(searchServer) { searchServer = servers[0] }

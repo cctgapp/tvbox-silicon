@@ -78,7 +78,7 @@ struct GenerateSubtitlesSheet: View {
         .frame(minWidth: 460, minHeight: 400)
         #endif
         .task { await model.loadSize() }
-        .onChange(of: model.state) { _, state in
+        .compatOnChange(of: model.state) { _, state in
             if state == .ready, startsWhenReady { begin() }
         }
     }

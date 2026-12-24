@@ -6,7 +6,7 @@ import Observation
 /// deadline, so the ones that stopped answering can be found in one go. Only the viewer starts it, and nothing is
 /// turned off here: the page lists the failing sources for the viewer to turn off, and a source that comes back can be
 /// turned on again. The latest answers are kept in the Novels folder.
-@MainActor @Observable public final class NovelSourceCheck {
+@MainActor public final class NovelSourceCheck: ObservableObject {
     public static let shared = NovelSourceCheck()
     /// Sources asked at once. Each is its own website, so this is wider than the plugins' `SourceCheck.width`.
     public nonisolated static let width = 8
@@ -30,13 +30,13 @@ import Observation
     public private(set) var done = 0
     public private(set) var finishedAt: Date?
 
-    @ObservationIgnored private var pending: [String: Answer] = [:]
-    @ObservationIgnored private var asked = 0
-    @ObservationIgnored private var shownAt = Date.distantPast
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var pending: [String: Answer] = [:]
+    private var asked = 0
+    private var shownAt = Date.distantPast
+    private var task: Task<Void, Never>?
     /// Which check is current, so a stopped one's late answers land nowhere.
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private let file: URL
+    private var generation = 0
+    private let file: URL
 
     private struct Saved: Codable {
         let finishedAt: Date?
@@ -122,8 +122,22 @@ import Observation
         return await isConnected() ? outcome : .skipped
     }
 
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func take() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
+    }
+
     private nonisolated static func isConnected() async -> Bool {
-        for await path in NWPathMonitor() { return path.status == .satisfied }
-        return true
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor()
+            let once = OnceFlag()
+            monitor.pathUpdateHandler = { path in
+                guard once.take() else { return }
+                continuation.resume(returning: path.status == .satisfied)
+                monitor.cancel()
+            }
+            monitor.start(queue: DispatchQueue.global())
+        }
     }
 }

@@ -40,7 +40,7 @@ public enum RowOrder {
 
 /// Watch Now's rows in the viewer's order, the sources whose home rows it shows (#3808), and the sections switched off.
 /// Kept with the profile's playback settings, as pinned sources are; the order is synced the same way.
-@MainActor @Observable public final class WatchNowLayout {
+@MainActor public final class WatchNowLayout: ObservableObject {
     nonisolated public static let sourcePrefix = "source:"
     static let key = "watchNowLayout.v1"
     static let hiddenKey = "watchNowLayout.hidden.v1"
@@ -54,7 +54,7 @@ public enum RowOrder {
     public private(set) var revision = 0
     private let defaults: UserDefaults
     /// Called after the order changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     /// `legacy` holds the app-wide switches of older builds (`defaults` itself when nil). `answers: nil` keeps
     /// tests and QA's isolated data off disk.
@@ -265,18 +265,18 @@ public enum RowOrder {
 
 /// Watch Now's category rows, kept until the profile changes. A row older than ten minutes loads again when it comes on
 /// screen, showing the old covers until the new ones arrive; a load runs to the end even if the row scrolls away. Apple TV and iPhone share it.
-@MainActor @Observable public final class WatchNowRows {
+@MainActor public final class WatchNowRows: ObservableObject {
     public struct Row { public var videos: [Video]; var date: Date }
     public private(set) var rows: [String: Row] = [:]
-    @ObservationIgnored private var loading: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private let answers: AnswerCache?
+    private var loading: [String: Task<Void, Never>] = [:]
+    private let answers: AnswerCache?
     private let profile: String
-    @ObservationIgnored private var restoring: Task<Void, Never>?
+    private var restoring: Task<Void, Never>?
     private var restored = false
     /// Kept row keys in write order, oldest first, so the oldest can be evicted without a disk read on the main thread.
-    @ObservationIgnored private var index: [String] = []
+    private var index: [String] = []
     /// The profile closed: a load still waiting for the disk must not start on the retired rows.
-    @ObservationIgnored private var closed = false
+    private var closed = false
 
     /// `answers: nil` for tests and QA's isolated data, which keep nothing on disk.
     public init(answers: AnswerCache? = nil, profile: String = Profile.mainID) {

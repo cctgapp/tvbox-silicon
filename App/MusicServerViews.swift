@@ -17,7 +17,7 @@ enum MusicServerSection: String, CaseIterable, Hashable {
 }
 
 /// One server's page and its lists, fetched as they are first shown.
-@MainActor @Observable final class MusicServerPageModel {
+@MainActor final class MusicServerPageModel: ObservableObject {
     let serverID: String
     var section: MusicServerSection = .recent { didSet { Task { await load(section) } } }
     private(set) var albums: [MusicServerSection: [MusicCollection]] = [:]
@@ -30,7 +30,7 @@ enum MusicServerSection: String, CaseIterable, Hashable {
     private(set) var error: String?
     /// Albums A–Z come a page at a time; false once a page came back short.
     private(set) var moreAlbums = true
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
     static let page = 60
 
     init(serverID: String) { self.serverID = serverID }
@@ -107,7 +107,7 @@ enum MusicServerSection: String, CaseIterable, Hashable {
 /// search, each played through the Music queue like any list.
 struct MusicServerView: View {
     let serverID: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var model: MusicServerPageModel
     @State private var query = ""
     @State private var picker = MusicSongPicker(.list)
@@ -147,13 +147,13 @@ struct MusicServerView: View {
             .pageContainer()
         }
         .musicOwnSearch(text: $query, prompt: L10n.text("Search %@", title))
-        .onChange(of: query) { _, text in picker.end(); model.search(text) }
-        .onChange(of: model.section) { picker.end() }
+        .compatOnChange(of: query) { _, text in picker.end(); model.search(text) }
+        .compatOnChange(of: model.section) { picker.end() }
         .musicPickerBar(picker, tracks: shownSongs)
         .screenBackdrop()
         .screenTitle(title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -298,7 +298,7 @@ struct MusicServerArtistView: View {
     let serverID: String
     let artistID: String?
     let name: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var albums: [MusicCollection]?
     @State private var tracks: [MusicTrack] = []
     @State private var error: String?
@@ -331,7 +331,7 @@ struct MusicServerArtistView: View {
         .screenBackdrop()
         .screenTitle(name)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)

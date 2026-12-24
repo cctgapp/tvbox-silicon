@@ -14,7 +14,7 @@ struct CloudPosterLink<Folder: View>: View {
     var play: (() -> Void)? = nil
     var localFolderID: String? = nil
     @ViewBuilder let folder: () -> Folder
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var localFrame: (LocalVideoThumbnails.Request, CGImage)?
     @State private var work: CloudPosters.Work?
     @AppStorage(MediaBadgeSetting.key) private var showsMediaBadges = true
@@ -327,7 +327,7 @@ struct MediaLibraryView: View {
 /// the server's search finds. Posters load at the wall's size from the server (`Emby.wallPosterHeight`) through the poster
 /// loader, whose memory keeps a bounded few, so a library of thousands scrolls without holding them all.
 private struct MediaTitleWall<Header: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(tvOS)
     @Environment(\.dismiss) private var dismiss
     #endif

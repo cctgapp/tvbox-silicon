@@ -9,21 +9,21 @@ import TVCore
 /// or corrected. Speech is recognized on the device when it can be, else by Apple's speech service.
 /// iPhone and iPad only: Apple TV's remote already dictates into the keyboard, and on the Mac the system's dictation
 /// works in the field (the Mac app isn't signed for the microphone).
-@MainActor @Observable final class AssistantDictation {
+@MainActor final class AssistantDictation: ObservableObject {
     enum State: Equatable { case idle, starting, listening }
     private(set) var state: State = .idle
     /// Why listening didn't start or stopped early, for a line under the field; nil when all is well.
     var failure: String?
 
-    @ObservationIgnored private var engine: AVAudioEngine?
-    @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
-    @ObservationIgnored private var task: SFSpeechRecognitionTask?
-    @ObservationIgnored private var quiet: Task<Void, Never>?
-    @ObservationIgnored private var restoredSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
+    private var engine: AVAudioEngine?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var quiet: Task<Void, Never>?
+    private var restoredSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
     /// Counts the times listening started, so a late answer from an earlier time is dropped.
-    @ObservationIgnored private var round = 0
+    private var round = 0
     /// Something was heard since listening started.
-    @ObservationIgnored private var heard = false
+    private var heard = false
 
     /// Starts listening, or stops it. `draft` is what the message holds now; `write` gets it with what was heard after it.
     func toggle(draft: String, write: @escaping @MainActor (String) -> Void) {

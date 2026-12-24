@@ -245,9 +245,9 @@ enum MoreLayout: String, CaseIterable, Identifiable {
 }
 
 struct MoreView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
+    @EnvironmentObject private var announcements: Announcements
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     /// Tiles or one list of rows (#2849); remembered.
     @AppStorage(Self.layoutKey) private var layout = MoreLayout.tiles
@@ -533,7 +533,7 @@ struct EditTabBarRow: View {
 
 /// The tab bar editor as a page: from Settings' Edit Tab Bar, and from More's menu (#7877).
 struct TabBarEditorPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -812,7 +812,7 @@ private struct TabIconPicker: View {
     }
 }
 
-@MainActor @Observable private final class TabBarPreviewModel {
+@MainActor private final class TabBarPreviewModel: ObservableObject {
     var bar: [AppSection]
     init(bar: [AppSection]) { self.bar = bar }
 }

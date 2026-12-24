@@ -236,7 +236,9 @@ struct MangaSourcesView: View {
 
             Section {
                 TextField(L10n.text("Source address (.js/.py/.jar)"), text: $address)
+#if !MACOS13
                     .textContentType(.URL)
+#endif
                     #if os(iOS)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     #endif
@@ -258,7 +260,9 @@ struct MangaSourcesView: View {
                     .textInputAutocapitalization(.never)
                     #endif
                 TextField(L10n.text("Address"), text: $komgaAddress)
+#if !MACOS13
                     .textContentType(.URL)
+#endif
                     #if os(iOS)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     #endif
@@ -274,8 +278,8 @@ struct MangaSourcesView: View {
                 Text(L10n.text("A Komga server's libraries become categories and its series comics. An address without a scheme uses HTTPS; an http:// address sends the account unencrypted. Leave Account empty to use an API key as the password. The account is kept in the Keychain, for this profile and server only."))
             }
         }
-        .onChange(of: filter) { _, _ in selected.removeAll(); confirmingRemoval = false }
-        .onChange(of: store.generation) { _, _ in
+        .compatOnChange(of: filter) { _, _ in selected.removeAll(); confirmingRemoval = false }
+        .compatOnChange(of: store.generation) { _, _ in
             selecting = false; selected.removeAll(); confirmingRemoval = false
         }
         .confirmationDialog(L10n.text("Delete %lld selected items?", shown.filter { selected.contains($0) }.count), isPresented: $confirmingRemoval, titleVisibility: .visible) {
@@ -508,7 +512,7 @@ struct MangaRepositoryView: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 300)
             }
         }
-        .onChange(of: focusedEntry) { _, _ in removing = nil }
+        .compatOnChange(of: focusedEntry) { _, _ in removing = nil }
         .task { if entries == nil { await load() } }
     }
 
@@ -622,9 +626,9 @@ struct MangaRepositoryView: View {
                 }
             } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
-        .onChange(of: language) { _, _ in selected.removeAll() }
-        .onChange(of: filter) { _, _ in selected.removeAll() }
-        .onChange(of: store.generation) { _, _ in selecting = false; selected.removeAll() }
+        .compatOnChange(of: language) { _, _ in selected.removeAll() }
+        .compatOnChange(of: filter) { _, _ in selected.removeAll() }
+        .compatOnChange(of: store.generation) { _, _ in selecting = false; selected.removeAll() }
         .screenTitle(MangaSources.title(of: url))
         .task { if entries == nil { await load() } }
     }

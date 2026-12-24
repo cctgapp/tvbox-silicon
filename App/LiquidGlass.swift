@@ -269,11 +269,13 @@ private struct LiquidGlassSurface<Scene: View>: ViewModifier {
             .frame(width: frame.width, height: frame.height, alignment: .topLeading)
             .clipped()
             .blur(radius: LiquidGlass.blur, opaque: true)
+#if !MACOS13
             .layerEffect(ShaderLibrary.liquidGlass(.float2(frame.size), .float(radius), .float(rim), .float(0.15),
                                                    .float(saturation), .float(brightness),
                                                    // Never an empty buffer: one ripple long over.
                                                    .floatArray(ripples.isEmpty ? [0, 0, 99] : ripples)),
                          maxSampleOffset: CGSize(width: rim * 1.3 + 52, height: rim * 1.3 + 52))
+#endif
             .clipShape(shape)
     }
 }

@@ -6,15 +6,15 @@ import TVCore
 /// Every list here is kept on disk once it has loaded (`AnswerCache`, keyed by the app's language and the server): the
 /// page opens on the kept lists at once and asks for new ones in the background, which replace them as they arrive. A
 /// list that fails to load keeps the copy on screen. Pulling the page down or ↻ always asks again.
-@MainActor @Observable private final class DiscoverModel {
+@MainActor private final class DiscoverModel: ObservableObject {
     /// One for the app's life, read from disk as the app opens (`DiscoverPreload`): the page is built again whenever it
     /// comes back (the Mac's sidebar, another profile) and the first time its tab is picked, and a model of its own had
     /// nothing to show on that first frame. The page's static shelves (Browse by Genre) drew alone at the top, then the
     /// hero and the shelves arrived a moment later and pushed them down the screen.
     static let shared = DiscoverModel()
     /// One feed's titles, observed by themselves: a list landing redraws the shelves that show it, not the whole page.
-    @MainActor @Observable final class Shelf { fileprivate(set) var page: TMDBCatalog.Page? }
-    @ObservationIgnored private let shelves = Dictionary(uniqueKeysWithValues: DiscoverModel.feeds.map { ($0, Shelf()) })
+    @MainActor final class Shelf: ObservableObject { fileprivate(set) var page: TMDBCatalog.Page? }
+    private let shelves = Dictionary(uniqueKeysWithValues: DiscoverModel.feeds.map { ($0, Shelf()) })
     /// Every list. Reading it follows all of them: a single shelf reads `page(_:)`.
     var pages: [TMDBCatalog.Feed: TMDBCatalog.Page] { shelves.compactMapValues(\.page) }
     /// No list has a title.
@@ -51,7 +51,7 @@ import TVCore
     }
 
     /// Loads under way, by name.
-    @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+    private var running: [String: Task<Void, Never>] = [:]
     /// One load of a kind at a time, which belongs to the model, not to the page that asked: a page built again while it
     /// loads (the app opening, the Mac's sidebar) took the first page's requests down with it, and its own ask was turned
     /// away because one was running, so Discover stayed empty. Everyone who asks waits for the one running; `again` (a
@@ -310,7 +310,7 @@ enum DiscoverPreload {
 /// Catalog layout: a 1.5:1 portrait hero, 17 pt gutters,
 /// 116 × 174 pt covers, and a wider landscape rail for the weekly trend list.
 struct DiscoverView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var systemScheme
     #if !os(tvOS)
     @StoredSetting(HeroTintPreference.key) private var usesPosterTint = HeroTintPreference.standard
@@ -577,7 +577,7 @@ struct DiscoverView: View {
         .task { await model.load(first: feedsInOrder) }
         .task(id: featured) { await adopt(featured) }
         // Back in the app after a while: lists that have aged are asked for again, in the background.
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             guard phase == .active, onScreen else { return }
             Task {
                 await model.load(freshFor: DiscoverModel.foregroundFreshFor)
@@ -1171,7 +1171,7 @@ struct DiscoverView: View {
                         DiscoverTVCollection(feed: feed, items: Array(model.items(feed).prefix(10)))
                     }
                 }.padding(.horizontal, DiscoverLayout.gutter).padding(.vertical, 24)
-            }.scrollClipDisabled().focusSection()
+            }.compatScrollClipDisabled().focusSection()
             #else
             DiscoverRail {
                 // Lazy: each collection card holds a rail of its own, and an eager stack laid out every card and every
@@ -1192,7 +1192,7 @@ struct DiscoverView: View {
 
 /// Interaction state is read only by the hero and its background. A scroll offset or page
 /// change must not re-evaluate all of the poster rails and their navigation destinations.
-@MainActor @Observable private final class DiscoverHeroState {
+@MainActor private final class DiscoverHeroState: ObservableObject {
     var id: String? {
         didSet {
             // A jump past the covers at hand (a page dot): the last title's stays until the new one is painted.
@@ -1207,11 +1207,11 @@ struct DiscoverView: View {
     private var standIn: DiscoverPaint?
     var firstKey: String?
     /// What the covers at hand were loaded for: another list, a refresh or another shape loads them all again.
-    @ObservationIgnored var loadedFor: AnyHashable?
+    var loadedFor: AnyHashable?
     /// Titles whose details and file were asked for since.
-    @ObservationIgnored var fetched: Set<String> = []
+    var fetched: Set<String> = []
     /// Titles whose cover was painted since.
-    @ObservationIgnored var painted: Set<String> = []
+    var painted: Set<String> = []
 
     /// How many titles to each side keep a painted cover. The Mac moves one at a time; a swipe or the remote can run
     /// through a few before the next covers are in.
@@ -1243,7 +1243,7 @@ struct DiscoverView: View {
         paints = kept
     }
     /// The hero is wider than tall, as its background last loaded the covers.
-    @ObservationIgnored var wide = false
+    var wide = false
     var pageProgress: CGFloat = 0
     var dragging = false
     var paint: DiscoverPaint? { paints[id ?? firstKey ?? ""] ?? standIn ?? paints[firstKey ?? ""] }
@@ -1469,10 +1469,10 @@ private struct DiscoverHeroCarousel: View {
                         .buttonStyle(.plain).id(item.key)
                         .accessibilityIdentifier("discover.hero.\(item.key)")
                     }
-                }.scrollTargetLayout()
+                }.compatScrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
-            .scrollPosition(id: Binding(get: { state.id ?? items.first?.key }, set: { state.id = $0 }))
+            .compatScrollPosition(id: Binding(get: { state.id ?? items.first?.key }, set: { state.id = $0 }))
             .scrollIndicators(.hidden)
             #endif
             #if os(iOS)
@@ -1995,7 +1995,7 @@ private struct DiscoverTVCollection: View {
                     }
                 }.padding(28)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .frame(width: 855, height: 276)
             .background(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.38))
         }
@@ -2107,7 +2107,7 @@ struct DiscoverTVGrid<Chips: View, Footer: View>: View {
             .frame(width: Self.width).frame(maxWidth: .infinity)
             .padding(.bottom, 80)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .ignoresSafeArea(edges: .top)
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -2135,7 +2135,7 @@ private struct DiscoverTVRow<Content: View>: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: DiscoverLayout.spacing) { content() }
                 .padding(.horizontal, DiscoverLayout.gutter).padding(.vertical, 24)
-        }.scrollClipDisabled().focusSection()
+        }.compatScrollClipDisabled().focusSection()
     }
 }
 
@@ -2689,7 +2689,7 @@ struct DoubanAudienceBadge: View {
             if audienceLineupsVisible, let work = entry.match?.key { AudienceCoverBadge(work: work, size: size) }
         }
         .onAppear { if audienceLineupsVisible { DoubanMatchStore.shared.want(item) } }
-        .onChange(of: audienceLineupsVisible) { _, visible in if visible { DoubanMatchStore.shared.want(item) } }
+        .compatOnChange(of: audienceLineupsVisible) { _, visible in if visible { DoubanMatchStore.shared.want(item) } }
         .allowsHitTesting(false)
     }
 }
@@ -2728,7 +2728,7 @@ private struct DoubanListView: View {
             }
         }
         #if os(tvOS)
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .ignoresSafeArea(edges: .top)
         .toolbar(.hidden, for: .navigationBar)
         #else
@@ -2781,7 +2781,7 @@ private struct DoubanListView: View {
 /// A Douban title opens as the TMDB title of the same kind, name and year, with its seasons, cast and Search
 /// Sources. Without one it keeps Douban's card, and Search Sources looks for it by its Douban name.
 private struct DoubanTitleView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: DoubanCatalog.Item
     @State private var match: TMDBCatalog.Item?
     @State private var looked = false

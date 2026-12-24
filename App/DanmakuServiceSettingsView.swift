@@ -189,7 +189,7 @@ struct DanmakuServiceSettings: View {
         } footer: { Text(DanmakuService.serversNote) }
         #if os(iOS)
         .environment(\.editMode, $editMode)
-        .onChange(of: servers.count) { _, count in if count <= 1 { editMode = .inactive } }
+        .compatOnChange(of: servers.count) { _, count in if count <= 1 { editMode = .inactive } }
         #endif
 
         if showsDisplay {
@@ -202,7 +202,7 @@ struct DanmakuServiceSettings: View {
             }
         }
         }
-        .onChange(of: address) { _, _ in failure = nil; tested = nil; saved = false; copied = false }
+        .compatOnChange(of: address) { _, _ in failure = nil; tested = nil; saved = false; copied = false }
         .alert(L10n.text("Rename Server"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L10n.text("Name"), text: $draftName)
             Button(L10n.text("Cancel"), role: .cancel) { renaming = nil }

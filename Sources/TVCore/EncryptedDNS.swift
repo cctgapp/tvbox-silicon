@@ -15,7 +15,7 @@ import Observation
 /// Required encryption is strict: with the provider unreachable, names don't resolve at all. So a provider is only put
 /// in force once it has answered a query, and it is off by default, as in TVBox players, where the configuration's
 /// list is only what the viewer may choose from. A VPN's or a DNS profile's own resolver still wins over it.
-@MainActor @Observable public final class EncryptedDNS {
+@MainActor public final class EncryptedDNS: ObservableObject {
     public static let shared = EncryptedDNS()
     public static let choiceKey = "dohProvider"
 
@@ -35,11 +35,11 @@ import Observation
     /// The providers of the current subscription that can be used: DNS-over-HTTPS needs an https address.
     public private(set) var providers: [DohProvider] = []
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let probe: @Sendable (DohProvider) async -> Bool
-    @ObservationIgnored private let apply: @MainActor (DohProvider?) -> Void
-    @ObservationIgnored private var applied: DohProvider?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private let defaults: UserDefaults
+    private let probe: @Sendable (DohProvider) async -> Bool
+    private let apply: @MainActor (DohProvider?) -> Void
+    private var applied: DohProvider?
+    private var task: Task<Void, Never>?
 
     public init(defaults: UserDefaults = .standard,
                 probe: @escaping @Sendable (DohProvider) async -> Bool = { await DohQuery.answers($0) },

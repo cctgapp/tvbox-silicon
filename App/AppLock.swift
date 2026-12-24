@@ -12,7 +12,7 @@ import UIKit
 
 /// App Lock and Profile Lock (#2978, #3000): when the lock screen shows, the passcode screens the app asks for, and Face
 /// ID / Touch ID. The lock only covers the UI: what plays in Picture in Picture or as music keeps playing.
-@MainActor @Observable final class AppLock {
+@MainActor final class AppLock: ObservableObject {
     static let shared = AppLock()
     let settings = AppLockSettings.shared
     private(set) var session: AppLockSession
@@ -22,8 +22,8 @@ import UIKit
     private(set) var request: Request?
     /// Counts the times the lock screen came up, so each starts afresh (and offers Face ID once).
     private(set) var episode = 0
-    @ObservationIgnored private(set) weak var store: Store?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private(set) weak var store: Store?
+    private var observers: [NSObjectProtocol] = []
     /// In front: Face ID and Touch ID are only offered then, as the system asks.
     private(set) var isActive = true
 
@@ -332,9 +332,9 @@ private struct AppLockModifier: ViewModifier {
             }
             .onAppear { lock.attach(store) }
             #if !os(macOS)
-            .onChange(of: phase, initial: true) { _, phase in lock.phaseChanged(phase) }
-            .onChange(of: lock.hidesContent, initial: true) { _, _ in update() }
-            .onChange(of: lock.session.isLocked || lock.request != nil) { _, _ in update() }
+            .compatOnChange(of: phase, initial: true) { _, phase in lock.phaseChanged(phase) }
+            .compatOnChange(of: lock.hidesContent, initial: true) { _, _ in update() }
+            .compatOnChange(of: lock.session.isLocked || lock.request != nil) { _, _ in update() }
             #endif
     }
     #if !os(macOS)

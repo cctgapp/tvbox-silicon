@@ -4,7 +4,7 @@ import TVCore
 
 /// Tells people when a new version is out and, after they update, what it brings.
 /// Reads the release feed the website publishes; the bundled copy covers offline launches.
-@MainActor @Observable final class Updates {
+@MainActor final class Updates: ObservableObject {
     enum Sheet: Identifiable {
         /// Newer releases to install, newest first.
         case available([ReleaseFeed.Release])
@@ -228,7 +228,7 @@ import TVCore
 /// pill buttons, and a shelf of artwork cards, one per feature.
 struct ReleaseNotesView: View {
     let sheet: Updates.Sheet
-    @Environment(Updates.self) private var updates
+    @EnvironmentObject private var updates: Updates
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -382,7 +382,7 @@ struct ReleaseNotesView: View {
         }
         .padding(.horizontal, Size.margin)
         #if os(tvOS)
-        ScrollView { rows.padding(.vertical, 20) }.scrollIndicators(.hidden).scrollClipDisabled()
+        ScrollView { rows.padding(.vertical, 20) }.scrollIndicators(.hidden).compatScrollClipDisabled()
         #else
         // A sheet sizes to its content: the rows' own height, up to about four rows, past which the list scrolls.
         // Measured, since whole descriptions make rows of different heights (#3305).
@@ -398,7 +398,7 @@ struct ReleaseNotesView: View {
         #if os(tvOS)
         ScrollView(.horizontal) { cards.padding(.horizontal, Size.margin) }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         #else
         // A mouse wheel can't scroll sideways, so the strip adds dragging and arrows floating at its ends.
         ScrollStrip(overlayArrows: true, arrowCenter: Size.card * 9 / 32) { cards.padding(.horizontal, Size.margin) }
@@ -649,6 +649,7 @@ private struct ReleaseBackdrop: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !animated)) { context in
             let drift = Float(sin(context.date.timeIntervalSinceReferenceDate * 0.3)) * 0.12
+#if !MACOS13
             if #available(iOS 18, tvOS 18, *) {
                 MeshGradient(width: 3, height: 3, points: [
                     [0, 0], [0.5, 0], [1, 0],
@@ -663,6 +664,7 @@ private struct ReleaseBackdrop: View {
                     .mask { LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom) }
                     .background(.black)
             }
+#endif
         }
         .overlay { LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.35), .black], startPoint: .top, endPoint: .bottom) }
         .accessibilityHidden(true)
@@ -809,13 +811,13 @@ private struct UpdatePresentation: ViewModifier {
         #endif
         let item = Binding(get: { shown ? updates.sheet : nil }, set: { updates.sheet = $0 })
         #if os(macOS)
-        let presented = content.sheet(item: item) { ReleaseNotesView(sheet: $0).environment(updates) }
-            .onChange(of: active && pending && updates.presenter == nil, initial: true) { _, claim in
+        let presented = content.sheet(item: item) { ReleaseNotesView(sheet: $0).environmentObject(updates) }
+            .compatOnChange(of: active && pending && updates.presenter == nil, initial: true) { _, claim in
                 if claim { updates.presenter = id }
             }
-            .onChange(of: pending) { _, pending in if !pending { updates.presenter = nil } }
+            .compatOnChange(of: pending) { _, pending in if !pending { updates.presenter = nil } }
         #else
-        let presented = content.fullScreenCover(item: item) { ReleaseNotesView(sheet: $0).environment(updates) }
+        let presented = content.fullScreenCover(item: item) { ReleaseNotesView(sheet: $0).environmentObject(updates) }
         #endif
         return presented
         .alert(L10n.text("Software Update"), isPresented: Binding(get: { shown && updates.message != nil }, set: { if !$0 { updates.message = nil } })) {

@@ -40,7 +40,7 @@ private struct MusicVideoLookup: ViewModifier {
 
 /// Play Music Video in Now Playing's menu, once the song's video is found.
 struct MusicVideoButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let video: MusicVideo
     let track: MusicTrack
     var body: some View {
@@ -53,7 +53,7 @@ struct MusicVideoButton: View {
 
 /// Play Music Video in a song's menu: it looks for the video when chosen, and says so when the song has none.
 struct MusicVideoMenuItem: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
     var body: some View {
         if track.source == nil {
@@ -114,7 +114,7 @@ struct MusicVideosLink: View {
 /// menu makes — a music source's own MV first, then the built-in catalog — and a song with no MV says so instead
 /// of failing silently.
 struct MusicVideosView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var lookingID: String?
 
     static var title: String { L10n.text("Music Videos") }
@@ -204,7 +204,7 @@ struct MusicVideosView: View {
 /// watch. The source lists them (`getMusicVideos`) and hands out the address when one is chosen
 /// (`getMusicVideo`); a shelf no source fills shows nothing at all, leaving no hole in the page.
 struct MusicVideoShelf: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var listings: [MusicVideoListing] = []
     @State private var lookingID: String?
 

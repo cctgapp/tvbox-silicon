@@ -38,7 +38,7 @@ extension View {
 }
 
 struct FavoriteMenuButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: FavoriteItem
     let name: String
     var body: some View {
@@ -71,7 +71,7 @@ struct FavoriteMenuButton: View {
 
 /// A cloud favorite opens a directory as a directory, or plays a saved file as before.
 struct FavoriteCloudOpener<Label: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.stripDrag) private var drag
     let file: FavoriteCloudFile
     @ViewBuilder let label: () -> Label
@@ -97,7 +97,7 @@ struct FavoriteCloudOpener<Label: View>: View {
 /// The player's own Like (#6428): the same item the history row saves, so a title can be kept without leaving playback.
 /// A live channel or a plain link has no history context, so no favorite to offer.
 struct PlayerFavoriteButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let channel: Channel
     var body: some View {
         if let context = channel.historyContext {
@@ -133,7 +133,7 @@ struct ArtworkBadgeButton: View {
     }
 }
 struct FavoriteHeartButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.selectsFavorites) private var selecting
     let item: FavoriteItem
@@ -175,8 +175,10 @@ struct FavoriteHeartButton: View {
                     .font(onArtwork ? .system(size: 14, weight: .semibold) : iconSize.map { .system(size: $0, weight: .semibold) } ?? .title3)
                     // The app's own heart colors, as every other heart draws them: rose when saved, white on artwork.
                     .foregroundStyle(on ? Brand.rose : (onArtwork ? Color.white : Color.secondary))
+#if !MACOS13
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .scaleEffect(heartScale)
+#endif
             }
             .artworkBadge(onArtwork)
         }
@@ -188,15 +190,15 @@ struct FavoriteHeartButton: View {
         .task(id: celebrationID) {
             await runCelebration(id: celebrationID)
         }
-        .onChange(of: item) { _, _ in
+        .compatOnChange(of: item) { _, _ in
             cancelCelebration()
         }
-        .onChange(of: on) { _, newValue in
+        .compatOnChange(of: on) { _, newValue in
             if !newValue {
                 cancelCelebration()
             }
         }
-        .onChange(of: reduceMotion) { _, newValue in
+        .compatOnChange(of: reduceMotion) { _, newValue in
             if newValue {
                 cancelCelebration()
             }
@@ -297,7 +299,7 @@ extension EnvironmentValues {
 
 /// Has Watch Now's Favorites row show this folder instead of every favorite (#8396).
 struct FavoriteHomeFolderToggle: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let folder: FavoriteFolder
     var body: some View {
         let favorites = store.favorites
@@ -310,7 +312,7 @@ struct FavoriteHomeFolderToggle: View {
 /// Keeps what kind of title a favorite is while its page is open (`FavoriteType`), for the Favorites page's By Type
 /// order: the source's category says, else the TMDB match.
 struct FavoriteTypeKeeper: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: FavoriteItem
     let category: String?
     let details: TMDBMatch.Details?
@@ -369,7 +371,7 @@ struct FavoriteSelectable: ViewModifier {
 
 /// Pin to Top and the viewer's folders, in a favorite's menu on the Favorites page.
 struct FavoriteShelfMenuItems: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.favoritesShelf) private var shelf
     let item: FavoriteItem
     var body: some View {
@@ -437,7 +439,7 @@ enum FavoriteFolderNaming: Identifiable {
 /// The alert that names a new folder of favorites or renames one. A new folder is handed to `created` with the favorites
 /// put in it, so the page can show an empty one, or finish selecting.
 struct FavoriteFolderNamer: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var naming: FavoriteFolderNaming?
     var created: ((String, [FavoriteItem]) -> Void)? = nil
     @State private var name = ""
@@ -445,7 +447,7 @@ struct FavoriteFolderNamer: ViewModifier {
         content
             .alert(title, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField(L10n.text("Name"), text: $name)
-                    .onChange(of: name) { _, value in
+                    .compatOnChange(of: name) { _, value in
                         if value.count > Favorites.maxFolderNameLength { name = String(value.prefix(Favorites.maxFolderNameLength)) }
                     }
                 Button(L10n.text("Cancel"), role: .cancel) {}
@@ -453,7 +455,7 @@ struct FavoriteFolderNamer: ViewModifier {
             } message: {
                 if isNew { Text(L10n.text("Put favorites in it from their menus, then pick it above the list.")) }
             }
-            .onChange(of: naming?.id) {
+            .compatOnChange(of: naming?.id) {
                 if case .rename(let folder) = naming { name = folder.name } else { name = "" }
                 #if DEBUG
                 if case .new = naming, let typed = UserDefaults.standard.string(forKey: "qaNewGroupName") { name = typed }
@@ -567,7 +569,7 @@ extension Store {
 /// Add to Video Playlist in a title's, an episode's or a Cloud Files file's menu: a toggle per playlist, and a new
 /// playlist holding it. Nothing for a live channel or a song.
 struct VideoPlaylistMenuItems: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: FavoriteItem
     var body: some View {
         if VideoPlaylists.accepts(item) {
@@ -605,7 +607,7 @@ struct VideoPlaylistMenuItems: View {
 /// A video playlist on the Favorites page: Play All, then its entries in the order they play. Each one plays the
 /// playlist from there; its menu moves it or takes it out.
 struct VideoPlaylistSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let playlist: VideoPlaylist
     /// Renames the playlist; nil on Apple TV, which has no text alerts on its pages.
     var rename: (() -> Void)?
@@ -718,7 +720,7 @@ enum VideoPlaylistNaming: Identifiable {
 /// The alert that names a new video playlist or renames one. A new playlist is handed to `created`, so the page can
 /// show it.
 struct VideoPlaylistNamer: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var naming: VideoPlaylistNaming?
     var created: ((String) -> Void)? = nil
     @State private var name = ""
@@ -726,7 +728,7 @@ struct VideoPlaylistNamer: ViewModifier {
         content
             .alert(title, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField(L10n.text("Name"), text: $name)
-                    .onChange(of: name) { _, value in
+                    .compatOnChange(of: name) { _, value in
                         if value.count > VideoPlaylists.maxNameLength { name = String(value.prefix(VideoPlaylists.maxNameLength)) }
                     }
                 Button(L10n.text("Cancel"), role: .cancel) {}
@@ -734,7 +736,7 @@ struct VideoPlaylistNamer: ViewModifier {
             } message: {
                 if isNew { Text(L10n.text("Add titles, episodes and Cloud Files videos from their menus. They play in this order.")) }
             }
-            .onChange(of: naming?.id) {
+            .compatOnChange(of: naming?.id) {
                 if case .rename(let playlist) = naming { name = playlist.name } else { name = "" }
             }
     }

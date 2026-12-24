@@ -124,7 +124,7 @@ import TVCore
                 .task { await festivals.check() }
                 #if os(tvOS) || os(macOS)
                 .task { BilibiliCastController.shared.start(store) }
-                .onChange(of: store.extrasUnlocked) { _, unlocked in if unlocked { BilibiliCastController.shared.start(store) } }
+                .compatOnChange(of: store.extrasUnlocked) { _, unlocked in if unlocked { BilibiliCastController.shared.start(store) } }
                 #endif
                 #if os(tvOS) || os(macOS)
                 .task { PlayOnController.shared.start(store) }
@@ -175,7 +175,7 @@ import TVCore
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
                 }
-                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environment(store) }
+                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environmentObject(store) }
                 .sheet(item: $douyinHandoff) { DouyinHandoffView(link: $0) }
                 .sheet(item: $subscriptionRequest) { SubscriptionImportView(request: $0) }
                 .sheet(item: $backupTransfer) { BackupSendView(link: $0) }
@@ -194,34 +194,34 @@ import TVCore
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
                 }
-                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environment(store) }
+                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environmentObject(store) }
                 .sheet(item: $subscriptionRequest) { SubscriptionImportView(request: $0) }
                 .sheet(item: $backupTransfer) { BackupSendView(link: $0) }
                 // Without this, every link opened a second main window, and the sheet showed in both.
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #endif
                 // A launch that ends while active, without passing through here, crashed or was ended.
-                .onChange(of: scenePhase, initial: true) { _, phase in ErrorReports.shared.onScreen(phase == .active) }
+                .compatOnChange(of: scenePhase, initial: true) { _, phase in ErrorReports.shared.onScreen(phase == .active) }
                 // Sign-ins another device saved through iCloud Keychain meanwhile are read again.
-                .onChange(of: scenePhase) { _, phase in
+                .compatOnChange(of: scenePhase) { _, phase in
                     if phase == .active { SecretStores.refresh() }
                 }
                 // Songs played wait on the device and go to the music charts together (MusicListenReporter).
-                .onChange(of: scenePhase) { _, phase in
+                .compatOnChange(of: scenePhase) { _, phase in
                     if phase == .background { MusicListenReporter.shared.flush() } else if phase == .active { MusicListenReporter.shared.flushIfDue() }
                 }
                 // A day of use earns a point while signed in (Settings › Account).
-                .onChange(of: scenePhase, initial: true) { _, phase in
+                .compatOnChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active { Task { await AccountStore.shared.markActiveDay() } }
                 }
                 // A Telegram sign-in the bot confirmed while the app was away is claimed on return (#5918).
-                .onChange(of: scenePhase, initial: true) { _, phase in
+                .compatOnChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active { AccountStore.shared.resumeTelegram() }
                 }
-                .onChange(of: Incognito.shared.sessionID) { _, _ in DiscoverSources.discardStaleSearches() }
+                .compatOnChange(of: Incognito.shared.sessionID) { _, _ in DiscoverSources.discardStaleSearches() }
                 // A followed series may have aired new episodes since the last look (#1186), and a subscribed
                 // podcast published some (#8219): one check after the other.
-                .onChange(of: scenePhase, initial: true) { _, phase in
+                .compatOnChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active {
                         Task {
                             await FollowNotifications.checkNow(store: store)
@@ -229,7 +229,7 @@ import TVCore
                         }
                     }
                 }
-                .onChange(of: scenePhase) { _, phase in
+                .compatOnChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         #if os(iOS) || os(macOS)
                         WidgetPublisher.shared.flush()
@@ -281,7 +281,7 @@ import TVCore
                 #endif
                 // Outside every modifier above, so the import and Douyin sheets get them too: on RootView alone, a
                 // yingxia://import link stopped the app ("No Observable object of type Store found", TestFlight 49-51).
-                .environment(store).environment(updates).environment(announcements).environment(assistant)
+                .environmentObject(store).environmentObject(updates).environmentObject(announcements).environmentObject(assistant)
         }
         #if os(macOS)
         .defaultSize(width: 1240, height: 820)
@@ -320,8 +320,9 @@ import TVCore
         #if os(macOS)
         // The music mini player, floating over other apps at the bottom right; also in the Window menu.
         Window(L10n.text("Mini Player"), id: MusicMacMiniPlayer.windowID) {
-            MusicMacMiniPlayer().environment(store).modifier(ThemeTint())
+            MusicMacMiniPlayer().environmentObject(store).modifier(ThemeTint())
         }
+#if !MACOS13
         .windowStyle(.plain)
         .windowLevel(.floating)
         .windowResizability(.contentSize)
@@ -331,6 +332,7 @@ import TVCore
             let screen = context.defaultDisplay.visibleRect
             return WindowPlacement(CGPoint(x: screen.maxX - size.width - 20, y: screen.maxY - size.height - 20), size: size)
         }
+#endif
         .keyboardShortcut("m", modifiers: [.command, .shift])
         #endif
     }
@@ -422,7 +424,7 @@ struct OpenedSubscriptionFile: Identifiable, Sendable {
 
 struct SubscriptionImportView: View {
     let request: SubscriptionImportRequest
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
     @State private var failure: String?

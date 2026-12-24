@@ -155,7 +155,7 @@ private struct MangaSourcePickerTV: View {
 struct MangaSourceBrowse: View {
     let source: String
     let revision: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @State private var loadedInfo: MangaSourceInfo?
     @State private var firstPage: MangaPage?
@@ -212,7 +212,7 @@ struct MangaSourceBrowse: View {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
             }
         }
-        .onChange(of: page) {
+        .compatOnChange(of: page) {
             shownShelves = nil
             shelfPrepareTask?.cancel()
         }
@@ -710,7 +710,7 @@ struct MangaCategoryComicsView: View {
 
 struct MangaRankingView: View {
     let source: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var info: MangaSourceInfo?
     @State private var failure: String?
     // Optional, not "": a ranking whose first choice's value is the empty string is a real choice,
@@ -923,7 +923,7 @@ struct MangaSearchView: View {
         .onSearchSubmit { submit(force: true) }
         // Clearing the field usually never submits, so watch the text itself: a trimmed-empty query
         // cancels the search and clears the page at once, not whenever a submit happens to follow.
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clearSearch() }
         }
         #if os(tvOS)
@@ -1177,7 +1177,7 @@ struct MangaSourceSearchView: View {
         }
         // Clearing the field usually never submits: a trimmed-empty query drops the results (and with
         // them their load) at once, instead of leaving the old word's page under an empty field.
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { submitted = "" }
         }
         #if os(tvOS)

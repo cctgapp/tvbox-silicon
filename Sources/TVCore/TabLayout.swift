@@ -7,7 +7,7 @@ import Observation
 /// another's. Until the viewer arranges a row, it keeps its own order (pins first, as before); the
 /// first move or hide saves the row as it then stood, hidden chips included, so showing one again
 /// puts it back where it was.
-@MainActor @Observable public final class TabLayout {
+@MainActor public final class TabLayout: ObservableObject {
     private var orderKeys: [String] { didSet { orderedScopes = Self.scopes(of: orderKeys) } }
     private var hiddenKeys: [String] { didSet { hidden = Set(hiddenKeys) } }
     /// The rows with an order, and the hidden keys as a set: every chip asks both on each drawing, and reading the
@@ -16,7 +16,7 @@ import Observation
     private var hidden: Set<String>
     private let defaults: UserDefaults
     /// Called after either list changes here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let order = defaults.stringArray(forKey: "tabOrder.v1") ?? []

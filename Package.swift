@@ -10,10 +10,10 @@ let package = Package(
     targets: [.executableTarget(name: "TVBoxProbe", dependencies: ["TVCore"]), .target(name: "TVCore", dependencies: ["DexRuntime", "QuickJS", "TVMedia", "TVMPV", "SMBClient", "CArchive", "WidgetData", "CrashSignal",
                                                  // Read Aloud's Kokoro voice; Apple TV has no ONNX Runtime (Sources/TVCore/KokoroVoice.swift).
                                                  .target(name: "SherpaOnnx", condition: .when(platforms: [.iOS, .macOS])),
-                                                 .target(name: "KokoroMLX", condition: .when(platforms: [.iOS]))], resources: [.process("Resources"), .copy("ScriptAssets")]),
+                                                 .target(name: "KokoroMLX", condition: .when(platforms: [.iOS]))], resources: [.process("Resources"), .copy("ScriptAssets")], swiftSettings: [.define("MACOS13", .when(platforms: [.macOS]))]),
         .target(name: "DexRuntime", path: "Vendor/DexRuntime", exclude: ["LICENSE", "UPSTREAM.md", "Core/Base/dx_fuzz.c", "Core/DEX/dx_verifier.c"], publicHeadersPath: "include", cSettings: [.define("NDEBUG")], linkerSettings: [.linkedLibrary("z")]), .target(name: "QuickJS", path: "Vendor/QuickJS", exclude: ["LICENSE", "UPSTREAM.md"], sources: ["quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c", "TVScript.c"], publicHeadersPath: "include", cSettings: [.define("_GNU_SOURCE"), .define("QUICKJS_NG_BUILD"), .define("NDEBUG")]),
         // SMB shares in Cloud Files (Sources/TVCore/SMB.swift). Written before strict concurrency.
-        .target(name: "SMBClient", path: "Vendor/SMBClient", exclude: ["LICENSE", "UPSTREAM.md"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "SMBClient", path: "Vendor/SMBClient", exclude: ["LICENSE", "UPSTREAM.md"], swiftSettings: [.swiftLanguageMode(.v5), .define("MACOS13", .when(platforms: [.macOS]))]),
         // RAR, RAR 5 and 7-Zip comic archives (Sources/TVCore/ComicLibArchive.swift): the libarchive every Apple SDK ships.
         .systemLibrary(name: "CArchive", path: "Sources/CArchive"),
         // Scripts/build-apple-ffmpeg.sh makes the library Vendor/FFmpeg links to.

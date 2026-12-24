@@ -397,7 +397,7 @@ struct ThemeRGB: Equatable, Sendable {
 }
 
 /// The theme in use. Views that read `Brand.accent` and the other themed colours redraw when it changes.
-@Observable final class ColorThemes: @unchecked Sendable {
+final class ColorThemes: @unchecked Sendable, ObservableObject {
     static let shared = ColorThemes()
     static let key = "colorTheme"
     static let customKey = "colorThemeCustom"
@@ -409,7 +409,7 @@ struct ThemeRGB: Equatable, Sendable {
     /// A holiday's theme, worn over the chosen one while the holiday lasts (`wear`).
     private(set) var holiday: ColorTheme?
     /// The holiday being worn, by its feed ID: picking a theme takes it off until the next holiday.
-    @ObservationIgnored private var wornFestival: String?
+    private var wornFestival: String?
     static let declinedKey = "colorTheme.declinedFestival"
     /// Custom's colours by element, as picked; the rest are Violet's.
     private(set) var custom: [CustomThemeElement: ThemeRGB]

@@ -94,17 +94,25 @@ struct WidgetNowPlayingView: View {
     /// Previous, Play/Pause and Next; with nothing to resume, Play shuffles the liked songs.
     @ViewBuilder private func controls(size: CGFloat) -> some View {
         HStack(spacing: 0) {
+#if !MACOS13
             Button(intent: WidgetPreviousTrackIntent()) { symbol("backward.fill", size: size) }
                 .disabled(title == nil)
+#endif
             Spacer(minLength: 0)
             if title == nil && now?.canPlay != true {
+#if !MACOS13
                 Button(intent: WidgetPlayLikedIntent(shuffle: true)) { playButton("shuffle", size: size) }
+#endif
             } else {
+#if !MACOS13
                 Button(intent: WidgetPlayPauseIntent()) { playButton(playing ? "pause.fill" : "play.fill", size: size) }
+#endif
             }
             Spacer(minLength: 0)
+#if !MACOS13
             Button(intent: WidgetNextTrackIntent()) { symbol("forward.fill", size: size) }
                 .disabled(title == nil)
+#endif
         }
         .buttonStyle(.plain)
     }
@@ -193,8 +201,10 @@ struct WidgetLikedSongsView: View {
                 HStack(spacing: 8) {
                     WidgetHeader(title: strings.text("Liked Songs"), symbol: "heart.fill")
                     if family != .systemSmall, !items.isEmpty {
+#if !MACOS13
                         Button(intent: WidgetPlayLikedIntent(shuffle: false)) { pill("play.fill", strings.text("Play")) }
                         Button(intent: WidgetPlayLikedIntent(shuffle: true)) { pill("shuffle", strings.text("Shuffle")) }
+#endif
                     }
                 }
                 .buttonStyle(.plain)
@@ -228,6 +238,7 @@ struct WidgetLikedSongsView: View {
             }
             .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
+#if !MACOS13
             Button(intent: WidgetPlayLikedIntent(shuffle: true)) {
                 Label(strings.text("Shuffle"), systemImage: "shuffle").font(.system(size: 13, weight: .semibold))
                     .frame(maxWidth: .infinity).frame(height: 32)
@@ -235,6 +246,7 @@ struct WidgetLikedSongsView: View {
                     .background(Capsule().fill(palette.accent(scheme)).widgetAccentable())
             }
             .buttonStyle(.plain)
+#endif
         }
     }
 
@@ -277,8 +289,10 @@ struct WidgetLikedSongsView: View {
                 }
             }
             HStack(spacing: 10) {
+#if !MACOS13
                 Button(intent: WidgetPlayLikedIntent(shuffle: false)) { bigButton("play.fill", strings.text("Play"), filled: true) }
                 Button(intent: WidgetPlayLikedIntent(shuffle: true)) { bigButton("shuffle", strings.text("Shuffle"), filled: false) }
+#endif
             }
             .buttonStyle(.plain)
             ForEach(more) { item in
@@ -380,7 +394,11 @@ struct WidgetQuickActionsView: View {
     }
 
     private func button(_ action: Action) -> some View {
+        #if MACOS13
+        tile(action)
+        #else
         Button(intent: WidgetOpenIntent(action.link.url)) { tile(action) }.buttonStyle(.plain)
+        #endif
     }
 
     /// A coloured tile, as Shortcuts draws them: the symbol at the top, the name at the foot, white on the section's colour.

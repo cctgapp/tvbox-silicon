@@ -7,7 +7,7 @@ import TVCore
 // picked row's long-press menu, where the remote is.
 
 /// The songs picked on one list, and what the list is, which decides what Remove means.
-@MainActor @Observable final class MusicSongPicker {
+@MainActor final class MusicSongPicker: ObservableObject {
     enum Context: Equatable {
         /// One of the listener's playlists: Remove takes songs out of it, and they can move to another.
         case playlist(String)
@@ -60,14 +60,14 @@ struct MusicPickMark: View {
         Image(systemName: on ? "checkmark.circle.fill" : "circle")
             .font(.system(size: MusicLayout.pickMark, weight: .regular))
             .foregroundStyle(on ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.tertiary))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .accessibilityHidden(true)
     }
 }
 
 /// What can be done with the picked songs, as buttons and menus: the bar's, and a picked row's long press on Apple TV.
 struct MusicPickerActions: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let picker: MusicSongPicker
     /// The list's songs in its order.
     let tracks: [MusicTrack]
@@ -262,12 +262,12 @@ extension View {
         safeAreaInset(edge: .top, spacing: 0) {
             if picker.active { MusicPickerBar(picker: picker, tracks: tracks) }
         }
-        .onChange(of: tracks.map(\.id)) { picker.keep(tracks) }
+        .compatOnChange(of: tracks.map(\.id)) { picker.keep(tracks) }
         #else
         safeAreaInset(edge: .bottom, spacing: 0) {
             if picker.active { MusicPickerBar(picker: picker, tracks: tracks) }
         }
-        .onChange(of: tracks.map(\.id)) { picker.keep(tracks) }
+        .compatOnChange(of: tracks.map(\.id)) { picker.keep(tracks) }
         #endif
     }
 }

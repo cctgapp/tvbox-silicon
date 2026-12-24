@@ -316,7 +316,7 @@ extension SubscriptionImportCheck {
 }
 
 extension SubscriptionImportCheck {
-    @MainActor @Observable public final class ReviewSession<Item: Held & Sendable> {
+    @MainActor public final class ReviewSession<Item: Held & Sendable> {
         public private(set) var queue = ReviewQueue<Item>()
         private var owner: (UUID, UUID)?
         public init() {}

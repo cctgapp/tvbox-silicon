@@ -11,7 +11,7 @@ import TVCore
 /// two copies cross-faded instead, so the cover went see-through in flight.
 struct MusicNowPlayingScreen: View {
     enum Panel: Hashable { case lyrics, queue }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.nowPlayingCoversScreen) private var coversScreen
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +69,7 @@ struct MusicNowPlayingScreen: View {
                 standard(music)
             }
         }
-        .onChange(of: skin) { _, skin in MusicSkinAccess.shared.chose(skin) }
+        .compatOnChange(of: skin) { _, skin in MusicSkinAccess.shared.chose(skin) }
         .modifier(MusicSkinRefusalToast())
         // Add to Playlist › New Playlist… asks for its name here, over the root's (#3551).
         .musicPlaylistPrompts().modifier(MusicPlaylistToastHost(bottomPadding: 140))
@@ -85,8 +85,8 @@ struct MusicNowPlayingScreen: View {
         // Closed through what presents it, not `dismiss`: on iOS 17 the sheet's dismiss action came back changed on
         // every update, so this page was read again without end, frozen with its memory climbing until the system
         // stopped the app (#1813, #1215).
-        .onChange(of: music.track == nil) { _, gone in if gone { music.presentsPlayer = false } }
-        .onChange(of: music.offersSpeed) { _, offered in if !offered { showsSpeed = false } }
+        .compatOnChange(of: music.track == nil) { _, gone in if gone { music.presentsPlayer = false } }
+        .compatOnChange(of: music.offersSpeed) { _, offered in if !offered { showsSpeed = false } }
         .musicVideoLookup(music.track, into: $video)
         #if DEBUG
         .onAppear {
@@ -114,7 +114,7 @@ struct MusicNowPlayingScreen: View {
             }
         }
         #endif
-        .onChange(of: panel) { _, _ in showsTiming = false }
+        .compatOnChange(of: panel) { _, _ in showsTiming = false }
         .sheet(isPresented: $showsChannels) { MusicAudioSourceView() }
         #if DEBUG
         .task { await MusicAudioSourceQA.open($showsChannels) }
@@ -172,11 +172,11 @@ struct MusicNowPlayingScreen: View {
         // The whole page is the tap area, blank ground included, not only the lines and buttons.
         .contentShape(.rect)
         .simultaneousGesture(TapGesture().onEnded { wakeLyrics() })
-        .onChange(of: panel) { _, _ in wakeLyrics() }
-        .onChange(of: music.isPlaying) { _, _ in wakeLyrics() }
-        .onChange(of: showsTiming) { _, _ in wakeLyrics() }
-        .onChange(of: music.lyrics?.lines.count) { _, _ in wakeLyrics() }
-        .onChange(of: lyricsAutoHide) { _, _ in wakeLyrics() }
+        .compatOnChange(of: panel) { _, _ in wakeLyrics() }
+        .compatOnChange(of: music.isPlaying) { _, _ in wakeLyrics() }
+        .compatOnChange(of: showsTiming) { _, _ in wakeLyrics() }
+        .compatOnChange(of: music.lyrics?.lines.count) { _, _ in wakeLyrics() }
+        .compatOnChange(of: lyricsAutoHide) { _, _ in wakeLyrics() }
         .onDisappear { lyricsIdle?.cancel() }
         // The full-screen close button sits in the top overlay (8pt + 40pt). A sideways cover, or the small cover
         // beside the title with a panel open, starts at the very top of the content, so both must clear that row:
@@ -549,7 +549,7 @@ struct MusicNowPlayingScreen: View {
                     ProgressView().appControlSize(.large).frame(width: 72, height: 72)
                 } else {
                     control(music.isPlaying ? "pause.fill" : "play.fill", size: 44, label: music.isPlaying ? "Pause" : "Play") { music.toggle() }
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
             }
             Spacer()
@@ -950,7 +950,7 @@ extension View {
             )) {
                 MusicNowPlayingStack()
                     .environment(\.nowPlayingCoversScreen, true)
-                    .environment(store)
+                    .environmentObject(store)
                     .growsFromMusicBar(in: zoom)
             }
             .sheet(isPresented: Binding(
@@ -994,7 +994,7 @@ extension View {
 private struct MusicNowPlayingStack: View {
     @State private var stack = RoutePath()
     var body: some View {
-        @Bindable var stack = self.stack
+        @ObservedObject var stack = self.stack
         NavigationStack(path: $stack.path) {
             MusicNowPlayingOpening { MusicNowPlayingScreen() }
                 .toolbar(.hidden, for: .navigationBar)
@@ -1056,7 +1056,7 @@ private struct MusicNowPlayingOpening<Player: View>: View {
 private struct MusicNowPlayingWait: View {
     let skin: MusicPlayerSkin
     let sideways: Bool
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.nowPlayingCoversScreen) private var coversScreen
     @State private var tint = Color(white: 0.24)

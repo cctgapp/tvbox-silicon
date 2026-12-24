@@ -491,7 +491,7 @@ struct MusicSlotQualityPicker: View {
 }
 
 struct MusicQualityMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let music = store.music

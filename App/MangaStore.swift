@@ -6,22 +6,22 @@ import TVCore
 /// The sources, the shelf and the choices about them (the source Browse shows, each comic's reading direction) are the
 /// open profile's, like its videos (#7714, #7700): `open(_:defaults:)` swaps them when the profile changes. How pages
 /// show (reading direction for new comics, brightness, zoom, spreads...) stays the device's, as the player's settings do.
-@MainActor @Observable final class MangaStore {
+@MainActor final class MangaStore: ObservableObject {
     static let shared = MangaStore()
 
     private(set) var sources: [MangaInstalledSource] = MangaSources.shared.installed
     private(set) var cloudLibraries = CloudComicLibraries()
     private(set) var repositories: [URL] = MangaSources.shared.repositories
     /// Where the open profile keeps its comics; the main profile's until the store opens another (`open`).
-    @ObservationIgnored private(set) var storage = MangaProfileStorage.main
+    private(set) var storage = MangaProfileStorage.main
     /// The open profile's defaults, for its choices: the main defaults for the main profile.
-    @ObservationIgnored private var profileDefaults = UserDefaults.standard
+    private var profileDefaults = UserDefaults.standard
     /// Where the shelf below is saved: rows of the open profile's `UserDatabase` (the main one's copied once from its
     /// JSON files).
-    @ObservationIgnored private var shelfStore = MangaShelfStore(database: MangaProfileStorage.main.database, legacyRoot: MangaProfileStorage.main.root)
+    private var shelfStore = MangaShelfStore(database: MangaProfileStorage.main.database, legacyRoot: MangaProfileStorage.main.root)
     /// Bumps when another profile opens, so a check for new chapters begun in the last one doesn't save into this one.
     private(set) var generation = 0
-    @ObservationIgnored private var updateTask: Task<Void, Never>?
+    private var updateTask: Task<Void, Never>?
     private(set) var favorites: [MangaLibrary.Favorite] = []
     private(set) var history: [MangaLibrary.Progress] = []
     /// New chapters of the favorites (#1105).
@@ -660,7 +660,7 @@ struct MangaShelfRow<Content: View>: View {
             .padding(.vertical, 24)
             #endif
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
     }
 }
 

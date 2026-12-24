@@ -100,7 +100,7 @@ struct SearchMediaServerBadges: View {
 /// Every source's copy of one work, best first: the sharpest picture the source admits to, then the healthy
 /// sources. Choosing one opens it as the results page would.
 struct SearchWorkSourcesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The badges each copy's name gives (4K, DV, Atmos), as the video's page shows them (#5912): the quality capsule
     /// says one word, and a copy's range and sound tell the rest.
     @AppStorage(MediaBadgeSetting.key) private var showsMediaBadges = true
@@ -243,7 +243,7 @@ struct SearchWorkSourcesView: View {
 /// reads one current cached answer; the opened detail page supplies the existing lookup instead. Neither
 /// path starts another TMDB lookup or writes a choice or cache.
 struct SearchFollowControl: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let key: String
     var details: TMDBMatch.Details? = nil
     var answer: TMDBMatch.Answer? = nil
@@ -300,7 +300,7 @@ struct SearchFollowControl: View {
             confirmed = item
             resolvedContext = current
         }
-        .onChange(of: current) { _, _ in cancelAction() }
+        .compatOnChange(of: current) { _, _ in cancelAction() }
         .onDisappear { cancelAction(); confirmed = nil; resolvedContext = nil }
     }
 

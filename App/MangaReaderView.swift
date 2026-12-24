@@ -3,7 +3,7 @@ import TVCore
 
 /// The reading state: loaded chapters (vertical mode reads on from one into the next), where the viewer is,
 /// prefetching ahead, and the saved progress.
-@MainActor @Observable final class MangaReaderModel {
+@MainActor final class MangaReaderModel: ObservableObject {
     struct Chapter: Identifiable {
         let index: Int
         let pages: [String]
@@ -49,25 +49,25 @@ import TVCore
     /// The pages' own shapes, before trimming: what pairing and splitting spreads go by.
     var shapes: [String: CGFloat] = [:]
     /// The width the paged reader decodes pages for, in pixels; its next pages are decoded ahead at it.
-    @ObservationIgnored var pagedWidth: CGFloat = 0
+    var pagedWidth: CGFloat = 0
     /// The paged reader shows spreads as two halves now (a portrait view, and the setting on): the halves are decoded ahead.
-    @ObservationIgnored var pagedSplit = false
+    var pagedSplit = false
     /// The target was the chapter's last page, reached going back: a split last page opens on its second half.
-    @ObservationIgnored var targetFromEnd = false
+    var targetFromEnd = false
     /// Pages decoded for the paged reader, the latest last: a page turned to shows at once rather than its placeholder
     /// for a moment, which flashed on every turn (#1280). A few pages, and at most `decodedBytes`.
     typealias DecodedPage = (key: String, chapter: Int, page: Int, image: CGImage, stage: MangaEnhancementQueue.Stage)
-    @ObservationIgnored private var decoded: [DecodedPage] = []
+    private var decoded: [DecodedPage] = []
     private static let decodedBytes = 160 << 20, decodedCount = 10
     /// Prefetch tasks by the page and decode they are for: turning keeps the ones still around and cancels
     /// the rest, so pages left behind don't keep downloading and decoding ahead of the ones now around.
-    @ObservationIgnored private var prefetchTasks: [String: Task<Void, Never>] = [:]
+    private var prefetchTasks: [String: Task<Void, Never>] = [:]
     /// Keys of those tasks that have finished, so one whose page was evicted since can be run again
     /// rather than kept for a decode that is no longer there.
-    @ObservationIgnored private var prefetchDone: Set<String> = []
+    private var prefetchDone: Set<String> = []
     /// Pages already rerun from a given page on screen, so a byte cap that cannot hold both
     /// neighbours cannot set them evicting and rerunning each other.
-    @ObservationIgnored private var prefetchRerun: Set<String> = []
+    private var prefetchRerun: Set<String> = []
     private var saved = Date.distantPast
     private var released = Date.distantPast
 
@@ -504,7 +504,7 @@ struct MangaReaderView: View {
     @State private var slowOpen = false
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #endif
     private let start: MangaReading
 
@@ -588,7 +588,7 @@ struct MangaReaderView: View {
         .navigationBarBackButtonHidden()
         .onAppear { store.hidesSidebar = true }
         .onDisappear { store.hidesSidebar = false; store.readerChromeVisible = true }
-        .onChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
+        .compatOnChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
         #endif
         #if os(tvOS)
         .onExitCommand { if chrome { close() } else { withAnimation { chrome = true } } }
@@ -810,9 +810,11 @@ struct MangaVerticalReader: View {
             #else
             column(proxy.size, top: top)
                 #if os(macOS)
+#if !MACOS13
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { value in pinch = value.magnification }
                     .onEnded { value in zoom = min(4, max(1, zoom * value.magnification)); pinch = 1 })
+#endif
                 .onTapGesture(count: 2) { withAnimation(.smooth) { zoom = zoom > 1 ? 1 : MangaStore.shared.doubleTapZoom(builtIn: 2) } }
                 .onTapGesture(coordinateSpace: .global) { tapped($0, in: proxy) }
                 #endif
@@ -941,7 +943,7 @@ struct MangaVerticalReader: View {
                 .background { MangaScrollViewFinder(controller: scrubber) }
                 #endif
             }
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 // A target a tap didn't ask for (the slider, a chapter jump) spends the tap's.
                 if target != turnTarget { turnTarget = nil }
@@ -1134,30 +1136,30 @@ struct MangaPagedReader: View {
                 .id(screens)
                 }
                 #else
-                ZStack {
+                AnyView(ZStack {
                     if at < screens.count {
-                        screenView(screens[at], pixelWidth: pixelWidth)
-                            .id("\(model.position.chapter)-\(screens[at].map { "\($0.page)\($0.part)" })")
-                            .transition(.opacity)
+                        let screen = screens[at]
+                        let key = "\(model.position.chapter)-\(at)"
+                        AnyView(screenView(screen, pixelWidth: pixelWidth).id(key).transition(.opacity))
                     } else { MangaPagedEnd(model: model) }
                     // The next pages decode out of sight, so turning shows them at once.
                     if at + 1 < screens.count {
                         screenView(screens[at + 1], pixelWidth: pixelWidth)
                             .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
                     }
-                }
+                })
                 #if os(macOS)
                 .overlay { tapZones(proxy.size, screens) }
-                .focusable().focusEffectDisabled()
-                .onKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens); return .handled }
-                .onKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens); return .handled }
-                .onKeyPress(.space) { turn(1, screens); return .handled }
+                .focusable().compatFocusEffectDisabled()
+                .compatOnKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens) }
+                .compatOnKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens) }
+                .compatOnKeyPress(.space) { turn(1, screens) }
                 #else
                 // Only while the controls are hidden: with them up the remote moves among their buttons, as in the novel
                 // reader. The page kept focus before, so every press turned a page and the buttons could never be reached.
                 .focusable(!chromeShown).focused($focused)
                 .onAppear { focused = !chromeShown }
-                .onChange(of: chromeShown) { _, shown in if !shown { focused = true } }
+                .compatOnChange(of: chromeShown) { _, shown in if !shown { focused = true } }
                 .onMoveCommand { direction in
                     // Left is the previous page and Right the next in every reading mode, as on any TV list: pages fade
                     // here rather than slide, and a remote's Left going forward in right-to-left comics read as backwards.
@@ -1175,8 +1177,8 @@ struct MangaPagedReader: View {
                 #endif
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width }
-            .onChange(of: split, initial: true) { _, split in model.pagedSplit = split }
+            .compatOnChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width }
+            .compatOnChange(of: split, initial: true) { _, split in model.pagedSplit = split }
             .task(id: "\(model.autoAdvance)-\(store.autoAdvancePagesPerMinute)-\(model.position.chapter)-\(screens.count)") {
                 guard model.autoAdvance else { return }
                 while !Task.isCancelled, model.autoAdvance {
@@ -1208,7 +1210,7 @@ struct MangaPagedReader: View {
                 }
             }
             #endif
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 // Back from the next chapter, a split last page opens on its second half.
                 piece = model.targetFromEnd ? start(MangaPiece(target.page), screens, last: true) : MangaPiece(target.page)
@@ -1217,7 +1219,7 @@ struct MangaPagedReader: View {
             }
         }
         .ignoresSafeArea()
-        .onChange(of: piece) { _, value in
+        .compatOnChange(of: piece) { _, value in
             // Both halves of a split page are that page, and the half is kept with it: reopening a
             // split spread used to land back on its first half.
             if value.page < count { model.seen(.init(chapter: model.position.chapter, page: value.page, part: value.part)) }
@@ -1607,7 +1609,7 @@ private struct MangaReaderChrome: View {
         #if os(tvOS)
         // Hidden controls take no focus, so a press while reading turns the page; shown, they start at Play.
         .disabled(!visible)
-        .onChange(of: visible, initial: true) { _, shown in
+        .compatOnChange(of: visible, initial: true) { _, shown in
             guard shown else { return }
             Task { try? await Task.sleep(for: .milliseconds(80)); playFocused = true }
         }
@@ -1811,7 +1813,9 @@ struct ReadingSpeedPanel: View {
         .padding(.horizontal, 18).padding(.vertical, 16)
         .frame(width: 300)
         .animation(.snappy(duration: 0.2), value: pagesPerMinute)
+#if !MACOS13
         .presentationCompactAdaptation(.popover)
+#endif
     }
 }
 #endif

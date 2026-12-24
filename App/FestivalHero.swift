@@ -44,18 +44,18 @@ actor FestivalAssetCache {
 
 /// A player for the holiday's clips (the hero's, the background's, the overlay's): one clip at a time, looping, muted
 /// until the viewer turns the sound on.
-@MainActor @Observable final class FestivalClipPlayer {
+@MainActor final class FestivalClipPlayer: ObservableObject {
     let player = AVQueuePlayer()
     /// The clip is playing, so its picture can replace the scene.
     private(set) var ready = false
     private(set) var muted = true
     /// Called each time the clip comes round to its start.
-    @ObservationIgnored var looped: () -> Void = {}
-    @ObservationIgnored private var looper: AVPlayerLooper?
-    @ObservationIgnored private var loops: NSKeyValueObservation?
-    @ObservationIgnored private var status: NSKeyValueObservation?
-    @ObservationIgnored private var url: URL?
-    @ObservationIgnored private var active = false
+    var looped: () -> Void = {}
+    private var looper: AVPlayerLooper?
+    private var loops: NSKeyValueObservation?
+    private var status: NSKeyValueObservation?
+    private var url: URL?
+    private var active = false
 
     init() {
         player.isMuted = true
@@ -116,7 +116,7 @@ actor FestivalAssetCache {
 }
 
 /// The page's scroll, for the hero alone: the page itself doesn't read it, so scrolling doesn't evaluate the page again.
-@MainActor @Observable final class FestivalScroll {
+@MainActor final class FestivalScroll: ObservableObject {
     var y: CGFloat = 0
 }
 
@@ -158,7 +158,7 @@ struct FestivalHeroBackdrop: View {
         .opacity(max(0, 1 - y / max(size.height, 1)))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: playing, initial: true) { _, playing in player.setActive(playing) }
+        .compatOnChange(of: playing, initial: true) { _, playing in player.setActive(playing) }
     }
 }
 

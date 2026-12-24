@@ -275,7 +275,7 @@ public struct MusicHistoryEntry: Codable, Equatable, Identifiable, Sendable {
 }
 
 /// Songs played recently, newest first, and where to continue: kept in one file.
-@MainActor @Observable public final class MusicLibrary {
+@MainActor public final class MusicLibrary: ObservableObject {
     public static let shared = MusicLibrary(file: MusicLibrary.directory.appending(path: "music-library.json"))
     /// tvOS only keeps app files in Caches, as for subscriptions.
     static var directory: URL {
@@ -292,7 +292,7 @@ public struct MusicHistoryEntry: Codable, Equatable, Identifiable, Sendable {
     private let file: URL?
     private var saveTask: Task<Void, Never>?
     /// While it is on, nothing joins Recently Played and Continue Playing keeps its place (#3021).
-    @ObservationIgnored public var incognito = Incognito.shared
+    public var incognito = Incognito.shared
 
     private struct Saved: Codable {
         var history: [MusicHistoryEntry]

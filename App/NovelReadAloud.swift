@@ -375,7 +375,7 @@ enum SystemSpeech {
 }
 
 /// Read Aloud: one reading at a time, for the reader open now.
-@MainActor @Observable final class NovelReadAloud {
+@MainActor final class NovelReadAloud: ObservableObject {
     static let shared = NovelReadAloud()
 
     enum Phase: Equatable { case idle, starting, playing, paused, buffering }
@@ -399,7 +399,7 @@ enum SystemSpeech {
     /// the minutes are spent reading, not waiting for the voice or for the listener to come back.
     private(set) var sleepDeadline: Date?
     /// Minutes still to read when the timer isn't counting yet, or was paused part-way through.
-    @ObservationIgnored private var sleepRemaining: TimeInterval?
+    private var sleepRemaining: TimeInterval?
 
     var voice: NovelVoice {
         didSet {
@@ -424,20 +424,20 @@ enum SystemSpeech {
     }
     /// The book `voice` and `rate` belong to (#6825): each book keeps its own (`NovelReadAloudMemory`), and the panel
     /// shows a book's as soon as it opens. The keys above hold the ones chosen last, for a book never read aloud.
-    @ObservationIgnored private var settingsBook: String?
+    private var settingsBook: String?
     /// Set while a book's own voice and speed are put back: that is no choice to keep or to restart reading for.
-    @ObservationIgnored private var restoringBook = false
+    private var restoringBook = false
     /// The voice whose sample plays (or is being made) in the voice list (#6424).
     private(set) var previewing: NovelVoice?
     private(set) var previewLoading = false
-    @ObservationIgnored private var previewOutput: NovelSpeechOutput?
-    @ObservationIgnored private var previewRun = 0
+    private var previewOutput: NovelSpeechOutput?
+    private var previewRun = 0
 
-    @ObservationIgnored private(set) weak var reader: NovelReaderModel?
+    private(set) weak var reader: NovelReaderModel?
     /// The audio engine, made the first time something is read (#6746). Made with the reader at launch, where Now
     /// Playing's state asks `isActive`, its engine's output started the audio session with the app's default category,
     /// which doesn't mix: opening Yingxia stopped the music another app was playing.
-    @ObservationIgnored private var madeOutput: NovelSpeechOutput?
+    private var madeOutput: NovelSpeechOutput?
     private var output: NovelSpeechOutput {
         if let madeOutput { return madeOutput }
         let made = NovelSpeechOutput()
@@ -445,26 +445,26 @@ enum SystemSpeech {
         madeOutput = made
         return made
     }
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
     /// Bumped by every start, skip, restart and stop: a start or skip still loading its chapter when a newer one
     /// (or a stop) comes along must not begin reading once the load lands.
-    @ObservationIgnored private var startGeneration = 0
-    @ObservationIgnored private var producer: Task<Void, Never>?
-    @ObservationIgnored private var scheduled: [(utterance: NovelUtterance, seconds: Double)] = []
-    @ObservationIgnored private var wake: CheckedContinuation<Void, Never>?
-    @ObservationIgnored private var chapters: [Int: [NovelUtterance]] = [:]
-    @ObservationIgnored private var pending: (reader: NovelReaderModel, chapter: Int, location: Int, containing: Bool)?
-    @ObservationIgnored private var sleepTask: Task<Void, Never>?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private var startGeneration = 0
+    private var producer: Task<Void, Never>?
+    private var scheduled: [(utterance: NovelUtterance, seconds: Double)] = []
+    private var wake: CheckedContinuation<Void, Never>?
+    private var chapters: [Int: [NovelUtterance]] = [:]
+    private var pending: (reader: NovelReaderModel, chapter: Int, location: Int, containing: Bool)?
+    private var sleepTask: Task<Void, Never>?
+    private var observers: [NSObjectProtocol] = []
     /// Reading was playing when an interruption (a call, another app's voice) took the sound, so it may play again
     /// when the system allows it (#7603). Reading the viewer paused stays paused.
-    @ObservationIgnored private var resumesAfterInterruption = false
+    private var resumesAfterInterruption = false
     #if os(iOS)
-    @ObservationIgnored private var remoteTargets: [(MPRemoteCommand, Any)] = []
+    private var remoteTargets: [(MPRemoteCommand, Any)] = []
     /// The book's cover for Now Playing, by book: what the Lock Screen and the Dynamic Island show while it is read
     /// (#7212). One book's at a time; nil while it loads or when the book has none.
-    @ObservationIgnored private var cover: (book: String, artwork: MPMediaItemArtwork?)?
-    @ObservationIgnored private var coverTask: Task<Void, Never>?
+    private var cover: (book: String, artwork: MPMediaItemArtwork?)?
+    private var coverTask: Task<Void, Never>?
     #endif
 
     static let voiceKey = "novel.readAloud.voice"
@@ -473,7 +473,7 @@ enum SystemSpeech {
     /// Sound made ahead of the voice: enough to ride out a slow sentence or a chapter fetch.
     private static let ahead: Double = 40
     /// The system voice is reading for Kokoro while the app is in the background (`sound(for:)`).
-    @ObservationIgnored private var systemVoiceStandsIn = false
+    private var systemVoiceStandsIn = false
 
     private struct Cursor: Equatable { var chapter: Int; var index: Int }
 

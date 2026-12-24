@@ -5,7 +5,7 @@ import TVCore
 /// playlists' ones of the same name) whether it answers, and hides the ones that don't for that channel, so the player
 /// stops trying them. Nothing is deleted, and a playlist is never touched: Show Hidden Lines brings them back. When no
 /// line answers (no network, say), nothing is hidden. What it found shows under the channel count of the list.
-@MainActor @Observable final class LiveLineCheck {
+@MainActor final class LiveLineCheck: ObservableObject {
     static let shared = LiveLineCheck()
     /// The channel being checked (`Channel.id`).
     private(set) var checking: String?
@@ -13,7 +13,7 @@ import TVCore
     private(set) var message: String?
     /// Bumped when lines are hidden or shown again, so menus read the hidden lines afresh.
     private(set) var revision = 0
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
 
     func check(_ channel: Channel) {
         task?.cancel()
@@ -127,7 +127,7 @@ extension Store {
 /// hiding the failing ones is the viewer's choice, and Hide or Show Live TV brings
 /// them back. Nothing is hidden automatically.
 struct LiveSourceCheckView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var confirmsHiding = false
 
     var body: some View {

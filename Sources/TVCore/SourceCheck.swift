@@ -4,7 +4,7 @@ import Observation
 /// Check Sources (#3626): asks every source for its home page once, a few at a time and with a short deadline, so the
 /// ones that stopped answering can be found in one go. Each answer feeds `SourceHealth` like any other request, so
 /// the sources' dots show it. Nothing is hidden here: the page lists the failing sources for the viewer to hide.
-@MainActor @Observable public final class SourceCheck {
+@MainActor public final class SourceCheck: ObservableObject {
     public enum Outcome: Equatable, Sendable, Codable {
         case working(seconds: Double)
         case failed(String)

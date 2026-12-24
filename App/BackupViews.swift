@@ -37,7 +37,7 @@ enum BackupNote {
 }
 
 struct BackupSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     private var center: BackupCenter { BackupCenter.shared }
     #if !os(tvOS)
@@ -113,10 +113,12 @@ struct BackupSettingsView: View {
                 #if os(tvOS)
                 TVSettingsToggle(title: L10n.text("Automatic Backup"), detail: L10n.text("Once a day"), isOn: Bindable(center).automatic)
                 #else
+#if !MACOS13
                 Toggle(isOn: Bindable(center).automatic) {
                     FormLabel(symbol: "calendar.badge.clock", tint: .purple, title: L10n.text("Automatic Backup"), subtitle: L10n.text("Once a day"))
                 }
                 .settingsSwitch()
+#endif
                 #endif
             } else {
                 SettingsLinkRow(symbol: "server.rack", tint: .blue, title: L10n.text("Set Up WebDAV"), subtitle: L10n.text("坚果云, a NAS, Nextcloud…")) {
@@ -362,7 +364,7 @@ struct RestoreBackupView: View {
         case file(BackupDocument)
         case remote(RemoteBackup)
     }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let source: Source
     @State private var document: BackupDocument?
     @State private var error: String?
@@ -572,7 +574,7 @@ private struct RestoreProgressRow: View {
 #if !os(tvOS)
 /// Every subscription address as text, to copy or share.
 struct SubscriptionListExportView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var copied = false
 
     var body: some View {
@@ -615,7 +617,7 @@ struct SubscriptionListExportView: View {
 
 /// Adds the subscriptions of a pasted or opened list, one by one, skipping the ones already here.
 struct SubscriptionListImportView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var text = ""
     @State private var choosesFile = false
     @State private var progress: Int?
@@ -750,7 +752,7 @@ enum QABackup {
 /// and what it holds, sent only when the viewer taps Send. The other device then asks Merge or Replace.
 struct BackupSendView: View {
     let link: BackupTransferLink
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var document: BackupDocument?
     @State private var sending = false

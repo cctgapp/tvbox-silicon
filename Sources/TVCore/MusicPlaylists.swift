@@ -104,23 +104,28 @@ public struct MusicPlaylist: Identifiable, Codable, Hashable, Sendable {
     /// later-added first: back then the stored order was the order they were added in, oldest first.
     public func tracks(in order: MusicPlaylistOrder) -> [MusicTrack] {
         guard order == .added else { return tracks }
-        let dated = tracks.enumerated()
-            .compactMap { index, track in added[track.id].map { (index: index, track: track, date: $0) } }
-            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.index < $1.index }
-            .map(\.track)
-        return dated + tracks.filter { added[$0.id] == nil }.reversed()
+        struct Dated { let index: Int; let track: MusicTrack; let date: Date }
+        let dated: [Dated] = tracks.enumerated().compactMap { index, track in
+            guard let date = added[track.id] else { return nil }
+            return Dated(index: index, track: track, date: date)
+        }
+        let sorted: [MusicTrack] = dated.sorted { a, b in
+            a.date != b.date ? a.date > b.date : a.index < b.index
+        }.map { $0.track }
+        let undated: [MusicTrack] = tracks.filter { added[$0.id] == nil }.reversed()
+        return sorted + undated
     }
 }
 
 /// The listener's own playlists, newest first, kept in user defaults beside the favorites (and so per profile).
-@MainActor @Observable public final class MusicPlaylists {
+@MainActor public final class MusicPlaylists: ObservableObject {
     public private(set) var playlists: [MusicPlaylist] = []
     /// Each playlist's sort on its page (#6236), when not its own order. A choice of this device, not synced.
     public private(set) var orders: [String: MusicPlaylistOrder] = [:]
     private let defaults: UserDefaults
     static let ordersKey = "musicPlaylistOrders"
     /// Called after the listener changes the playlists (not after `adopt`), for iCloud sync (#1982).
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     /// How the playlists are saved: as JSON, or (Apple TV) compressed (#6152): see `Storage`.
     private let compresses: Bool

@@ -158,7 +158,7 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
 /// Downloaded episodes and the queue that fetches them. A fixed number of downloads run at once
 /// (`simultaneous`); the rest wait in order. Progress survives pausing, quitting and expired links:
 /// each download keeps its finished pieces on disk and resolves the episode again when needed.
-@MainActor @Observable public final class DownloadLibrary {
+@MainActor public final class DownloadLibrary: ObservableObject {
     public static let shared = DownloadLibrary()
     /// Addresses of downloaded episodes for the player: `tvbox-download://<id>`.
     nonisolated public static let scheme = "tvbox-download"
@@ -228,30 +228,30 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
         }
     }
     /// Resolves an episode to its current media address; set by the app, which knows the sources.
-    @ObservationIgnored public var resolver: (@MainActor @Sendable (DownloadItem) async throws -> Channel)?
+    public var resolver: (@MainActor @Sendable (DownloadItem) async throws -> Channel)?
     /// Called after download rows are deleted, so cached-only history can be cleaned too.
-    @ObservationIgnored public var onRemove: (@MainActor ([DownloadItem]) -> Void)?
+    public var onRemove: (@MainActor ([DownloadItem]) -> Void)?
     /// Called each time a download starts running. The iOS app uses it to keep downloads going in the background.
-    @ObservationIgnored public var onStart: (@MainActor () -> Void)?
+    public var onStart: (@MainActor () -> Void)?
     /// While it is on, watching a download leaves its resume position as it was (#3021).
-    @ObservationIgnored public var incognito = Incognito.shared
+    public var incognito = Incognito.shared
 
     public let root: URL
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let anyNetwork: URLSession
-    @ObservationIgnored private let wifiNetwork: URLSession
+    private let defaults: UserDefaults
+    private let anyNetwork: URLSession
+    private let wifiNetwork: URLSession
     /// What new transfers fetch with: the Wi-Fi Only one waits for Wi-Fi rather than use mobile data.
     private var session: URLSession { wifiOnly ? wifiNetwork : anyNetwork }
-    @ObservationIgnored private var running: [String: (run: UUID, task: Task<Void, Never>, meter: DownloadMeter)] = [:]
-    @ObservationIgnored private var samples: [String: (date: Date, bytes: Int64)] = [:]
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var savedAt = Date.distantPast
+    private var running: [String: (run: UUID, task: Task<Void, Never>, meter: DownloadMeter)] = [:]
+    private var samples: [String: (date: Date, bytes: Int64)] = [:]
+    private var ticker: Task<Void, Never>?
+    private var savedAt = Date.distantPast
     /// The list's rows (`DownloadIndex`); nil keeps it in `downloads.json`.
-    @ObservationIgnored private var indexFile: Database?
-    @ObservationIgnored private let indexRows = DownloadIndex.List<DownloadItem>("downloads", id: \.id)
-    @ObservationIgnored private var indexByID: [String: Int] = [:]
-    @ObservationIgnored private var indexBySource: [SourceKey: Int] = [:]
-    @ObservationIgnored private var updatingProgress = false
+    private var indexFile: Database?
+    private let indexRows = DownloadIndex.List<DownloadItem>("downloads", id: \.id)
+    private var indexByID: [String: Int] = [:]
+    private var indexBySource: [SourceKey: Int] = [:]
+    private var updatingProgress = false
 
     private struct SourceKey: Hashable {
         let siteKey: String

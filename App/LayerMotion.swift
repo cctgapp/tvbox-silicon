@@ -110,7 +110,11 @@ struct ShimmerBand {
 struct DriftingGlows: Equatable {
     struct Glow: Equatable {
         /// From the middle to the edge.
+        #if MACOS13
+        let colors: [Color]
+        #else
         let colors: [Color.Resolved]
+        #endif
         var locations: [Double]?
         let size: CGSize
         /// Its middle, from the view's top left corner.
@@ -141,7 +145,9 @@ struct DriftingGlows: Equatable {
                 layer.type = .radial
                 layer.startPoint = CGPoint(x: 0.5, y: 0.5)
                 layer.endPoint = CGPoint(x: 1, y: 1)
+#if !MACOS13
                 layer.colors = glow.colors.map(\.cgColor)
+#endif
                 layer.locations = glow.locations?.map { NSNumber(value: $0) }
                 layer.bounds = CGRect(origin: .zero, size: glow.size)
                 layer.position = glow.from
@@ -233,10 +239,18 @@ struct PlayingWaveform {
     let color: Color
 
     fileprivate struct Look: Equatable {
+        #if MACOS13
+        let size: CGFloat, weight: Font.Weight, color: Color
+        #else
         let size: CGFloat, weight: Font.Weight, color: Color.Resolved
+        #endif
     }
     fileprivate func look(in environment: EnvironmentValues) -> Look {
+        #if MACOS13
+        Look(size: size, weight: weight, color: color)
+        #else
         Look(size: size, weight: weight, color: color.resolve(in: environment))
+        #endif
     }
 
     fileprivate final class Bars: LayerMotionView {
@@ -320,7 +334,9 @@ struct PlayingWaveform {
             symbol.draw(in: whole)
             NSGraphicsContext.restoreGraphicsState()
             context.setBlendMode(.sourceIn)
+#if !MACOS13
             context.setFillColor(look.color.cgColor)
+#endif
             context.fill(whole)
             return context.makeImage().map { ($0, size) }
             #else

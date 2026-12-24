@@ -5,7 +5,7 @@ import TVCore
 /// Music › Sound: the listener's equalizer, effects, volume levelling and crossfade, and the songs they apply to
 /// (Docs/music-audio-effects.md). Each song playing that needs it has one `MusicAudioTap`; changing a setting reaches
 /// every one of them at once, and the kernel glides to it.
-@MainActor @Observable final class MusicSoundController {
+@MainActor final class MusicSoundController: ObservableObject {
     static let shared = MusicSoundController()
 
     var settings = MusicSoundSettings.load() {
@@ -21,7 +21,7 @@ import TVCore
     }
     private(set) var customPresets = MusicSoundSettings.loadPresets()
     /// Settings given by `-qaSound`, which are never saved.
-    @ObservationIgnored private var qaGiven = false
+    private var qaGiven = false
 
     private init() {
         #if DEBUG
@@ -56,7 +56,7 @@ import TVCore
         /// The levelling gain comes from the whole song (a measure or tags), not from what was heard so far.
         var levelKnown = false
     }
-    @ObservationIgnored private var entries: [ObjectIdentifier: Entry] = [:]
+    private var entries: [ObjectIdentifier: Entry] = [:]
 
     private func prune() { entries = entries.filter { $0.value.item != nil } }
 
@@ -73,7 +73,7 @@ import TVCore
         let duration: Double?
         let url: URL
     }
-    @ObservationIgnored private var current: Current?
+    private var current: Current?
 
     /// The player was given `item` (MusicPlaybackSession.setItem): the tap to put on it before it plays, when Sound
     /// changes anything. Nil otherwise: the song then plays untouched, with no tap at all.

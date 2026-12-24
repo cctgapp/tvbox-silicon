@@ -125,7 +125,7 @@ struct AccountView: View {
         }
         #if os(iOS)
         .photosPicker(isPresented: $choosingPhoto, selection: $pickedPhoto, matching: .images)
-        .onChange(of: pickedPhoto) { _, item in
+        .compatOnChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
                 setAvatar(try? await item.loadTransferable(type: Data.self))
@@ -923,7 +923,7 @@ struct AccountView: View {
             }
             .glassRow()
             .focused($deletionFocused)
-            .onChange(of: deletionFocused) { _, focused in if !focused { confirmsDeletion = false } }
+            .compatOnChange(of: deletionFocused) { _, focused in if !focused { confirmsDeletion = false } }
             .accessibilityIdentifier("account.delete")
             #else
             SettingsActionRow(symbol: "person.crop.circle.badge.xmark", title: L10n.text("Delete Account"), destructive: true) { confirmsDeletion = true }

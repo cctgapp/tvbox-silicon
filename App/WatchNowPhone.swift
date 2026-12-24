@@ -5,7 +5,7 @@ import TVCore
 /// Watch Now on iPhone and the Mac, laid out as Discover is there: what you were watching last fills the top of the screen over its
 /// own cover, which tints the page, and every section below is a row of covers under a heading that opens all of it.
 struct WatchNowPhonePage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var systemScheme
     @StoredSetting(HeroTintPreference.key) private var usesPosterTint = HeroTintPreference.standard
     @Environment(\.openRoute) private var openRoute
@@ -318,7 +318,7 @@ private struct WatchNowHeroScrollFeed: ViewModifier {
 /// Resume. A swipe moves between them, as Discover's hero.
 private struct WatchNowPhoneHero: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.openHistoryDetails) private var openDetails
     #if os(iOS)
@@ -367,10 +367,10 @@ private struct WatchNowPhoneHero: View {
                         page(entry).frame(width: width, height: height).id(entry.id)
                     }
                 }
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
-            .scrollPosition(id: Binding(get: { selectedID }, set: { id in
+            .compatScrollPosition(id: Binding(get: { selectedID }, set: { id in
                 guard let id, id != state.selected else { return }
                 // Mid-swipe the backdrop follows the finger (`pageProgress`), so the selection flipping needs no
                 // timed crossfade of its own (#7840).
@@ -606,7 +606,7 @@ struct WatchNowPhoneSkeletonRow: View {
 /// A favorite in the Favorites row: videos, episodes, and songs fill the cover plate; channels and drive files use a
 /// plate the same size, with their logo or symbol. Press and hold removes it.
 private struct WatchNowPhoneFavorite: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: FavoriteItem
 
     var body: some View {
@@ -677,7 +677,7 @@ private struct WatchNowPhoneFavorite: View {
 
 /// A row of a source's category on Watch Now: its first page, kept in `WatchNowRows` as on Apple TV.
 struct WatchNowPhoneCategoryRail: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let title: String
     let category: TVCore.Category
     let client: CatalogClient

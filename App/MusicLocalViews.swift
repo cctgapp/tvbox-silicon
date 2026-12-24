@@ -17,7 +17,7 @@ enum MusicLocalSection: String, CaseIterable, Hashable {
 /// The songs in the listener's folders (#2120, #4860): songs, albums and artists from the index, searched there, and
 /// indexed again when the page opens if the last run was a while ago, or at once from Rescan.
 struct MusicLocalView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     static var title: String { L10n.text("Local Music") }
     @State private var section = MusicLocalSection.songs
     @State private var query = ""
@@ -47,7 +47,7 @@ struct MusicLocalView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
@@ -57,8 +57,8 @@ struct MusicLocalView: View {
             Button(L10n.text("OK")) { failure = nil }
         } message: { Text(failure ?? "") }
         .task(id: "\(query)|\(section.rawValue)|\(own.localRevision)") { await load() }
-        .onChange(of: section) { picker.end() }
-        .onChange(of: query) { picker.end() }
+        .compatOnChange(of: section) { picker.end() }
+        .compatOnChange(of: query) { picker.end() }
         .musicPickerBar(picker, tracks: section == .songs ? songs ?? [] : [])
         .task {
             #if DEBUG
@@ -178,7 +178,7 @@ struct MusicLocalView: View {
 /// The songs of one artist in the listener's folders.
 struct MusicLocalArtistView: View {
     let name: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var tracks: [MusicTrack]?
     @State private var picker = MusicSongPicker(.list)
 
@@ -210,7 +210,7 @@ struct MusicLocalArtistView: View {
         .screenBackdrop()
         .screenTitle(title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         .musicPickerBar(picker, tracks: tracks ?? [])

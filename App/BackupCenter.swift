@@ -6,7 +6,7 @@ import UIKit
 
 /// Backups to a WebDAV server (#3057, #2918): the server this device uses, Back Up Now, the list to restore from, and the
 /// daily automatic backup. The server and its state are this device's, not a profile's; the password is in the Keychain.
-@MainActor @Observable final class BackupCenter {
+@MainActor final class BackupCenter: ObservableObject {
     static let shared = BackupCenter()
 
     private(set) var server: WebDAVBackupServer?
@@ -20,11 +20,11 @@ import UIKit
     private(set) var lastError: String?
     private(set) var backingUp = false
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let passwords: BackupPasswordStore
+    private let defaults: UserDefaults
+    private let passwords: BackupPasswordStore
     /// The password saved this session, for when the Keychain can't be read (before the first unlock, or a build
     /// without its entitlement).
-    @ObservationIgnored private var savedPassword: String?
+    private var savedPassword: String?
     static let serverKey = "backup.webdav"
     static let automaticKey = "backup.automatic"
     static let successKey = "backup.lastSuccess"

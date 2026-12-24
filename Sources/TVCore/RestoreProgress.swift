@@ -3,7 +3,7 @@ import Observation
 
 /// How far a restore has come, for its page: the part being restored, how many of its items are done, and the whole as a
 /// fraction. Only the slow parts count: what is downloaded or runs a script to be checked.
-@MainActor @Observable public final class RestoreProgress {
+@MainActor public final class RestoreProgress: ObservableObject {
     /// The part being restored now; nil until the first slow one starts.
     public private(set) var part: BackupPart?
     private var done: [BackupPart: Int] = [:]

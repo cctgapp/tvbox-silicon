@@ -12,7 +12,7 @@ typealias MusicTrack = TVCore.MusicTrack
 /// length. A song no channel can play is skipped, until several in a row fail. Songs that play go
 /// into the history, and where listening is gets saved, to continue later.
 /// A new song, or Stop, cancels everything for the old one, so a late answer never plays.
-@MainActor @Observable final class MusicPlaybackSession: SkipTimesEditing {
+@MainActor final class MusicPlaybackSession: SkipTimesEditing, ObservableObject {
     #if DEBUG && !os(tvOS)
     /// `-qaNowPlayingCycles` has run (it runs once).
     private static var qaCycled = false
@@ -111,7 +111,7 @@ typealias MusicTrack = TVCore.MusicTrack
     private(set) var shuffled = false
     /// The Similar Songs radio filling the queue (#7286); nil once something else is played.
     private(set) var radio: MusicRadioRun?
-    @ObservationIgnored private var radioTask: Task<Void, Never>?
+    private var radioTask: Task<Void, Never>?
     /// Instrumental versions found for a song, for the listener to pick one (#7432).
     var instrumentalChoice: MusicInstrumentalChoice?
     private var unshuffled: [MusicTrack]?
@@ -180,7 +180,7 @@ typealias MusicTrack = TVCore.MusicTrack
     /// The quality for a song started now (#8155): the Wi‑Fi or cellular override for the network the app is on, else
     /// the default. A song already playing keeps its quality until the listener changes it or starts another song.
     private var onlinePreference: MusicQualityPreference { preferences.quality(for: MusicNetworkPath.shared.kind ?? .other) }
-    @ObservationIgnored private var networkObserver: NSObjectProtocol?
+    private var networkObserver: NSObjectProtocol?
 
     /// A path change can invalidate both a lookup in flight and the next player already buffering.
     private func discardStaleQuality() {
@@ -192,10 +192,10 @@ typealias MusicTrack = TVCore.MusicTrack
     /// Made again when the system's media services restart (`replacePlayer`).
     private(set) var player = AVPlayer()
     /// When the player was last made again, so a player failing the same way at once is not made again forever.
-    @ObservationIgnored private var playerReplacedAt: Date?
-    @ObservationIgnored private var endWatch: Task<Void, Never>?
+    private var playerReplacedAt: Date?
+    private var endWatch: Task<Void, Never>?
     /// The item playing is a FLAC stream opened without exact timing, whose clock a seek can send past the end.
-    @ObservationIgnored private var clockMayPassEnd = false
+    private var clockMayPassEnd = false
     /// Seconds such a stream's clock runs ahead of the sound heard (negative: behind it) since a seek landed elsewhere
     /// than asked, found from the sound itself (`FlacLanding`, #6416, #6329): lyrics follow the sound with it. 0 when it
     /// plays from its start, or until the sound after a seek has been placed.
@@ -203,8 +203,8 @@ typealias MusicTrack = TVCore.MusicTrack
         didSet { if soundLag != oldValue { refreshLyricBoundaries() } }
     }
     /// Where such a stream is read from (the item's address and headers), to place the sound after a seek.
-    @ObservationIgnored private var landingStream: (url: URL, headers: [String: String])?
-    @ObservationIgnored private var landingTask: Task<Void, Never>?
+    private var landingStream: (url: URL, headers: [String: String])?
+    private var landingTask: Task<Void, Never>?
     private let grace = BackgroundGrace(name: "Next song")
     /// Background time while Similar Songs finds its next songs (#9162). The queue can end before a batch comes, and
     /// nothing plays then, so the app would be suspended with the asks still out and the radio would stop for good.
@@ -237,16 +237,16 @@ typealias MusicTrack = TVCore.MusicTrack
     /// The song playing was handed to the song cache once (#7151).
     private var cacheAsked = false
     private var lyricsFor: String?
-    @ObservationIgnored private var lyricsAwaitingDuration: Int?
+    private var lyricsAwaitingDuration: Int?
     private var lastSavedPosition: Double = -10
     /// One successor lookup, kept when Next arrives while it is still running (#7112).
-    @ObservationIgnored private let nextPreparation = MusicNextPreparation()
+    private let nextPreparation = MusicNextPreparation()
     private var prepared: MusicPreparedSelection? { nextPreparation.prepared }
     /// The beginning of the next song's stream, fetched once its channel is found, which the song starts from: connecting
     /// to the stream and its first seconds kept the queue silent for seconds between songs, as the search did before
     /// #834 (`StreamPrecache`, as the video player fetches the next episode's).
-    @ObservationIgnored private let precache = StreamPrecache()
-    @ObservationIgnored private var warmTask: Task<Void, Never>?
+    private let precache = StreamPrecache()
+    private var warmTask: Task<Void, Never>?
     /// How much of the next song is fetched ahead: a minute and more of a lossless song, most of a 320 kbps one.
     static let precacheMegabytes = 8
     /// AVPlayer gets this long from a stream being set to sound playing before the stream counts as failed.
@@ -259,21 +259,21 @@ typealias MusicTrack = TVCore.MusicTrack
     // MARK: TVBox episodes (#289)
 
     /// Turns a TVBox episode into its stream through its source; set by the store, which has the subscriptions.
-    @ObservationIgnored var resolveSource: ((MusicSourceEpisode) async throws -> Channel)?
+    var resolveSource: ((MusicSourceEpisode) async throws -> Channel)?
     /// Opens a TVBox episode in the video player at a second: its stream has a picture (`true`), or this player
     /// can't play it and the video player, with more ways to play, might. The last is whether Now Playing was open.
-    @ObservationIgnored var handOffSource: ((Channel, Double, Bool, Bool) -> Void)?
+    var handOffSource: ((Channel, Double, Bool, Bool) -> Void)?
     /// An audiobook's chapter that didn't play, at a second: true when the store asks its source for the chapters again
     /// and plays on from them (#1840).
-    @ObservationIgnored var renewAudiobook: ((MusicSourceEpisode, Double) -> Bool)?
+    var renewAudiobook: ((MusicSourceEpisode, Double) -> Bool)?
     /// Told of a song made fuller while it played (#3865): the cover and other catalogs' IDs it lacked. The store keeps
     /// them for a liked song.
-    @ObservationIgnored var trackWidened: ((MusicTrack) -> Void)?
+    var trackWidened: ((MusicTrack) -> Void)?
     /// Songs without a cover already looked up in the other catalogs, so a replay doesn't search again.
-    @ObservationIgnored private var coverLookups: Set<String> = []
-    @ObservationIgnored private var musicSourceLookups: Set<String> = []
+    private var coverLookups: Set<String> = []
+    private var musicSourceLookups: Set<String> = []
     /// Saves where a TVBox episode is under its book, as the video player saves a series.
-    @ObservationIgnored var recordSource: ((MusicSourceEpisode, Double, Double) -> Void)?
+    var recordSource: ((MusicSourceEpisode, Double, Double) -> Void)?
     /// The stream of the TVBox episode playing.
     private(set) var sourceStream: Channel?
     /// The first episode's stream, which the page that started the queue already resolved.
@@ -284,21 +284,21 @@ typealias MusicTrack = TVCore.MusicTrack
 
     // MARK: Sound (Docs/music-audio-effects.md)
 
-    @ObservationIgnored private let sound = MusicSoundController.shared
+    private let sound = MusicSoundController.shared
     /// The song fading out under the one playing, on its own player, and its tap (crossfade, #4480).
-    @ObservationIgnored private var tail: AVPlayer?
-    @ObservationIgnored private var tailTap: MusicAudioTap?
-    @ObservationIgnored private var tailEnd: Task<Void, Never>?
+    private var tail: AVPlayer?
+    private var tailTap: MusicAudioTap?
+    private var tailEnd: Task<Void, Never>?
     /// The next song, set on its own player before the fade so it sounds at once.
-    @ObservationIgnored private var incoming: MusicCrossfadeHandoff?
+    private var incoming: MusicCrossfadeHandoff?
     /// The song is being found again at another quality (#4882); it plays on meanwhile.
     private(set) var changingQuality = false
-    @ObservationIgnored private var qualityTask: Task<Void, Never>?
+    private var qualityTask: Task<Void, Never>?
 
     // MARK: Intro and outro (#1486)
 
     /// Where intro and outro times are kept: the profile's, set by the store.
-    @ObservationIgnored var skipDefaults: @MainActor () -> UserDefaults = { .standard }
+    var skipDefaults: @MainActor () -> UserDefaults = { .standard }
     /// The intro and outro of the book playing (an audiobook's, or a TVBox listening source's, which the video player
     /// shares for the same title); none for a song.
     private(set) var skipSettings = EpisodeSkipSettings()
@@ -311,9 +311,9 @@ typealias MusicTrack = TVCore.MusicTrack
     private var sleepObserver: NSObjectProtocol?
     #if os(tvOS)
     /// Whether the music holds off the TV's screen saver (`holdScreenSaver`), and whether the app is in the background.
-    @ObservationIgnored private var holdsScreenSaver = false
-    @ObservationIgnored private var inBackground = false
-    @ObservationIgnored private var appStateObservers: [NSObjectProtocol] = []
+    private var holdsScreenSaver = false
+    private var inBackground = false
+    private var appStateObservers: [NSObjectProtocol] = []
     #endif
 
     init(library: MusicLibrary = .shared) {
@@ -390,8 +390,8 @@ typealias MusicTrack = TVCore.MusicTrack
         didSet { refreshLyricBoundaries() }
     }
     private var lyricBoundaryRevision = 0
-    @ObservationIgnored private var lyricBoundaryObserver: Any?
-    @ObservationIgnored private var lyricBoundaryPlayer: AVPlayer?
+    private var lyricBoundaryObserver: Any?
+    private var lyricBoundaryPlayer: AVPlayer?
     var currentLyric: Int? {
         // The usual progress observation handles seeks; exact line boundaries wake the lyric views
         // between its quarter-second ticks, without redrawing every lyric row at display frequency.
@@ -415,8 +415,8 @@ typealias MusicTrack = TVCore.MusicTrack
     var lyricsTime: Double { (seekingTo ?? (player.currentItem == nil ? position : currentSeconds)) + lyricsOffset - soundLag }
     /// The lyrics the listener picked for this song instead of the ones found by themselves (#3995).
     private(set) var lyricsChoice: MusicLyricsCandidate?
-    @ObservationIgnored private let lyricsPreferences = MusicLyricsPreferences()
-    @ObservationIgnored private var lyricsChoiceRevision = 0
+    private let lyricsPreferences = MusicLyricsPreferences()
+    private var lyricsChoiceRevision = 0
     var usesImportedLyrics: Bool {
         track.map { lyricsPreferences.hasImportedLyrics(for: $0.id) } ?? false
     }
@@ -1410,7 +1410,7 @@ typealias MusicTrack = TVCore.MusicTrack
 
     /// The Cloud Files stream playing (#7896), whose chunks the app holds: let go once another song plays or the music
     /// stops, a few seconds later when the old song fades out under the new one.
-    @ObservationIgnored private var cloudStream: URL?
+    private var cloudStream: URL?
     private func playingCloudStream(_ url: URL?, fading: Bool) {
         let next = url?.scheme == CloudStreams.scheme ? url : nil
         guard next != cloudStream else { return }
@@ -1637,7 +1637,7 @@ typealias MusicTrack = TVCore.MusicTrack
 
     /// Lyrics as last shown, by song, with the script they were shown in: replaying a song converts nothing again,
     /// and a new choice of script starts from the lyrics as the catalog sent them.
-    @ObservationIgnored private var scriptedLyrics: [String: (original: MusicLyrics, script: NovelScript, shown: MusicLyrics)] = [:]
+    private var scriptedLyrics: [String: (original: MusicLyrics, script: NovelScript, shown: MusicLyrics)] = [:]
 
     /// The script lyrics show in now: the viewer's choice, or the app's language's.
     private var shownScript: NovelScript {
@@ -1687,7 +1687,7 @@ typealias MusicTrack = TVCore.MusicTrack
     #if DEBUG
     /// `-qaLyricsTTML <path of a .ttml file>` imports that file for each song once its lyrics load, as Choose Lyrics ›
     /// Import TTML… does, so word-timed lyrics can be checked on a simulator.
-    @ObservationIgnored private var qaImportedLyrics: Set<String> = []
+    private var qaImportedLyrics: Set<String> = []
     private func qaImportLyrics(songID: String) {
         guard let path = UserDefaults.standard.string(forKey: "qaLyricsTTML"), !path.isEmpty,
               qaImportedLyrics.insert(songID).inserted,
@@ -1956,7 +1956,7 @@ typealias MusicTrack = TVCore.MusicTrack
     #if DEBUG
     /// `-qaMusicNearEnd <s>` jumps to `s` seconds before the end once in each play of a song, so a QA run reaches song
     /// ends, Repeat and the next song in seconds.
-    @ObservationIgnored private var qaNearEndDone = false
+    private var qaNearEndDone = false
     private func qaSeekNearEnd() {
         let before = UserDefaults.standard.double(forKey: "qaMusicNearEnd")
         guard before > 0, !qaNearEndDone, phase == .playing, let duration, duration > before + 2, position < duration - before - 1 else { return }

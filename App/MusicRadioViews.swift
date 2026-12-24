@@ -22,7 +22,7 @@ struct MusicInstrumentalChoice: Identifiable {
 /// Play Similar Songs and Find Instrumental Version in a song's menu, together after Play Music Video. Left out for a
 /// source's episode; Find Instrumental Version also for a song that already is one.
 struct MusicSongFindMenuItems: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
 
     var body: some View {
@@ -64,7 +64,7 @@ extension View {
 }
 
 private struct MusicInstrumentalChoiceHost: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let active: Bool
 
     func body(content: Content) -> some View {

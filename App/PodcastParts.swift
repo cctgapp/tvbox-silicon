@@ -149,10 +149,10 @@ struct PodcastRail<Content: View>: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: spacing) { content }
                 .padding(.vertical, 8)
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
-        .contentMargins(.horizontal, Layout.gutter, for: .scrollContent)
+        .compatContentMargins(.horizontal, Layout.gutter, for: .scrollContent)
         .padding(.horizontal, -Layout.gutter)
         #endif
     }
@@ -182,7 +182,7 @@ struct PodcastShowTile: View {
 /// An episode to hear next as a wide card in its cover's colour: the cover and show, the title, and a white pill that
 /// plays it, with how much is left.
 struct PodcastUpNextCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let episode: PodcastEpisode
     let queue: [PodcastEpisode]
     @State private var tint: Color?
@@ -245,7 +245,7 @@ struct PodcastUpNextCard: View {
 /// Play, with a thin bar of what was heard and the time left: white on the cards and on the show page in the dark,
 /// black on a light page.
 struct PodcastPlayPill: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let state: PodcastEpisodeState
     let duration: Double?
     let current: Bool
@@ -266,7 +266,7 @@ struct PodcastPlayPill: View {
                     ProgressView().appControlSize(.small).tint(ink)
                 } else {
                     Image(systemName: playing ? "waveform" : "play.fill")
-                        .symbolEffect(.variableColor.iterative, isActive: playing)
+                        .compatVariableColorSymbolEffect(isActive: true)
                 }
             }
             .frame(width: 18)
@@ -296,7 +296,7 @@ struct PodcastPlayPill: View {
 /// what tapping does (play, or the bars while it plays) with a ring of how far it was heard. Tapping plays it, or pauses
 /// the one playing; its menu queues it, marks it, or shows its notes.
 struct PodcastEpisodeRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let episode: PodcastEpisode
     /// In lists of several shows: the show's cover and name.
     var showsCover = false
@@ -351,7 +351,7 @@ struct PodcastEpisodeRow: View {
 
 /// The row's round mark: play, the bars while it plays, a check once heard; a ring of how far it was heard.
 struct PodcastPlayMark: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let state: PodcastEpisodeState
     let current: Bool
 
@@ -385,7 +385,7 @@ struct PodcastPlayMark: View {
 
 /// An episode's menu: play it, queue it, mark it, read its notes.
 struct PodcastEpisodeMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let episode: PodcastEpisode
     var queue: [PodcastEpisode] = []
     let preview: PodcastShow?
@@ -451,7 +451,7 @@ extension EnvironmentValues {
 }
 
 struct PodcastNotesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let episode: PodcastEpisode
     let preview: PodcastShow?

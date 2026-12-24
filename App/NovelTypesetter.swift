@@ -263,7 +263,7 @@ enum NovelFontChoice: String, CaseIterable, Identifiable {
 }
 
 /// Downloads the system's optional Chinese book faces on demand, and keeps the font the reader added from a file.
-@MainActor @Observable final class NovelFonts {
+@MainActor final class NovelFonts: ObservableObject {
     static let shared = NovelFonts()
     /// Changes as each font arrives.
     private(set) var generation = 0

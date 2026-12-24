@@ -3,7 +3,7 @@ import TVCore
 
 /// What the last updates couldn't update, each with why: the Sources page's notice and list, and the warning on each
 /// library's rows. A full check of a kind replaces that kind's entries; updating one item replaces only its own.
-@MainActor @Observable final class RefreshFailures {
+@MainActor final class RefreshFailures: ObservableObject {
     static let shared = RefreshFailures()
     private(set) var all: [SourceRefresh.Failure] = []
 
@@ -39,7 +39,7 @@ struct RefreshFailuresNotice: View {
 
 /// Everything the last update left on its last copy, by kind, each with why, and one action to try them again.
 struct RefreshFailuresPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     private let failures = RefreshFailures.shared
     @State private var retrying = false
 

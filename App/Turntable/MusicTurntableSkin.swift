@@ -10,7 +10,7 @@ import AVKit
 /// Scroll or swipe the shelf, click or tap a sleeve to bring it to the front, and again to play it: its record leaves the
 /// sleeve for the platter, and the one there goes back to its own sleeve first. Clicking the deck plays or pauses.
 /// The song, its place and the transport sit in one glass panel below, as in the other styles.
-@MainActor @Observable final class TurntableDirector {
+@MainActor final class TurntableDirector: ObservableObject {
     /// The stage, built away from the main thread once the player opens (on the main thread it took ~75 ms on an M5, in the
     /// middle of the zoom that opens the player), and gone with the player. Nil until then, or if the model can't be read.
     private(set) var stage: TurntableStage?
@@ -24,21 +24,21 @@ import AVKit
     var lyrics = false { didSet { if lyrics { browsing = false }; savePanel() } }
     /// The record in front of the shelf.
     private(set) var focused = 0
-    @ObservationIgnored private var tracks: [MusicTrack] = []
-    @ObservationIgnored private var requested: Set<String> = []
+    private var tracks: [MusicTrack] = []
+    private var requested: Set<String> = []
     /// The deck being built, while it is.
-    @ObservationIgnored private var loading: TurntableDeck?
+    private var loading: TurntableDeck?
     /// The other deck, built and ready to draw, waiting for the viewer to pick it.
-    @ObservationIgnored private var spare: TurntableStage?
-    @ObservationIgnored private var building: (deck: TurntableDeck, task: Task<TurntableStage?, Never>)?
-    @ObservationIgnored private var standingBy: Task<Void, Never>?
+    private var spare: TurntableStage?
+    private var building: (deck: TurntableDeck, task: Task<TurntableStage?, Never>)?
+    private var standingBy: Task<Void, Never>?
     /// Has the view that draws the stage get another stage ready to draw (shaders, meshes, textures), off the main
     /// thread: shown cold, a new deck's first frame held everything up. Set by the scene view.
-    @ObservationIgnored var warm: ((TurntableStage) async -> Void)?
+    var warm: ((TurntableStage) async -> Void)?
     /// Whether the panel beside the deck (records, lyrics, or neither) is the viewer's saved choice. The phone and
     /// Mac player remember it, so minimizing and reopening does not bring the shelf back (#5123); Apple TV's panel
     /// follows its transport bar instead.
-    @ObservationIgnored private let remembersPanel: Bool
+    private let remembersPanel: Bool
     private static let panelKey = "music.turntable.panel"
 
     /// Nothing is built here: SwiftUI makes a new director each time the player's page is read again (it keeps only the first),
@@ -237,7 +237,7 @@ import AVKit
 
 #if os(macOS) || os(iOS)
 struct MusicTurntableNowPlaying<Menu: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let menu: Menu
     /// Closes Now Playing; nil only in a Mac window. On iOS it is always passed: a swipe down can't
     /// close this style, sheet or not (#5124).
@@ -257,6 +257,19 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
 
     var body: some View {
         let music = store.music
+        #if MACOS13
+        return AnyView(GeometryReader { proxy in
+            let size = proxy.size
+            let wide = size.width > size.height
+            ZStack {
+                AnyView(caption(screen: size, insets: EdgeInsets(), wide: wide))
+                AnyView(controls(music, wide: wide))
+            }
+            .background { backdrop }
+            .foregroundStyle(.white)
+            .task(id: deck) { await director.load(deck) }
+        })
+        #else
         GeometryReader { proxy in
             let size = proxy.size
             let wide = size.width > size.height
@@ -268,23 +281,28 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
             let insets = EdgeInsets()
             #endif
             let screen = CGSize(width: size.width + insets.leading + insets.trailing, height: size.height + insets.top + insets.bottom)
+            let perPoint: CGFloat = 1 / max(40, size.height * (wide ? 0.11 : 0.08))
             ZStack {
+                AnyView(Group {
                 if let stage = director.stage {
-                    TurntableSceneView(director: director, stage: stage, active: live, pace: director.pace, browsing: director.browsing,
-                                       recordsPerPoint: 1 / max(40, size.height * (wide ? 0.11 : 0.08)),
-                                       scroll: { director.scroll(by: $0) },
-                                       endScroll: { director.endScroll(velocity: $0) },
-                                       tap: { director.tap($0, music: music, wide: wide) })
+                    let scene = TurntableSceneView(director: director, stage: stage, active: live,
+                                                   pace: director.pace, browsing: director.browsing,
+                                                   recordsPerPoint: perPoint,
+                                                   scroll: { director.scroll(by: $0) },
+                                                   endScroll: { director.endScroll(velocity: $0) },
+                                                   tap: { director.tap($0, music: music, wide: wide) })
+                    AnyView(scene
                         #if os(iOS)
                         .ignoresSafeArea()
                         #endif
-                        .accessibilityHidden(true)
+                        .accessibilityHidden(true))
                 } else if director.failed {
                     Text(L10n.text("The turntable couldn't be loaded.")).foregroundStyle(.secondary)
                 }
-                caption(screen: screen, insets: insets, wide: wide)
-                if director.lyrics { lyricsPanel(size: size, wide: wide) }
-                controls(music, wide: wide)
+                })
+                AnyView(caption(screen: screen, insets: insets, wide: wide))
+                if director.lyrics { AnyView(lyricsPanel(size: size, wide: wide)) }
+                AnyView(controls(music, wide: wide))
             }
             .background { TurntableStageSync(director: director, size: screen, top: topInset, bottom: bottomInset) }
         }
@@ -299,16 +317,17 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
         }
         #if os(macOS)
         .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(.upArrow) { director.focus(director.focused - 1); return .handled }
-        .onKeyPress(.downArrow) { director.focus(director.focused + 1); return .handled }
-        .onKeyPress(.return) { director.play(director.focused, music: music, wide: true); return .handled }
-        .onKeyPress(.space) { music.toggle(); return .handled }
-        .onKeyPress(.leftArrow) { director.stage?.orbit(yaw: -15, pitch: 0); return .handled }
-        .onKeyPress(.rightArrow) { director.stage?.orbit(yaw: 15, pitch: 0); return .handled }
+        .compatFocusEffectDisabled()
+        .compatOnKeyPress(.upArrow) { director.focus(director.focused - 1) }
+        .compatOnKeyPress(.downArrow) { director.focus(director.focused + 1) }
+        .compatOnKeyPress(.return) { director.play(director.focused, music: music, wide: true) }
+        .compatOnKeyPress(.space) { music.toggle() }
+        .compatOnKeyPress(.leftArrow) { director.stage?.orbit(yaw: -15, pitch: 0) }
+        .compatOnKeyPress(.rightArrow) { director.stage?.orbit(yaw: 15, pitch: 0) }
         #endif
         #if DEBUG
         .task { await qaScript(music) }
+        #endif
         #endif
     }
 
@@ -342,7 +361,7 @@ struct MusicTurntableNowPlaying<Menu: View>: View {
                     HStack(spacing: 5) {
                         if playing {
                             Image(systemName: store.music.isPlaying ? "waveform" : "pause.fill")
-                                .symbolEffect(.variableColor.iterative, isActive: store.music.isPlaying)
+                                .compatVariableColorSymbolEffect(isActive: true)
                             Text(L10n.text("Now Playing"))
                         } else {
                             Text(L10n.text("%lld of %lld", index + 1, director.count))
@@ -698,7 +717,7 @@ extension TurntableDeck {
 /// quarter second) made the whole skin draw again on every tick, its top buttons and the Record Player menu with it: an
 /// open menu flickered, and picking a deck or a style lagged (#6290, #6400). Here a tick redraws only this empty view.
 private struct TurntableStageSync: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let director: TurntableDirector
     let size: CGSize
     let top: CGFloat
@@ -707,7 +726,7 @@ private struct TurntableStageSync: View {
     var body: some View {
         let music = store.music
         Color.clear
-            .onChange(of: TurntableSync(music: music, size: size, top: top, bottom: bottom, browsing: director.browsing,
+            .compatOnChange(of: TurntableSync(music: music, size: size, top: top, bottom: bottom, browsing: director.browsing,
                                         lyrics: director.lyrics, deck: director.stage?.kind), initial: true) { _, _ in
                 director.sync(music, size: size, top: top, bottom: bottom)
             }
@@ -766,8 +785,10 @@ private struct TurntableDots: View {
                     let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * HeroCoverLook.breathing * 0.5)
                     Rectangle().fill(tint).brightness(0.3)
                         .mask {
+#if !MACOS13
                             Rectangle().colorEffect(grid.dots(grid.values(time: time), pixel: Float(1 / max(displayScale, 1)),
                                                               foot: true, dotSize: 0.16, glow: 0.2))
+#endif
                         }
                 }
             } else {
@@ -789,7 +810,7 @@ private extension View {
                 let value = proxy.size.height + extra + (includesSafeArea ? proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom : 0)
                 Color.clear
                     .onAppear { height.wrappedValue = value }
-                    .onChange(of: value) { _, value in height.wrappedValue = value }
+                    .compatOnChange(of: value) { _, value in height.wrappedValue = value }
             }
         }
     }
@@ -1108,7 +1129,7 @@ final class TurntableSCNView: SCNView {
 /// record leaves its sleeve for the platter as on the Mac and the iPhone. With the transport bar's Lyrics on, the lyrics
 /// stand in the shelf's place. Nothing on it takes focus.
 struct MusicTurntableTV: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The transport bar's Lyrics switch.
     let showsLyrics: Bool
     @State private var director = TurntableDirector()
@@ -1137,7 +1158,7 @@ struct MusicTurntableTV: View {
             }
             .background { TurntableStageSync(director: director, size: size, top: Self.top, bottom: Self.bottom) }
         }
-        .onChange(of: lyricsShown, initial: true) { _, shown in
+        .compatOnChange(of: lyricsShown, initial: true) { _, shown in
             withAnimation(.smooth) {
                 director.lyrics = shown
                 if !shown { director.browsing = true }
@@ -1187,7 +1208,7 @@ struct MusicTurntableTV: View {
                         } else if playing {
                             HStack(spacing: 8) {
                                 Image(systemName: music.isPlaying ? "waveform" : "pause.fill")
-                                    .symbolEffect(.variableColor.iterative, isActive: music.isPlaying)
+                                    .compatVariableColorSymbolEffect(isActive: true)
                                 Text(L10n.text("Now Playing"))
                             }
                         } else {

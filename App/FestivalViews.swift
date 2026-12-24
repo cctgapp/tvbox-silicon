@@ -278,7 +278,7 @@ struct FestivalPage: View {
         .musicPlayerInset()
         .onAppear { onScreen = true; motion.start() }
         .onDisappear { onScreen = false; motion.stop(); player.setActive(false) }
-        .onChange(of: animates) { _, animates in animates ? motion.start() : motion.stop() }
+        .compatOnChange(of: animates) { _, animates in animates ? motion.start() : motion.stop() }
         .onAppear {
             // Each clip loops until it comes round, then the next one plays.
             player.looped = { [heroes] in
@@ -292,7 +292,7 @@ struct FestivalPage: View {
 /// The page under the hero: the holiday's films, live channels, songs and subscriptions, as Discover's rows.
 private struct FestivalRows: View {
     let festival: FestivalFeed.Festival
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var festivals = Festivals.shared
 
     var body: some View {
@@ -362,7 +362,7 @@ private struct FestivalHeader: View {
 /// other in the player, as a playlist's do.
 private struct FestivalLiveSection: View {
     let festival: FestivalFeed.Festival
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var festivals = Festivals.shared
 
     var body: some View {
@@ -397,7 +397,7 @@ private struct FestivalLiveSection: View {
 /// as it comes up.
 private struct FestivalMusicSection: View {
     let songs: [FestivalFeed.Song]
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var festivals = Festivals.shared
 
     var body: some View {
@@ -426,7 +426,7 @@ private struct FestivalMusicSection: View {
             Label(L10n.text("Play All"), systemImage: "play.fill").font(.system(size: DiscoverLayout.secondary + 1, weight: .semibold))
         }
         #if !os(tvOS)
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+        .buttonStyle(.bordered).compatCapsuleButtonBorder().controlSize(.small)
         #endif
         .accessibilityIdentifier("festival.music.playAll")
     }
@@ -471,7 +471,7 @@ private struct FestivalSongCard: View {
 
 /// A subscription the holiday offers, with Add: it goes in through Add Subscription, as a typed address would.
 private struct FestivalOfferRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let offer: FestivalFeed.Offer
     @State private var adding = false
     @State private var added = false
@@ -500,7 +500,7 @@ private struct FestivalOfferRow: View {
             } else {
                 Button(L10n.text("Add")) { Task { await add() } }
                     #if !os(tvOS)
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                    .buttonStyle(.borderedProminent).compatCapsuleButtonBorder()
                     #endif
                     .accessibilityIdentifier("festival.offer.add")
             }

@@ -4,7 +4,7 @@ import TVCore
 /// The listener's own music in the app (#1863, #2256, #4817, #2120, #4860): their Subsonic-API servers and local
 /// folders, as rows on the Music page under Liked Songs and Downloaded Songs, each opening a library page, and their
 /// sections in Music Settings. Kept here, not on `Store`, since only Music uses it.
-@MainActor @Observable final class MusicOwnModel {
+@MainActor final class MusicOwnModel: ObservableObject {
     static let shared = MusicOwnModel()
 
     private(set) var servers: [MusicServer] = MusicServerLibrary.shared.servers
@@ -14,8 +14,8 @@ import TVCore
     private(set) var scan: MusicLocalScanProgress?
     /// Bumped when the local index changed, so open pages read it again.
     private(set) var localRevision = 0
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var synced: Set<String> = []
+    private var observers: [NSObjectProtocol] = []
+    private var synced: Set<String> = []
     /// The favorites of the open profile, for stars. Static, so setting it at launch opens no library.
     static weak var favorites: Favorites?
 
@@ -254,7 +254,7 @@ struct MusicHeaderButtonRow<Content: View>: View {
 
 /// Play and Shuffle for a list of songs; a list longer than a queue takes the songs around the one started.
 struct MusicOwnPlayButtons: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let tracks: [MusicTrack]
     let source: String
 

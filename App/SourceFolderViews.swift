@@ -53,7 +53,7 @@ enum SourceFolderNaming: Identifiable {
 
 /// In a source's menu: the viewer's groups to move it to, a new one, or back to its subscription.
 struct SourceFolderMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     /// Asks for a new group's name.
     let newFolder: (Site) -> Void
@@ -87,7 +87,7 @@ struct SourceFolderMenu: View {
 /// Add Sources, Rename, Move Up or Down and Delete for a group, in its card's or chip's menu. Add Sources opens a sheet,
 /// which never settles over a pushed Apple TV page (#272): there sources move in one at a time, from their own menus.
 struct SourceFolderActions: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let folder: SourceFolder
     var add: ((SourceFolder) -> Void)? = nil
     let rename: (SourceFolder) -> Void
@@ -128,7 +128,7 @@ struct SourceFolderActions: View {
 /// Select All and the sources of one-source subscriptions (a .py or .js added on its own). A turned-off
 /// subscription's sources are listed too (#7886). Nothing moves until Add.
 struct SourceFolderPicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let folder: SourceFolder
     @State private var selected = Set<String>()
@@ -329,7 +329,7 @@ struct SourceFolderPicker: View {
 /// The alert that names a new group or renames one. A new group made with no source (Sources › New Group, New Group…
 /// in Add a Source) is handed to `created`, so the page that asked can choose it.
 struct SourceFolderNamer: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var naming: SourceFolderNaming?
     var created: ((String) -> Void)? = nil
     @State private var name = ""
@@ -337,7 +337,7 @@ struct SourceFolderNamer: ViewModifier {
         content
             .alert(title, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField(L10n.text("Name"), text: $name)
-                    .onChange(of: name) { _, value in
+                    .compatOnChange(of: name) { _, value in
                         if value.count > SourceFolders.maxNameLength { name = String(value.prefix(SourceFolders.maxNameLength)) }
                     }
                 Button(L10n.text("Cancel"), role: .cancel) {}
@@ -348,7 +348,7 @@ struct SourceFolderNamer: ViewModifier {
                          : L10n.text("Sources you add one at a time can share a group instead of each having their own."))
                 }
             }
-            .onChange(of: naming?.id) {
+            .compatOnChange(of: naming?.id) {
                 if case .rename(let folder) = naming { name = folder.name } else { name = "" }
                 #if DEBUG
                 if case .new = naming, let typed = UserDefaults.standard.string(forKey: "qaNewGroupName") { name = typed }

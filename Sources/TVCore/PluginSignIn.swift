@@ -6,7 +6,7 @@ import Observation
 /// and saves the account; it only needs someone to scan its QR code, which this host can't show
 /// in an Android dialog. The plugin runtime leaves the code in the source's session folder
 /// (`login-prompt.json`, see LoginPrompt.java) and the app shows it while the request runs.
-@MainActor @Observable public final class PluginSignIn {
+@MainActor public final class PluginSignIn: ObservableObject {
     public static let shared = PluginSignIn()
     nonisolated static let fileName = "login-prompt.json"
     /// Left for the plugin runtime when the app signed in for it (LoginPrompt.java); cleared when the request ends.

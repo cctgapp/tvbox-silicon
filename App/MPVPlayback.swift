@@ -20,8 +20,7 @@ import AppKit
 /// The same slot plays AetherEngine (`engine == .aether`, Player Engine set to AetherEngine, `Docs/aether-engine.md`):
 /// the YXAether framework (`AetherBridging`) reads the same source and shows its picture in `engineView`, and
 /// everything the session and the views use here (position, tracks, the Apple TV stand-in) works the same.
-@MainActor @Observable
-final class MPVPlayback {
+@MainActor final class MPVPlayback: ObservableObject {
     let layer = AVSampleBufferDisplayLayer()
     /// The engine that plays: `.mpv` or `.aether`.
     let engine: PlayerEngine
@@ -30,7 +29,7 @@ final class MPVPlayback {
     private(set) var position = 0.0
     private(set) var duration = 0.0
     private(set) var paused = false
-    @ObservationIgnored private var layerObservers: [NSObjectProtocol] = []
+    private var layerObservers: [NSObjectProtocol] = []
     /// Waiting for data (`paused-for-cache`), or for the first frame.
     private(set) var buffering = true
     /// Media-time ranges mpv reports as seekable from its demuxer cache. AetherEngine exposes no equivalent.
@@ -66,50 +65,50 @@ final class MPVPlayback {
     var selectedSubtitle: Int? { subtitleTracks.first(where: \.selected)?.id }
     /// Called when the file's tracks are first known, and again if subtitle tracks arrive later (#7713):
     /// the session puts back the remembered picks.
-    @ObservationIgnored var onTracks: (() -> Void)?
+    var onTracks: (() -> Void)?
     /// The clock subtitles the app draws itself follow (a file added beside the video): called twenty times a
     /// second with the position while set, as AVPlayer's periodic observer does.
-    @ObservationIgnored var subtitleClock: ((Double) -> Void)?
+    var subtitleClock: ((Double) -> Void)?
     /// Told of every seek, with its target (the Apple TV stand-in follows: `MPVStandInSync`).
-    @ObservationIgnored var onSeek: ((Double) -> Void)?
-    @ObservationIgnored var onFirstFrame: (() -> Void)?
+    var onSeek: ((Double) -> Void)?
+    var onFirstFrame: (() -> Void)?
     /// Told when it plays, pauses, waits, seeks or learns its length: Picture in Picture's controls and clock follow
     /// (`MPVPictureInPictureFeed`).
-    @ObservationIgnored var onStateChange: (() -> Void)?
+    var onStateChange: (() -> Void)?
     /// The speed it plays at, for Picture in Picture's clock.
-    @ObservationIgnored private(set) var speed: Float = 1
-    @ObservationIgnored var onEnd: (() -> Void)?
+    private(set) var speed: Float = 1
+    var onEnd: (() -> Void)?
     /// Told when AetherEngine's picture for Picture in Picture changes (`AetherPictureInPictureFeed`).
-    @ObservationIgnored var onPictureInPictureChange: (() -> Void)?
+    var onPictureInPictureChange: (() -> Void)?
     /// The file's bytes, for the wait's words: how many came so far and from where (nil for a file on this device).
-    @ObservationIgnored private var source: RemuxSource?
+    private var source: RemuxSource?
     var transfer: (received: Int64, host: String?)? { source?.transfer }
     /// The file's size, for the speed it needs: its bytes over its length in seconds.
     var fileLength: Int64 { source?.length ?? 0 }
-    @ObservationIgnored var onFailure: ((String) -> Void)?
+    var onFailure: ((String) -> Void)?
     /// Dolby Vision 7's two layers are more than this device decodes (`DolbyVisionFEL.giveUp`).
-    @ObservationIgnored var onLayersFailure: (() -> Void)?
-    @ObservationIgnored private var player: MPVPlayer?
-    @ObservationIgnored private var clock: Task<Void, Never>?
-    @ObservationIgnored private let opened = Date()
-    @ObservationIgnored private var ended = false
-    @ObservationIgnored private var seekStarted: Date?
+    var onLayersFailure: (() -> Void)?
+    private var player: MPVPlayer?
+    private var clock: Task<Void, Never>?
+    private let opened = Date()
+    private var ended = false
+    private var seekStarted: Date?
     /// Settings › Subtitle Style changing while the file plays (`applySubtitleStyle`).
-    @ObservationIgnored private var styleObserver: NSObjectProtocol?
-    @ObservationIgnored private var aether: AetherBridging?
-    @ObservationIgnored private var aetherSource: AetherRemuxSource?
+    private var styleObserver: NSObjectProtocol?
+    private var aether: AetherBridging?
+    private var aetherSource: AetherRemuxSource?
     /// The views fill or fit the picture through `layer.videoGravity` (Apple TV): AetherEngine's picture follows it.
-    @ObservationIgnored private var gravityObservation: NSKeyValueObservation?
+    private var gravityObservation: NSKeyValueObservation?
     /// When play or pause was last asked for: until AetherEngine has acted on it, its own state is older.
-    @ObservationIgnored private var steered = Date.distantPast
+    private var steered = Date.distantPast
     /// A seek AetherEngine was asked for while playing, until its picture moves on from where it landed (`settling`).
-    @ObservationIgnored private var landing: (since: Date, at: Double?)?
+    private var landing: (since: Date, at: Double?)?
 
     init(engine: PlayerEngine = .mpv) { self.engine = engine == .aether ? .aether : .mpv }
 
     /// The file's Dolby Vision as the repackager read it, set before `start`: mpv plays only the base layer of profile
     /// 7 and 8 (its picture goes out as HDR10), and neither engine tells profile 7's FEL from its MEL.
-    @ObservationIgnored var dolbyVision: DolbyVisionSource?
+    var dolbyVision: DolbyVisionSource?
 
     /// Whether files the repackager would convert to SDR play in mpv. `-qaEngine av` keeps them on AVPlayer, to compare.
     static var enabled: Bool {
@@ -208,7 +207,11 @@ final class MPVPlayback {
     /// mpv's output never asks, so a video paused before another app was opened came back black, with sound only, until
     /// the next seek (#8882). A paused video also needs its frame drawn again.
     private func watchLayer() {
+        #if MACOS13
+        var names: [NSNotification.Name] = []
+        #else
         var names = [AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification]
+        #endif
         #if canImport(UIKit)
         names.append(UIApplication.didBecomeActiveNotification)
         #endif
@@ -222,11 +225,13 @@ final class MPVPlayback {
         #if canImport(UIKit)
         guard UIApplication.shared.applicationState != .background else { return }
         #endif
+        #if !MACOS13
         let renderer = layer.sampleBufferRenderer
         guard let player, started, renderer.requiresFlushToResumeDecoding || renderer.status == .failed else { return }
         Diagnostics.shared.record(.info, "mpv", "layer flushed after the app was away paused=\(paused)")
         renderer.flush()
         if paused { player.seek(position, relative: false) }
+        #endif
     }
 
     func stop() {
@@ -300,7 +305,7 @@ final class MPVPlayback {
         subtitleDelay = seconds
         player?.setProperty("sub-delay", String(seconds)); aether?.setSubtitleDelay(seconds)
     }
-    @ObservationIgnored private var subtitleDelay = 0.0
+    private var subtitleDelay = 0.0
 
     /// The sound can be moved against the picture (#6620): mpv always; AetherEngine where it holds the timestamps.
     var canDelaySound: Bool { player != nil || (aether?.canDelayAudio ?? false) }
@@ -313,8 +318,8 @@ final class MPVPlayback {
         soundDelay = seconds
         if commit { applyAetherSoundDelay() }
     }
-    @ObservationIgnored private var soundDelay = 0.0
-    @ObservationIgnored private var aetherSoundDelay = 0.0
+    private var soundDelay = 0.0
+    private var aetherSoundDelay = 0.0
     /// AetherEngine knows its route only once the picture is out: a show's sound offset waits for it.
     private func applyAetherSoundDelay() {
         guard let aether, started, aether.canDelayAudio ?? false, soundDelay != aetherSoundDelay else { return }
@@ -324,7 +329,7 @@ final class MPVPlayback {
     }
 
     /// The file's own subtitle lines mpv showed lately (`sub-text`), by their own time, for the Sync panel.
-    @ObservationIgnored private var heard = SyncLineHistory()
+    private var heard = SyncLineHistory()
     /// Subtitle lines near `time` of the file's own clock, for the Sync panel: AetherEngine's cues (ahead as well as
     /// behind), or the ones mpv has shown.
     func syncLines(near time: Double) -> [SyncLine] {

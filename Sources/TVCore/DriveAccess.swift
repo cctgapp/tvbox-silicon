@@ -444,13 +444,13 @@ public actor DriveAccess {
 }
 
 /// The app shows `request` as a dialog and answers it. One question at a time; the others wait their turn.
-@MainActor @Observable public final class DriveAccessPrompt {
+@MainActor public final class DriveAccessPrompt: ObservableObject {
     public static let shared = DriveAccessPrompt()
     /// Set by the app once it can show the question. Without it (tests, the CLI) nothing is asked and no answer kept.
     public var available = false
     public private(set) var request: DriveAccessRequest?
-    @ObservationIgnored private var current: CheckedContinuation<Bool?, Never>?
-    @ObservationIgnored private var waiting: [(DriveAccessRequest, CheckedContinuation<Bool?, Never>)] = []
+    private var current: CheckedContinuation<Bool?, Never>?
+    private var waiting: [(DriveAccessRequest, CheckedContinuation<Bool?, Never>)] = []
 
     /// Nil when the viewer closed the question without answering, or it couldn't be shown in time.
     nonisolated static func ask(_ request: DriveAccessRequest) async -> Bool? {

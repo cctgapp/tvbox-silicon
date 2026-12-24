@@ -9,7 +9,7 @@ struct PlayerEpisodesButton<Label: View>: View {
     let channel: Channel
     @Binding var isPresented: Bool
     @ViewBuilder let label: () -> Label
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if PlayerEpisodesSheet.offered(for: channel, in: store) {
@@ -35,10 +35,10 @@ extension View {
 struct PlayerSheetPresentation<Sheet: View>: ViewModifier {
     @Binding var isPresented: Bool
     @ViewBuilder let sheet: () -> Sheet
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $isPresented) { sheet().environment(store).playerSheetSize() }
+        content.sheet(isPresented: $isPresented) { sheet().environmentObject(store).playerSheetSize() }
     }
 }
 
@@ -59,7 +59,7 @@ extension View {
 /// Half the screen on a phone, so the picture stays in view; the episode playing is marked and scrolled to.
 struct PlayerEpisodesSheet: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var tmdb = TMDBLookup()
     @State private var selectedFlag: String?
@@ -150,7 +150,7 @@ struct PlayerEpisodesSheet: View {
         .frame(minWidth: 620, idealWidth: 720, minHeight: 460, idealHeight: 560)
         #endif
         // The chosen episode is playing: the sheet has done its job.
-        .onChange(of: store.playing) { _, _ in if picked { dismiss() } }
+        .compatOnChange(of: store.playing) { _, _ in if picked { dismiss() } }
         .task(id: store.catalog(for: playing)?.video.id) {
             guard playing.url.scheme != DownloadLibrary.scheme else { return }
             await lookUp()
@@ -163,7 +163,7 @@ struct PlayerEpisodesSheet: View {
                                  picked = true
                                  store.selectEpisode(episode, from: origin, season: video)
                              }, open: nil, inPlayer: true)
-                    .environment(store)
+                    .environmentObject(store)
             }
         }
     }
@@ -200,7 +200,7 @@ struct PlayerEpisodesSheet: View {
                     SourceStrip(items: flags.map { .init(id: $0, name: $0.isEmpty ? L10n.text("Play") : $0) }, selection: flag) {
                         selectedFlag = $0; page = nil
                     }
-                    .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+                    .compatContentMargins(.horizontal, 16, for: .scrollContent).compatScrollClipDisabled()
                     .padding(.horizontal, -16)
                 }
             } tabs: {
@@ -249,7 +249,7 @@ struct PlayerEpisodesSheet: View {
                 .accessibilityIdentifier("player.episodes.cached.\(item.id)")
             }
         }
-        .scrollTargetLayout()
+        .compatScrollTargetLayout()
     }
 
     /// A Cloud Files folder's files (#6320), as `cachedContent` lists a saved show's episodes: the folder's name,
@@ -323,7 +323,7 @@ struct PlayerEpisodesSheet: View {
                 .accessibilityIdentifier("player.episodes.folder.\(file.id)")
             }
         }
-        .scrollTargetLayout()
+        .compatScrollTargetLayout()
     }
 
     private func content(_ catalog: PlaybackCatalog) -> some View {
@@ -351,7 +351,7 @@ struct PlayerEpisodesSheet: View {
                     SourceStrip(items: flags.map { .init(id: $0, name: $0.isEmpty ? L10n.text("Play") : $0) }, selection: flag) {
                         selectedFlag = $0; page = nil
                     }
-                    .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+                    .compatContentMargins(.horizontal, 16, for: .scrollContent).compatScrollClipDisabled()
                     .padding(.horizontal, -16)
                 }
             } tabs: {
@@ -377,7 +377,7 @@ struct PlayerEpisodesSheet: View {
     /// The pages of a long series as a row of tabs, which `EpisodePagesColumn` keeps at the top of the sheet (#5013).
     private func pageTabs(_ pages: [Range<Int>], _ shownPage: Int) -> some View {
         EpisodePageTabs(pages: pages, selection: shownPage, reversed: reversesEpisodes) { page = $0 }
-            .contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+            .compatContentMargins(.horizontal, 16, for: .scrollContent).compatScrollClipDisabled()
             .padding(.horizontal, -16)
             .padding(.vertical, 6)
     }
@@ -486,7 +486,7 @@ struct PlayerEpisodesSheet: View {
                 .contextMenu { if labels[episode.id] != nil { Text(episode.name) } }
             }
         }
-        .scrollTargetLayout()
+        .compatScrollTargetLayout()
         // Tiles that turn into rows or cards change at once: morphing, each tile shrank or grew across the others.
         .animation(nil, value: showsStills)
     }
@@ -552,23 +552,27 @@ private struct EpisodePagesColumn<Above: View, Tabs: View, Grid: View>: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: EpisodePagesPin.spacing, pinnedViews: [.sectionHeaders]) {
             VStack(alignment: .leading, spacing: EpisodePagesPin.spacing) { above }
+#if !MACOS13
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).maxY } action: { pin.above = $0 }
+#endif
             Section {
                 grid
             } header: {
                 tabs
                     .background { EpisodePagesBacking(pin: pin) }
+#if !MACOS13
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { pin.tabs = $0 }
+#endif
             }
         }
     }
 }
 
 /// Where `EpisodePagesColumn`'s rows are in the scroll view, and so whether the tabs are pinned.
-@Observable private final class EpisodePagesPin {
+private final class EpisodePagesPin: ObservableObject {
     static let spacing: CGFloat = 14
-    @ObservationIgnored var above = -CGFloat.infinity { didSet { update() } }
-    @ObservationIgnored var tabs: CGFloat = 0 { didSet { update() } }
+    var above = -CGFloat.infinity { didSet { update() } }
+    var tabs: CGFloat = 0 { didSet { update() } }
     private(set) var pinned = false
     private func update() {
         let now = tabs > above + Self.spacing + 1

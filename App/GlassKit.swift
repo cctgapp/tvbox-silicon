@@ -220,7 +220,9 @@ private struct MacChromeButton: ViewModifier {
                 .playerBarButton()
                 .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
         } else {
+#if !MACOS13
             content.controlButton().buttonBorderShape(.circle).appControlSize(.large)
+#endif
         }
     }
 }
@@ -312,7 +314,9 @@ extension View {
         if #available(macOS 26, *) {
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar).scrollEdgeEffectStyle(titled ? .hard : .soft, for: .top)
         } else {
+#if !MACOS13
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+#endif
         }
     }
 
@@ -335,7 +339,9 @@ extension View {
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollEdgeEffectHidden(underHero, for: .top)
         } else {
+#if !MACOS13
             base.toolbarBackgroundVisibility(underHero ? .hidden : .automatic, for: .windowToolbar)
+#endif
         }
     }
     #endif
@@ -370,7 +376,9 @@ extension View {
     /// so a drag on the scroll view stands in.
     @ViewBuilder func onScrollByHand(_ action: @escaping () -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
+#if !MACOS13
             onScrollPhaseChange { _, phase in if phase == .interacting { action() } }
+#endif
         } else {
             #if os(tvOS)
             self
@@ -384,7 +392,9 @@ extension View {
     /// against its scroll view's.
     @ViewBuilder func onScrolledIntoView(threshold: Double, _ action: @escaping (Bool) -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
+#if !MACOS13
             onScrollVisibilityChange(threshold: threshold, action)
+#endif
         } else {
             onGeometryChange(for: Bool.self) { geometry in
                 let own = CGRect(origin: .zero, size: geometry.size)
@@ -399,7 +409,9 @@ extension View {
     /// `searchFocused`; before iOS 18 a search field can't be focused from code, so it keeps the viewer's focus.
     @ViewBuilder func searchFieldFocused(_ focused: FocusState<Bool>.Binding) -> some View {
         #if os(macOS)
+#if !MACOS13
         searchFocused(focused)
+#endif
         #else
         if #available(iOS 18, *) { searchFocused(focused) } else { self }
         #endif
@@ -420,7 +432,9 @@ extension View {
     /// The breathing symbol effect; iOS 17 and tvOS 17 have no breathe, so the symbol pulses instead.
     @ViewBuilder func breathingSymbol() -> some View {
         if #available(iOS 18, tvOS 18, *) {
+#if !MACOS13
             symbolEffect(.breathe, options: .repeat(.periodic(delay: 2.5)))
+#endif
         } else {
             symbolEffect(.pulse, options: .repeating.speed(0.4))
         }
@@ -644,14 +658,17 @@ private struct DetailToolbarAppearance: NSViewRepresentable {
 extension Color {
     /// `mix(with:by:)`; before iOS 18 and tvOS 18 a plain blend in sRGB.
     func blend(with other: Color, by fraction: Double) -> Color {
+        #if MACOS13
+        return fraction > 0.5 ? other : self
+        #else
         if #available(iOS 18, tvOS 18, *) { return mix(with: other, by: fraction) }
         let environment = EnvironmentValues()
         let from = resolve(in: environment), to = other.resolve(in: environment)
-        // Resolved components are linear; blending gamma-encoded values looks closer to mix's perceptual default.
         func encoded(_ linear: Float) -> Double { Double(pow(max(0, linear), 1 / 2.2)) }
         func mixed(_ a: Float, _ b: Float) -> Double { encoded(a) + (encoded(b) - encoded(a)) * fraction }
         return Color(.sRGB, red: mixed(from.red, to.red), green: mixed(from.green, to.green), blue: mixed(from.blue, to.blue),
                      opacity: Double(from.opacity + (to.opacity - from.opacity) * Float(fraction)))
+        #endif
     }
 }
 
@@ -823,11 +840,13 @@ extension View {
     /// A cover with captions under it. On Apple TV it takes Discover's focus: the cover itself lifts with the
     /// system's Liquid Glass rim and parallax (the first image in the label, rounded by `shape`) while the captions
     /// stay; there is no plate around the card. Covers inside use `posterClip`, as a clip would cut the rim off.
-    @ViewBuilder func cardButton(_ shape: ButtonBorderShape = .roundedRectangle(radius: 12)) -> some View {
-        #if os(tvOS)
-        modifier(TVCardButton(shape: shape))
-        #else
+    @ViewBuilder func cardButton(_ shape: ButtonBorderShape = .automatic) -> some View {
+        #if os(macOS)
         buttonStyle(LiftButtonStyle())
+        #elseif os(tvOS)
+        #if !MACOS13
+        modifier(TVCardButton(shape: shape))
+        #endif
         #endif
     }
 
@@ -1043,7 +1062,9 @@ struct LiftButtonStyle: ButtonStyle {
                 .onHover { hovering = $0 }
                 #endif
                 #if os(macOS)
+#if !MACOS13
                 .pointerStyle(.link)
+#endif
                 #endif
         }
     }
@@ -1112,9 +1133,11 @@ private struct FilterChipStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             // In a row, the words turn as the highlight comes under them, not before: white on no glass can't be read.
+#if !MACOS13
             .animation(highlighted ? ContinuousMotion.highlightedText(arriving: selected) : nil) {
                 $0.foregroundStyle(selected ? Brand.onAccent : .primary)
             }
+#endif
             .padding(.horizontal, 12).padding(.vertical, 8)
             .frame(minHeight: 44)
             .glassSurface(selected ? highlighted ? .identity : Self.selection : .regular.interactive(), in: Capsule())
@@ -1232,7 +1255,7 @@ struct ChipRow<Content: View>: View {
     var body: some View {
         #if os(tvOS)
         // Unclipped so a focused chip's lift and glow aren't cut at the row's ends.
-        ScrollView(.horizontal, showsIndicators: false) { content.padding(.vertical, 8) }.scrollClipDisabled()
+        ScrollView(.horizontal, showsIndicators: false) { content.padding(.vertical, 8) }.compatScrollClipDisabled()
         #else
         // Room inside the strip's clip for the glass chips' edges and hover growth, given back
         // outside so the first chip still lines up with the page.
@@ -2068,7 +2091,7 @@ struct PosterCard: View {
                             if let row = Int(exactly: proxy.frame(in: .named(PosterTitleRows.space)).minY.rounded()) {
                                 Color.clear.preference(key: PosterTitleRows.self, value: [row: proxy.size.height])
                                     .onAppear { titleRow = row }
-                                    .onChange(of: row) { _, row in titleRow = row }
+                                    .compatOnChange(of: row) { _, row in titleRow = row }
                             }
                         }
                     }
@@ -2632,8 +2655,10 @@ extension View {
         searchable(text: text, placement: placement, prompt: Text(prompt))
         #else
         if let isPresented {
+#if !MACOS13
             searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()
+#endif
         } else {
             searchable(text: text, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()

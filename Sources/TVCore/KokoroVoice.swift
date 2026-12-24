@@ -194,7 +194,7 @@ public enum KokoroError: LocalizedError, Sendable {
 /// The Kokoro model on this device: downloaded once from the app's CDN (the same `models.json` as the upscaling
 /// models, kind "kokoro": entry `kokoro-zh-v1_1-mlx` where `Kokoro.usesGPU`, else `kokoro-zh-v1_1`), file by file with each file's SHA-256 checked, into
 /// Application Support. A download cut short keeps the files that arrived whole and goes on from there.
-@MainActor @Observable public final class KokoroModel {
+@MainActor public final class KokoroModel: ObservableObject {
     public static let shared = KokoroModel()
     /// The GPU model holds MLX's weights (model.safetensors, half precision) where the CPU one holds sherpa-onnx's
     /// model.onnx; the voices and text files are the same.
@@ -215,8 +215,8 @@ public enum KokoroError: LocalizedError, Sendable {
     public private(set) var downloadedBytes: Int64 = 0
     /// The download's speed in bytes a second, smoothed; nil until it has run for a moment.
     public private(set) var bytesPerSecond: Double?
-    @ObservationIgnored private var speedSample: (time: ContinuousClock.Instant, bytes: Int64)?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var speedSample: (time: ContinuousClock.Instant, bytes: Int64)?
+    private var task: Task<Void, Never>?
 
     private init() { state = Self.installed != nil ? .ready : .missing }
 

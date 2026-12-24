@@ -35,7 +35,7 @@ private struct CloudComicReader: ViewModifier {
             }
             .task(id: request?.id) { await open() }
             #if os(macOS)
-            .onChange(of: reading?.id) { _, _ in
+            .compatOnChange(of: reading?.id) { _, _ in
                 if let reading { openRoute?(Route { AnyView(MangaReaderView(reading: reading)) }); self.reading = nil }
             }
             #else

@@ -150,14 +150,14 @@ private struct TopShelfHost: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     func body(content: Content) -> some View {
         content
-            .onChange(of: scenePhase) { _, phase in if phase == .background { TopShelfPublisher.publish(store, delay: .zero) } }
-            .onChange(of: store.playing == nil) { _, closed in if closed { TopShelfPublisher.publish(store) } }
-            .onChange(of: store.hiddenHistorySources.revision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.historyMergingRevision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.hiddenSources.revision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.favorites.items.count) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: scenePhase) { _, phase in if phase == .background { TopShelfPublisher.publish(store, delay: .zero) } }
+            .compatOnChange(of: store.playing == nil) { _, closed in if closed { TopShelfPublisher.publish(store) } }
+            .compatOnChange(of: store.hiddenHistorySources.revision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.historyMergingRevision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.hiddenSources.revision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.favorites.items.count) { TopShelfPublisher.publish(store) }
             // The first load, a refresh and another profile's.
-            .onChange(of: store.subscription?.importedAt, initial: true) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.subscription?.importedAt, initial: true) { TopShelfPublisher.publish(store) }
             .onOpenURL { TopShelfLinks.open($0, store: store) }
             #if DEBUG
             // `-qaOpenURL <yingxia://widget/...>`: follows a poster's link as the Top Shelf would open it (simctl openurl
