@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1. Yingxia change: Snake runs as
 // one fused kernel (`kokoroSnake`).
 import Foundation
@@ -125,3 +126,5 @@ public class AdaINResBlock1: Module {
         return h
     }
 }
+
+#endif

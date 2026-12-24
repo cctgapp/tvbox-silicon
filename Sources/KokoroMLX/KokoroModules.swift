@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1, unchanged.
 import Foundation
 @preconcurrency import MLX
@@ -154,3 +155,5 @@ class KokoroProsodyPredictor: Module {
         return (f0.squeezed(axis: 1), n.squeezed(axis: 1))
     }
 }
+
+#endif
