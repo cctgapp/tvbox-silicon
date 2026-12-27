@@ -1,0 +1,83 @@
+# Experiment: build TVBox-macOS on a GitHub ARM64 Linux runner via
+# owngoal-dev/xcodebuild-linux-action-arm64 (iDroid), instead of a macOS runner.
+# Debug + unsigned + AETHER=0 on purpose: Release requires the private-script
+# key vault, and this run only proves the cloud compile path. The resulting
+# .app is a compile-test artifact, not a runnable release (ScriptHost /
+# PythonHost are empty, JavaHost has no bundled JRE, no code signing).
+name: Cloud macOS build (experiment)
+
+"on":
+  workflow_dispatch:
+  push:
+    branches: [ci/cloud-macos-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: aarch64
+
+      - name: Build Java host jar on Linux (compile-test only, no JRE bundled)
+        run: |
+          Scripts/build-java-host.sh
+          rm -rf build/JavaHost/jre
+          mkdir -p build/ScriptHost build/PythonHost
+          ls -la build/JavaHost
+
+      - name: Build TVBox-macOS inside the macOS guest
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@cdab9a9dba1b7651d394ddbd1918b5661d36f173
+        with:
+          prepare-swiftpm: "true"
+          toolchain-sha256: "c04a30720cd197c880d288b67346fccc023b634e8106d0053c4f115c22db745d"
+          toolchain-extras-sha256: "d3fcf4389ee0edd6821f0884a521d584800cf27ec87fbd7c8c39c7f52e9a3576"
+          timeout: "18000"
+          command: |
+            echo "== guest diagnostics =="
+            uname -a; sw_vers; xcodebuild -version
+            for t in git python3 cmake meson ninja patch curl shasum java; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
+            set -e
+            export AETHER=0
+            export MPV_SLICES="macos-arm64"
+            echo "== Aether stand-ins =="
+            Scripts/build-apple-aether.sh
+            echo "== FFmpeg =="
+            Scripts/build-apple-ffmpeg.sh
+            echo "== LibASS =="
+            Scripts/build-apple-libass.sh
+            echo "== SherpaOnnx =="
+            Scripts/build-apple-sherpa-onnx.sh
+            echo "== MPV (macos-arm64 only) =="
+            Scripts/build-apple-mpv.sh
+            echo "== xcodebuild TVBox-macOS (Debug, unsigned) =="
+            xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS \
+              -configuration Debug \
+              -destination 'generic/platform=macOS' \
+              -derivedDataPath /work/workspace/build/dd \
+              -clonedSourcePackagesDirPath /work/SourcePackages \
+              -disableAutomaticPackageResolution -skipPackageUpdates \
+              -skipMacroValidation -skipPackagePluginValidation \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            ls -la /work/workspace/build/dd/Build/Products/Debug/
+
+      - name: Package compile-test artifact
+        if: success()
+        run: |
+          tar -czf TVBox-macOS-compile-test.tar.gz -C build/dd/Build/Products/Debug TVBox-macOS.app
+          ls -lh TVBox-macOS-compile-test.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: TVBox-macOS-compile-test
+          path: TVBox-macOS-compile-test.tar.gz
+          if-no-files-found: error
