@@ -4,6 +4,17 @@
 # key vault, and this run only proves the cloud compile path. The resulting
 # .app is a compile-test artifact, not a runnable release (ScriptHost /
 # PythonHost are empty, JavaHost has no bundled JRE, no code signing).
+#
+# v2 (after run 52059494421 failed inside the guest step with only
+# "Process completed with exit code 1" visible in the public annotations):
+# - every guest stage runs through stage(), which emits a ::notice:: on
+#   start/ok and, on failure, a ::error:: annotation carrying the stage name
+#   and the last 40 log lines (readable via the public annotations API);
+# - stage logs are tee'd into build/stage-logs/ (shared workspace) and
+#   uploaded as an artifact when the job fails;
+# - preflight reports guest tool versions as a ::notice:: and bootstraps
+#   cmake / pkg-config (needed by build-apple-sherpa-onnx.sh and the
+#   libass/mpv meson cross files) from PyPI wheels if the guest lacks them.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -21,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -42,24 +53,46 @@ jobs:
           toolchain-extras-sha256: "d3fcf4389ee0edd6821f0884a521d584800cf27ec87fbd7c8c39c7f52e9a3576"
           timeout: "18000"
           command: |
-            echo "== guest diagnostics =="
-            uname -a; sw_vers; xcodebuild -version
-            for t in git python3 cmake meson ninja patch curl shasum java; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
-            set -e
+            set -uo pipefail
             export AETHER=0
             export MPV_SLICES="macos-arm64"
-            echo "== Aether stand-ins =="
-            Scripts/build-apple-aether.sh
-            echo "== FFmpeg =="
-            Scripts/build-apple-ffmpeg.sh
-            echo "== LibASS =="
-            Scripts/build-apple-libass.sh
-            echo "== SherpaOnnx =="
-            Scripts/build-apple-sherpa-onnx.sh
-            echo "== MPV (macos-arm64 only) =="
-            Scripts/build-apple-mpv.sh
-            echo "== xcodebuild TVBox-macOS (Debug, unsigned) =="
-            xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS \
+            mkdir -p build/stage-logs
+            stage() {
+              name="$1"; shift
+              echo "::notice title=stage::$name start"
+              "$@" 2>&1 | tee "build/stage-logs/$name.log"
+              rc="${PIPESTATUS[0]}"
+              if [ "$rc" -ne 0 ]; then
+                msg="$(tail -n 40 "build/stage-logs/$name.log" | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 2>/dev/null || tail -n 5 "build/stage-logs/$name.log" | tr '\n' ' ')"
+                echo "::error title=cloud-macos-build $name failed (exit $rc)::$msg"
+                exit "$rc"
+              fi
+              echo "::notice title=stage::$name ok"
+            }
+            diagnostics() {
+              uname -a; sw_vers; xcodebuild -version
+              for t in git python3 cmake meson ninja patch curl shasum java pkg-config make; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
+              python3 --version || true
+              df -h . || true
+            }
+            stage diagnostics diagnostics
+            bootstrap_tools() {
+              if command -v cmake >/dev/null && command -v pkg-config >/dev/null; then
+                echo "cmake and pkg-config already present"
+                return 0
+              fi
+              python3 -m venv /tmp/guest-tools
+              /tmp/guest-tools/bin/pip install --quiet --disable-pip-version-check cmake pkgconf
+              ls -la /tmp/guest-tools/bin
+            }
+            stage bootstrap-tools bootstrap_tools
+            if [ -d /tmp/guest-tools/bin ]; then export PATH="/tmp/guest-tools/bin:$PATH"; fi
+            stage aether Scripts/build-apple-aether.sh
+            stage ffmpeg Scripts/build-apple-ffmpeg.sh
+            stage libass Scripts/build-apple-libass.sh
+            stage sherpa-onnx Scripts/build-apple-sherpa-onnx.sh
+            stage mpv Scripts/build-apple-mpv.sh
+            stage xcodebuild xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS \
               -configuration Debug \
               -destination 'generic/platform=macOS' \
               -derivedDataPath /work/workspace/build/dd \
@@ -68,6 +101,14 @@ jobs:
               -skipMacroValidation -skipPackagePluginValidation \
               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
             ls -la /work/workspace/build/dd/Build/Products/Debug/
+
+      - name: Upload stage logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-macos-build-logs
+          path: build/stage-logs
+          if-no-files-found: ignore
 
       - name: Package compile-test artifact
         if: success()
