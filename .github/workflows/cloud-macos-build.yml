@@ -15,6 +15,26 @@
 # - preflight reports guest tool versions as a ::notice:: and bootstraps
 #   cmake / pkg-config (needed by build-apple-sherpa-onnx.sh and the
 #   libass/mpv meson cross files) from PyPI wheels if the guest lacks them.
+#
+# v3 (after v2 run 52070506112 failed in the ffmpeg stage:
+# "Scripts/build-apple-ffmpeg.sh: line 59:
+#  /var/root/Library/Caches/tvbox-ffmpeg/work/meson-1.9.1-ninja-1.13.2/bin/pip:
+#  No such file or directory" -- the guest python3 created a venv without
+# pip, i.e. ensurepip is missing/broken in the guest toolchain):
+# - diagnostics now also emits a ::notice:: summary (python3 path/version,
+#   cmake/pkg-config presence, whether a test venv gets a pip) so the facts
+#   are readable via the public annotations API, not only in the log artifact;
+# - bootstrap always builds /tmp/guest-tools, repairing a pip-less venv via
+#   ensurepip, falling back to get-pip.py, then installs cmake/pkgconf plus
+#   meson==1.9.1/ninja==1.13.2 (the exact versions the ffmpeg script pins);
+# - a python3 shim goes first in PATH: it passes everything through to the
+#   real guest python3, except "-m venv <dir>", after which it repairs a
+#   missing <dir>/bin/pip the same way -- this covers every build script
+#   that creates its own venv (ffmpeg/libass/mpv/sherpa-onnx);
+# - the ffmpeg tools dir is pre-seeded as a real venv with meson/ninja so
+#   build-apple-ffmpeg.sh sees bin/ninja and skips creating its venv at all;
+# - if only pkgconf (not pkg-config) is present, a pkg-config symlink shim
+#   is added for the meson cross files.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -74,19 +94,72 @@ jobs:
               for t in git python3 cmake meson ninja patch curl shasum java pkg-config make; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
               python3 --version || true
               df -h . || true
+              rm -rf /tmp/venv-probe
+              python3 -m venv /tmp/venv-probe || echo "venv probe: python3 -m venv exited $?"
+              ls -la /tmp/venv-probe/bin 2>/dev/null || echo "venv probe: no bin dir"
+              summary="python3=$(command -v python3) $(python3 --version 2>&1); cmake=$(command -v cmake || echo MISSING); pkg-config=$(command -v pkg-config || echo MISSING); meson=$(command -v meson || echo MISSING); ninja=$(command -v ninja || echo MISSING); venv-probe-pip=$([ -x /tmp/venv-probe/bin/pip ] && echo present || echo MISSING); HOME=$HOME"
+              echo "::notice title=guest-diagnostics::$summary"
             }
             stage diagnostics diagnostics
-            bootstrap_tools() {
-              if command -v cmake >/dev/null && command -v pkg-config >/dev/null; then
-                echo "cmake and pkg-config already present"
-                return 0
+            repair_pip() {
+              # $1 = venv dir; make sure $1/bin/pip exists.
+              if [ -x "$1/bin/pip" ]; then return 0; fi
+              echo "repairing missing pip in $1"
+              "$1/bin/python" -m ensurepip --upgrade || true
+              if [ ! -x "$1/bin/pip" ]; then
+                curl -fsSL https://bootstrap.pypa.io/get-pip.py | "$1/bin/python" - || true
               fi
-              python3 -m venv /tmp/guest-tools
-              /tmp/guest-tools/bin/pip install --quiet --disable-pip-version-check cmake pkgconf
-              ls -la /tmp/guest-tools/bin
+              [ -x "$1/bin/pip" ]
+            }
+            bootstrap_tools() {
+              rm -rf /tmp/guest-tools /tmp/guest-shims
+              python3 -m venv /tmp/guest-tools || echo "guest-tools venv exited $?, trying pip repair"
+              repair_pip /tmp/guest-tools
+              /tmp/guest-tools/bin/pip install --quiet --disable-pip-version-check cmake pkgconf "meson==1.9.1" "ninja==1.13.2"
+              # python3 shim: pass through, but repair pip after "-m venv".
+              mkdir -p /tmp/guest-shims
+              real_python3="$(command -v python3)"
+              cat > /tmp/guest-shims/python3 <<SHIM
+            #!/bin/bash
+            if [ "\$1" = "-m" ] && [ "\$2" = "venv" ]; then
+              "$real_python3" "\$@"
+              rc=\$?
+              for target; do :; done
+              if [ -x "\$target/bin/python" ] && [ ! -x "\$target/bin/pip" ]; then
+                "\$target/bin/python" -m ensurepip --upgrade || true
+                if [ ! -x "\$target/bin/pip" ]; then
+                  curl -fsSL https://bootstrap.pypa.io/get-pip.py | "\$target/bin/python" - || true
+                fi
+              fi
+              if [ -x "\$target/bin/pip" ]; then exit 0; fi
+              exit \$rc
+            fi
+            exec "$real_python3" "\$@"
+            SHIM
+              chmod +x /tmp/guest-shims/python3
+              if ! command -v pkg-config >/dev/null && [ -x /tmp/guest-tools/bin/pkgconf ]; then
+                ln -s /tmp/guest-tools/bin/pkgconf /tmp/guest-shims/pkg-config
+              fi
+              # Pre-seed the ffmpeg script's meson/ninja tools dir as a real
+              # venv (pip --target would leave bin/meson unable to import
+              # mesonbuild) so the script sees bin/ninja and skips creating
+              # its own venv.
+              ffmpeg_tools="$HOME/Library/Caches/tvbox-ffmpeg/work/meson-1.9.1-ninja-1.13.2"
+              rm -rf "$ffmpeg_tools"
+              mkdir -p "$(dirname "$ffmpeg_tools")"
+              python3 -m venv "$ffmpeg_tools" || echo "ffmpeg-tools venv exited $?, trying pip repair"
+              repair_pip "$ffmpeg_tools"
+              "$ffmpeg_tools/bin/pip" install --quiet --disable-pip-version-check "meson==1.9.1" "ninja==1.13.2"
+              "$ffmpeg_tools/bin/meson" --version
+              "$ffmpeg_tools/bin/ninja" --version
+              ls -la /tmp/guest-tools/bin /tmp/guest-shims "$ffmpeg_tools/bin"
+              test -x "$ffmpeg_tools/bin/ninja"
+              test -x "$ffmpeg_tools/bin/meson"
             }
             stage bootstrap-tools bootstrap_tools
-            if [ -d /tmp/guest-tools/bin ]; then export PATH="/tmp/guest-tools/bin:$PATH"; fi
+            export PATH="/tmp/guest-shims:/tmp/guest-tools/bin:$PATH"
+            hash -r 2>/dev/null || true
+            echo "python3 now: $(command -v python3); cmake: $(command -v cmake || echo MISSING); pkg-config: $(command -v pkg-config || echo MISSING)"
             stage aether Scripts/build-apple-aether.sh
             stage ffmpeg Scripts/build-apple-ffmpeg.sh
             stage libass Scripts/build-apple-libass.sh
