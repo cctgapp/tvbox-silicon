@@ -35,6 +35,29 @@
 #   build-apple-ffmpeg.sh sees bin/ninja and skips creating its venv at all;
 # - if only pkgconf (not pkg-config) is present, a pkg-config symlink shim
 #   is added for the meson cross files.
+#
+# v4 (after v3 run 52088529993 failed in bootstrap-tools: guest python3 is
+# Xcode's Python 3.9.6, its venvs get no bin/pip, ensurepip reports pip
+# 21.2.4 "already satisfied" in the Xcode site-packages without creating
+# the script, and the unversioned get-pip.py now requires Python >=3.10:
+# "ERROR: This script does not work on Python 3.9. ... Please use
+#  https://bootstrap.pypa.io/pip/3.9/get-pip.py instead."):
+# - repair_pip (and the python3 shim's copy of it) now downloads the
+#   per-version get-pip.py for the venv's Python (pip/3.9/get-pip.py),
+#   falling back to the unversioned one;
+# - if the pip module is importable but bin/pip still missing, a small
+#   bin/pip wrapper (exec python -m pip) is left behind, since the build
+#   scripts call bin/pip directly;
+# - diagnostics summary also reports `python3 -m pip --version`.
+#
+# v5 (pre-emptive, before pasting v4: build-apple-sherpa-onnx.sh requires
+# Python >= 3.10 and the guest only has Xcode's 3.9.6, so v4 would have
+# failed again at the sherpa-onnx stage):
+# - bootstrap downloads a pinned standalone CPython 3.12.16
+#   (astral-sh/python-build-standalone, SHA-256 verified) into
+#   /tmp/guest-python and uses it for guest-tools, the ffmpeg tools venv,
+#   and the python3/python3.12 shims, so every build script sees a modern
+#   Python with a working pip.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -97,7 +120,7 @@ jobs:
               rm -rf /tmp/venv-probe
               python3 -m venv /tmp/venv-probe || echo "venv probe: python3 -m venv exited $?"
               ls -la /tmp/venv-probe/bin 2>/dev/null || echo "venv probe: no bin dir"
-              summary="python3=$(command -v python3) $(python3 --version 2>&1); cmake=$(command -v cmake || echo MISSING); pkg-config=$(command -v pkg-config || echo MISSING); meson=$(command -v meson || echo MISSING); ninja=$(command -v ninja || echo MISSING); venv-probe-pip=$([ -x /tmp/venv-probe/bin/pip ] && echo present || echo MISSING); HOME=$HOME"
+              summary="python3=$(command -v python3) $(python3 --version 2>&1); pip-module=$(python3 -m pip --version 2>/dev/null || echo MISSING); cmake=$(command -v cmake || echo MISSING); pkg-config=$(command -v pkg-config || echo MISSING); meson=$(command -v meson || echo MISSING); ninja=$(command -v ninja || echo MISSING); venv-probe-pip=$([ -x /tmp/venv-probe/bin/pip ] && echo present || echo MISSING); HOME=$HOME"
               echo "::notice title=guest-diagnostics::$summary"
             }
             stage diagnostics diagnostics
@@ -105,20 +128,41 @@ jobs:
               # $1 = venv dir; make sure $1/bin/pip exists.
               if [ -x "$1/bin/pip" ]; then return 0; fi
               echo "repairing missing pip in $1"
-              "$1/bin/python" -m ensurepip --upgrade || true
+              "$1/bin/python" -m ensurepip --upgrade --default-pip || true
               if [ ! -x "$1/bin/pip" ]; then
-                curl -fsSL https://bootstrap.pypa.io/get-pip.py | "$1/bin/python" - || true
+                # Guest python is Xcode's 3.9.6: the unversioned get-pip.py
+                # now requires >=3.10 and refuses; use the per-version one
+                # (https://bootstrap.pypa.io/pip/3.9/get-pip.py).
+                pyver="$("$1/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+                curl -fsSL "https://bootstrap.pypa.io/pip/$pyver/get-pip.py" | "$1/bin/python" - || \
+                  curl -fsSL https://bootstrap.pypa.io/get-pip.py | "$1/bin/python" - || true
+              fi
+              if [ ! -x "$1/bin/pip" ] && "$1/bin/python" -m pip --version >/dev/null 2>&1; then
+                # pip module importable (system site-packages) but no script:
+                # leave a wrapper so scripts calling bin/pip directly work.
+                printf '#!/bin/sh\nexec "$(dirname "$0")/python" -m pip "$@"\n' > "$1/bin/pip"
+                chmod +x "$1/bin/pip"
               fi
               [ -x "$1/bin/pip" ]
             }
             bootstrap_tools() {
-              rm -rf /tmp/guest-tools /tmp/guest-shims
-              python3 -m venv /tmp/guest-tools || echo "guest-tools venv exited $?, trying pip repair"
+              rm -rf /tmp/guest-tools /tmp/guest-shims /tmp/guest-python
+              # Standalone CPython 3.12: guest python3 is Xcode's 3.9.6
+              # (no venv pip, and sherpa-onnx needs >= 3.10).
+              mkdir -p /tmp/guest-python
+              curl -fsSL -o /tmp/guest-python.tar.gz https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-apple-darwin-install_only.tar.gz
+              echo "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4  /tmp/guest-python.tar.gz" | shasum -a 256 -c -
+              tar -xzf /tmp/guest-python.tar.gz -C /tmp/guest-python
+              guest_python=/tmp/guest-python/python/bin/python3.12
+              "$guest_python" --version
+              "$guest_python" -m pip --version
+              "$guest_python" -m venv /tmp/guest-tools || echo "guest-tools venv exited $?, trying pip repair"
               repair_pip /tmp/guest-tools
               /tmp/guest-tools/bin/pip install --quiet --disable-pip-version-check cmake pkgconf "meson==1.9.1" "ninja==1.13.2"
               # python3 shim: pass through, but repair pip after "-m venv".
               mkdir -p /tmp/guest-shims
-              real_python3="$(command -v python3)"
+              real_python3="/tmp/guest-python/python/bin/python3.12"
+              ln -s "$real_python3" /tmp/guest-shims/python3.12
               cat > /tmp/guest-shims/python3 <<SHIM
             #!/bin/bash
             if [ "\$1" = "-m" ] && [ "\$2" = "venv" ]; then
@@ -126,9 +170,14 @@ jobs:
               rc=\$?
               for target; do :; done
               if [ -x "\$target/bin/python" ] && [ ! -x "\$target/bin/pip" ]; then
-                "\$target/bin/python" -m ensurepip --upgrade || true
+                "\$target/bin/python" -m ensurepip --upgrade --default-pip || true
                 if [ ! -x "\$target/bin/pip" ]; then
-                  curl -fsSL https://bootstrap.pypa.io/get-pip.py | "\$target/bin/python" - || true
+                  pyver="\$("\$target/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+                  curl -fsSL "https://bootstrap.pypa.io/pip/\$pyver/get-pip.py" | "\$target/bin/python" - || curl -fsSL https://bootstrap.pypa.io/get-pip.py | "\$target/bin/python" - || true
+                fi
+                if [ ! -x "\$target/bin/pip" ] && "\$target/bin/python" -m pip --version >/dev/null 2>&1; then
+                  printf '#!/bin/sh\nexec "\$(dirname "\$0")/python" -m pip "\$@"\n' > "\$target/bin/pip"
+                  chmod +x "\$target/bin/pip"
                 fi
               fi
               if [ -x "\$target/bin/pip" ]; then exit 0; fi
@@ -147,7 +196,7 @@ jobs:
               ffmpeg_tools="$HOME/Library/Caches/tvbox-ffmpeg/work/meson-1.9.1-ninja-1.13.2"
               rm -rf "$ffmpeg_tools"
               mkdir -p "$(dirname "$ffmpeg_tools")"
-              python3 -m venv "$ffmpeg_tools" || echo "ffmpeg-tools venv exited $?, trying pip repair"
+              /tmp/guest-python/python/bin/python3.12 -m venv "$ffmpeg_tools" || echo "ffmpeg-tools venv exited $?, trying pip repair"
               repair_pip "$ffmpeg_tools"
               "$ffmpeg_tools/bin/pip" install --quiet --disable-pip-version-check "meson==1.9.1" "ninja==1.13.2"
               "$ffmpeg_tools/bin/meson" --version
