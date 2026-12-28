@@ -3,7 +3,7 @@ import TVCore
 
 /// Online word timings are optional; a custom mirror is saved only after its template is valid.
 struct MusicOnlineLyricsSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let editMirror: () -> Void
 
     private var enabled: Binding<Bool> {
@@ -52,7 +52,7 @@ struct MusicOnlineLyricsSection: View {
 }
 
 struct MusicLyricsMirrorEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
 
@@ -123,7 +123,7 @@ struct MusicLyricsMirrorEditor: View {
 
 /// The listener's own lyrics server (#2026), such as LrcApi: asked by title, artist, album and length. Off by default.
 struct MusicLyricsServerSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let edit: () -> Void
 
     private var enabled: Binding<Bool> {
@@ -166,7 +166,7 @@ struct MusicLyricsServerSection: View {
 }
 
 struct MusicLyricsServerEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
 

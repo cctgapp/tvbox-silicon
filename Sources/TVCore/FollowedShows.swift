@@ -30,7 +30,7 @@ public struct FollowedShow: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// The series the viewer follows, newest first, kept in user defaults and synced through iCloud like favorites.
-@MainActor @Observable public final class FollowedShows {
+@MainActor public final class FollowedShows: ObservableObject {
     public private(set) var shows: [FollowedShow] = []
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list
     /// is not saved (or synced) over it until the viewer follows a series again.
@@ -38,7 +38,7 @@ public struct FollowedShow: Codable, Hashable, Sendable, Identifiable {
     private let defaults: UserDefaults
     private let storageKey: String
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard, damagedFolder: URL? = nil, favorites: Bool = false) {
         self.defaults = defaults

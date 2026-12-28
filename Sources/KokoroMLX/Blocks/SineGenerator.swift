@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1, unchanged.
 import Foundation
 @preconcurrency import MLX
@@ -71,3 +72,5 @@ public class SourceModule: Module {
         return (sineMerge, noise, uv)
     }
 }
+
+#endif

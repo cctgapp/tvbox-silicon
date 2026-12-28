@@ -77,7 +77,7 @@ extension FavoriteItem {
 
 /// The viewer's video playlists, kept in user defaults beside the favorites, and so per profile, and in backups. Not synced
 /// over iCloud yet. Bounded: at most `maxPlaylists` playlists of `maxItems` entries, names of `maxNameLength`.
-@MainActor @Observable public final class VideoPlaylists {
+@MainActor public final class VideoPlaylists: ObservableObject {
     public private(set) var playlists: [VideoPlaylist] = []
     /// Why the last change could not be saved; the change was taken back. Nil once a change saves again.
     public private(set) var persistenceError: String?

@@ -34,7 +34,7 @@ public struct FollowedTitle: Codable, Hashable, Sendable, Identifiable {
 
 /// Discover favorites, newest first within each list. Older builds read every entry in `titles` as a movie,
 /// so series have their own defaults and iCloud keys, apart from both movies and the Following Calendar (#8574).
-@MainActor @Observable public final class FollowedTitles {
+@MainActor public final class FollowedTitles: ObservableObject {
     public private(set) var titles: [FollowedTitle] = []
     public let series: FollowedShows
     public var count: Int { titles.count + series.shows.count }
@@ -44,7 +44,7 @@ public struct FollowedTitle: Codable, Hashable, Sendable, Identifiable {
     private let defaults: UserDefaults
     static let storageKey = "followedTitles"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard, damagedFolder: URL? = nil) {
         self.defaults = defaults

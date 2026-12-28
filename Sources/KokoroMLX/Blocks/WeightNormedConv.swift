@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1. Yingxia change: transposed
 // convolutions with kernel = 2 × stride go through `upsampled(_:_:stride:padding:)`.
 import Foundation
@@ -104,3 +105,5 @@ func upsampled(_ x: MLXArray, _ w: MLXArray, stride: Int, padding: Int) -> MLXAr
     let sum = MLX.concatenated([first, gap], axis: 1) + MLX.concatenated([gap, second], axis: 1)
     return sum[0..., padding ..< ((frames + 1) * stride - padding), 0...]
 }
+
+#endif

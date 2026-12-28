@@ -5,7 +5,7 @@ import TVCore
 /// on top decides what a source the subscription adds later does: searched too (leave out the unticked ones), or not
 /// until it is ticked (search only the ticked ones). Each change is saved at once.
 struct SearchSourcesEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// Groups opened, by group id. Every group starts folded (#3870): a subscription can list dozens of sources in each,
     /// and open lists buried the groups below the first; each header still shows how many of its sources are ticked.
@@ -168,7 +168,7 @@ struct SearchSourcesEditor: View {
           .glassRowInsets()
           .padding(.top, 20).padding(.bottom, 60)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .tvFocusSection()
         // The first rule, as before Simultaneous Searches joined the left column; its row again on the way back from it.
         .defaultFocus($tvFocus, returnsToWidths ? .widths : .rule(SearchSources.Mode.allCases[0]))
@@ -327,7 +327,7 @@ struct SearchSourcesEditor: View {
                 Spacer(minLength: 8)
                 Button { dismiss() } label: { Text(L10n.text("Done")).fontWeight(.semibold).padding(.horizontal, 6) }
                     .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    .compatCapsuleButtonBorder()
                     .appControlSize(.large)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("search.sources.done")
@@ -385,7 +385,7 @@ struct SearchSourcesEditor: View {
                     Image(systemName: current ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
                         .foregroundStyle(current ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.tertiary))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(group.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
@@ -451,7 +451,7 @@ struct SearchSourcesEditor: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(selected ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.tertiary))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(mode)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -631,7 +631,7 @@ private struct SourceTick: View {
         Image(systemName: state == .all ? "checkmark.square.fill" : state == .some ? "minus.square.fill" : "square")
             .font(.title3)
             .foregroundStyle(state == .none ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Brand.accent))
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .frame(width: 24)
             .accessibilityHidden(true)
     }

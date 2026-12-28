@@ -128,15 +128,15 @@ struct SubtitleSourcesView: View {
 }
 
 /// The list can stay mounted while a source is open. Its row and the editor share the same settings.
-@MainActor @Observable private final class SubtitleSourceSettings {
+@MainActor private final class SubtitleSourceSettings: ObservableObject {
     let item: SubtitleSourceItem
-    var enabled: Bool {
+    @Published var enabled: Bool {
         didSet {
             guard enabled != oldValue else { return }
             Task { [enabled] in await SubtitleSourceLibrary.shared.setEnabled(item.id, enabled) }
         }
     }
-    var values: [String: String] {
+    @Published var values: [String: String] {
         didSet {
             guard values != oldValue else { return }
             Task { [values] in await SubtitleSourceLibrary.shared.setValues(values, for: item.id) }
@@ -163,7 +163,7 @@ struct SubtitleSourcesView: View {
 
 /// One source: on or off, its key, what it reaches; an added one can be removed.
 private struct SubtitleSourcePage: View {
-    @Bindable var source: SubtitleSourceSettings
+    @ObservedObject var source: SubtitleSourceSettings
     let removed: () -> Void
     @Environment(\.dismiss) private var dismiss
     private var item: SubtitleSourceItem { source.item }

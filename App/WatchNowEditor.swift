@@ -27,7 +27,7 @@ extension View {
 /// source. A row moves by dragging under Edit (iPhone, iPad), with its arrows (Mac), or from its menu (everywhere; press
 /// and hold on Apple TV).
 struct WatchNowLayoutGroups: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The source whose categories are being picked for a custom row (#4900).
     @State private var categorySite: Site?
 
@@ -109,7 +109,7 @@ struct WatchNowLayoutGroups: View {
 
 /// One row of the editor: a section's switch, or a source's name with Remove; its menu moves it.
 private struct WatchNowLayoutRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(iOS)
     /// Under Edit the list's own delete control removes a source; its button here would be a second one.
     @Environment(\.editMode) private var editMode
@@ -216,7 +216,7 @@ private struct WatchNowLayoutRow: View {
 /// Picking a source's categories as Watch Now rows (#4900): each tap adds that category under its own name, in the
 /// order tapped, and the check shows the ones already there. The sheet stays open for the next one.
 private struct WatchNowCategoryPicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let site: Site
     let config: Subscription

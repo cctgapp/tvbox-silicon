@@ -9,7 +9,7 @@ struct BilibiliAccountView: View {
     /// open the source, where the account's lists are (#3858).
     var opensSource = false
     /// Optional: the page also opens from sheets over the Bilibili source's own pages.
-    @Environment(Store.self) private var store: Store?
+    @EnvironmentObject private var store: Store
     @State private var account = BilibiliAccount.load()
     @State private var attempt = 0
     #if os(iOS)

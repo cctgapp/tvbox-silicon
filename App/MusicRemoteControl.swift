@@ -160,9 +160,11 @@ extension Store {
     }
 
     private func observe() {
+#if !MACOS13
         withObservationTracking { _ = state } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update(); self?.observe() }
         }
+#endif
     }
 
     /// The message is built only when it is written: this runs with every lyric line.

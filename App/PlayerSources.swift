@@ -5,14 +5,14 @@ import TVCore
 /// source switching when playback fails (`Store.autoSwitchSourceAfterFailure`, #6967): a search of its own, as
 /// Discover's title page runs (`DiscoverSources`), so the Search tab's results stay as they were. The source being
 /// watched is left out. The search itself runs on Apple TV too; only the sheets below are not there.
-@MainActor @Observable final class PlayerSources {
+@MainActor final class PlayerSources: ObservableObject {
     let search = SearchModel()
     /// The other sources' copies of the title, best first (`SourceTitleMatch.ranked`).
     private(set) var matches: [SourceTitleMatch.Candidate] = []
-    @ObservationIgnored private var found: [SourceTitleMatch.Candidate] = []
-    @ObservationIgnored private var order: [String: Int] = [:]
-    @ObservationIgnored private var followsOwnOrder = false
-    @ObservationIgnored private var started = false
+    private var found: [SourceTitleMatch.Candidate] = []
+    private var order: [String: Int] = [:]
+    private var followsOwnOrder = false
+    private var started = false
     var finished: Bool { search.total > 0 && search.completed >= search.total }
 
     func start(_ store: Store, name: String, year: String?, playing site: String) {
@@ -170,7 +170,7 @@ struct SourceMatchesSheet: View {
 /// player, from where it was, so the picture stays in view.
 struct PlayerSourcesSheet: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var sources = PlayerSources()
     @State private var picked = false
@@ -202,7 +202,7 @@ struct PlayerSourcesSheet: View {
         }
         .onDisappear { sources.stop() }
         // The other source plays: the sheet has done its job.
-        .onChange(of: store.playing) { _, _ in if picked { dismiss() } }
+        .compatOnChange(of: store.playing) { _, _ in if picked { dismiss() } }
     }
 }
 
@@ -216,7 +216,7 @@ struct DetailSourcesSheet: View {
     let site: String
     let choose: (SourceTitleMatch.Candidate) -> Void
     let searchAll: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var sources = PlayerSources()
 
     var body: some View {

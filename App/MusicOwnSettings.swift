@@ -2,7 +2,7 @@ import SwiftUI
 import TVCore
 
 /// The server being added or edited on Sources › Music › Music Servers, and signing in to it.
-@MainActor @Observable final class MusicServerDraft {
+@MainActor final class MusicServerDraft: ObservableObject {
     var name = ""
     var address = ""
     var username = ""
@@ -133,7 +133,7 @@ extension MusicServerDraft: Identifiable {
 
 /// Adding or editing a server: its address, account and stream qualities.
 struct MusicServerEditor: View {
-    @Bindable var draft: MusicServerDraft
+    @ObservedObject var draft: MusicServerDraft
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

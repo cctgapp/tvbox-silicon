@@ -119,24 +119,30 @@ struct HeroDotGrid {
     }
 
     /// `foot`: the dots fade at the box's foot, as a hero fades into the page.
+#if !MACOS13
     func dots(_ levels: [Float], pixel: Float, foot: Bool = true, dotSize: Float = HeroCoverLook.dotSize,
               glow: Float = HeroCoverLook.dotGlow) -> Shader {
         ShaderLibrary.heroDots(.float2(box), .float2(originX, originY), .float(pitch), .float(dotSize),
                                .float(glow), .float(pixel), .float(Float(cols)), .float(Float(rows)), .float(foot ? 1 : 0),
                                .floatArray(levels))
     }
+#endif
 
+#if !MACOS13
     func reveal(_ levels: [Float], progress: Double, linear: Double, ground: Color, pixel: Float) -> Shader {
         ShaderLibrary.heroReveal(.float2(box), .float2(originX, originY), .float(pitch), .float(HeroCoverLook.dotSize),
                                  .float(pixel), .float(Float(cols)), .float(Float(rows)), .float(Float(progress)), .float(Float(linear)),
                                  .float(HeroCoverLook.zoom), .float(HeroCoverLook.bend), .float(HeroCoverLook.dispersion), .color(ground),
                                  .floatArray(levels))
     }
+#endif
 
+#if !MACOS13
     func tile(_ levels: [Float], ink: Color, pixel: Float) -> Shader {
         ShaderLibrary.dotTile(.float2(box), .float2(originX, originY), .float(pitch), .float(pixel), .float(Float(cols)), .float(Float(rows)),
                               .color(ink), .floatArray(levels))
     }
+#endif
 }
 
 /// The player's loading mark in place of a spinner: a small round field of dots breathing in the same fBm as the heroes'
@@ -165,7 +171,9 @@ struct BreathingDots: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
             let time = reduceMotion ? 0 : Float(context.date.timeIntervalSince(clock) * 2.2)
             Rectangle()
+#if !MACOS13
                 .colorEffect(grid.tile(grid.values(time: time, low: 0.36, high: 0.64), ink: ink, pixel: Float(1 / max(displayScale, 1))))
+#endif
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -254,10 +262,10 @@ struct HeroCoverStage<Cover: View>: View {
             frame(at: context.date)
         }
         .onAppear { if paint == nil { beginWait() } }
-        .onChange(of: paint == nil) { _, missing in
+        .compatOnChange(of: paint == nil) { _, missing in
             if missing { beginWait() } else { arrive() }
         }
-        .onChange(of: failed, initial: true) { _, failed in
+        .compatOnChange(of: failed, initial: true) { _, failed in
             frozenAt = failed ? (frozenAt ?? .now) : nil
             if failed, dotsOpacity > 0 { withAnimation(.easeOut(duration: 0.8)) { dotsOpacity = 0 } }
         }
@@ -299,8 +307,10 @@ struct HeroCoverStage<Cover: View>: View {
         ZStack(alignment: .topLeading) {
             if let paint {
                 cover(paint)
+#if !MACOS13
                     .layerEffect(grid.reveal(levels, progress: progress, linear: linear, ground: ground, pixel: pixel), maxSampleOffset: grid.reach,
                                  isEnabled: revealing && !reduceMotion && !levels.isEmpty)
+#endif
                     .opacity(revealing && reduceMotion ? linear : 1)
                     // After the dots, the reveal is the whole arrival: a fade the page adds on top dimmed the dots it
                     // swells, so the cover then comes in without one.
@@ -311,10 +321,12 @@ struct HeroCoverStage<Cover: View>: View {
                 // The reveal draws the same dots in the cover's colours under these, which leave over its first moments.
                 let leaving = revealing ? 1 - min(1, linear / 0.25) : 1
                 Rectangle().frame(width: box.width, height: box.height)
+#if !MACOS13
                     .colorEffect(grid.dots(levels, pixel: pixel))
                     .opacity(dotsOpacity * leaving)
                     .offset(y: drift)
                     .allowsHitTesting(false)
+#endif
             }
         }
     }

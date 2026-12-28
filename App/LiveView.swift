@@ -11,7 +11,7 @@ private enum LivePageRows {
 }
 
 struct LiveView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     /// Submitting a search, or picking a recent one, puts the keyboard away, as Global Search does: the
     /// results were left under it (#8731).
@@ -114,7 +114,7 @@ struct LiveView: View {
         .tabTitle(L10n.text("Live TV"))
         // Each time Live TV is opened: the first time its page shows, and on coming back to its tab later.
         .task { if !resumedOnAppear { resumedOnAppear = true; await resumeLastChannel() } }
-        .onChange(of: store.section) { _, section in if section == .live { Task { await resumeLastChannel() } } }
+        .compatOnChange(of: store.section) { _, section in if section == .live { Task { await resumeLastChannel() } } }
         #if !os(tvOS)
         .toolbar {
             // Hiding a platform, bringing one back, and adding or removing a playlist (#601, #837).
@@ -354,7 +354,7 @@ extension LiveGuide {
 /// showing a room that is live now, then the subscription's playlists as launcher tiles. Touching and holding
 /// one hides it, or removes a playlist that was added on its own (#601, #837).
 struct LiveSourceGrid: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let sources: [LiveSource]
     /// Section titles; Home's Live TV section has its own header and leaves them out.
     var titled = true
@@ -545,7 +545,7 @@ struct ChannelListView: View {
     #if !os(tvOS)
     var subscriptionAddress: String? = nil
     #endif
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var channels: [Channel] = []
     @State private var query = ""
@@ -576,7 +576,9 @@ struct ChannelListView: View {
         TVChannelGuide(source: source, channels: channels, query: $query, group: $group,
                        loading: waiting, refreshing: loading, error: error, guideNote: guideNote,
                        reload: { Task { await load() } }, editGuide: { editingGuide = true })
-            .environment(guide)
+            #if !MACOS13
+        .environmentObject(guide)
+        #endif
             .modifier(GuideAddressAlert(isPresented: $editingGuide, source: source, automatic: source.guide ?? playlistGuide, saved: applyGuide))
             .task(id: source.id) { if !loaded { await load() } }
         #else
@@ -619,13 +621,13 @@ struct ChannelListView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.cardMin), spacing: 12)], spacing: 12) {
                         ForEach(list.filtered) { ChannelCard(channel: $0, play: watch).id($0.id) }
                     }
-                    .scrollTargetLayout()
+                    .compatScrollTargetLayout()
                 }
             }.pageContainer()
         }
         // A long list opens on the channel playing now (#6197): coming back to it, the channel being watched was a
         // long scroll away, and the list is the only place to pick another.
-        .scrollPosition(id: $scrollTarget, anchor: .center)
+        .compatScrollPosition(id: $scrollTarget, anchor: .center)
         .screenBackdrop()
         .catalogSearchable(text: $query, prompt: L10n.text("Search channels")).screenTitle(source.name)
         .toolbar {
@@ -633,11 +635,13 @@ struct ChannelListView: View {
             Button { editingGuide = true } label: { Image(systemName: "calendar") }.accessibilityLabel(L10n.text("Program Guide"))
             Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") }.disabled(loading).accessibilityLabel(L10n.text("Refresh"))
         }
-        .environment(guide)
+        #if !MACOS13
+        .environmentObject(guide)
+        #endif
         .modifier(GuideAddressAlert(isPresented: $editingGuide, source: source, automatic: source.guide ?? playlistGuide, saved: applyGuide))
         .task(id: source.id) { if !loaded { await load() } }
         // `initial`: a list whose channels are already there when it opens takes the playing one as well.
-        .onChange(of: channels.count, initial: true) { _, _ in openOnPlaying() }
+        .compatOnChange(of: channels.count, initial: true) { _, _ in openOnPlaying() }
         #endif
     }
     /// Opens the list on the channel playing now, once the list holds it (#6197), or, with the player closed, on the
@@ -785,8 +789,8 @@ private struct TVChannelGuide: View {
     let guideNote: String?
     let reload: () -> Void
     let editGuide: () -> Void
-    @Environment(Store.self) private var store
-    @Environment(LiveGuide.self) private var guide: LiveGuide?
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var guide: LiveGuide?
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedChannel: String?
     @FocusState private var searchFocused: Bool
@@ -865,7 +869,7 @@ private struct TVChannelGuide: View {
                         }
                         if !list.hiddenGroups.isEmpty { hiddenGroupsCategory(list) }
                     }.padding(4)
-                }.scrollClipDisabled().tvFocusSection()
+                }.compatScrollClipDisabled().tvFocusSection()
             }
 
             if loading {
@@ -903,14 +907,14 @@ private struct TVChannelGuide: View {
                         }.padding(4)
                     }
                     // Rows run on to the screen's bottom edge, but never up over the count above them (#11218).
-                    .scrollClipDisabled().clipShape(BelowTopEdge()).tvFocusSection()
+                    .compatScrollClipDisabled().clipShape(BelowTopEdge()).tvFocusSection()
                 }
             }
         }
         .padding(.horizontal, Layout.gutter).padding(.top, 24).padding(.bottom, 24)
         .screenBackdrop()
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: focusedChannel) { _, channel in if let channel { lastFocusedChannel = channel } }
+        .compatOnChange(of: focusedChannel) { _, channel in if let channel { lastFocusedChannel = channel } }
         #if DEBUG
         // `-qaGuideFocus <index>` puts focus on that channel once the list shows, for the preview (#3843).
         .task(id: list.filtered.count) {
@@ -1077,7 +1081,7 @@ private struct TVGuideCategoryStyle: ButtonStyle {
 #endif
 
 struct FavoritesView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The comic favorites and the bookshelf, kept in their own stores as Discover's movies are
     /// (#6854): they show here too, so every saved title is on the one page (#9080, #6858).
     @State private var mangaStore = MangaStore.shared
@@ -1286,8 +1290,8 @@ struct FavoritesView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if selecting { selectionBar } }
-        .onChange(of: isEmpty) { _, empty in if empty { selected = nil } }
-        .onChange(of: playlist?.id) { _, shown in if shown != nil { selected = nil } }
+        .compatOnChange(of: isEmpty) { _, empty in if empty { selected = nil } }
+        .compatOnChange(of: playlist?.id) { _, shown in if shown != nil { selected = nil } }
         .favoriteFolderNaming($naming) { id, items in
             // Made for favorites: they go in, and the page stays where it was. An empty one is shown.
             if items.isEmpty { filterKind = Self.folderPrefix + id } else { finishSelecting() }
@@ -1822,7 +1826,7 @@ struct FavoritesView: View {
 
 /// Opens a saved film on its detail page, or reports that the source is gone.
 struct FavoriteVideoOpener<Label: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.stripDrag) private var drag
     private let video: FavoriteVideo
     private let label: Label
@@ -1895,7 +1899,7 @@ private struct FavoriteFilmCard: View {
 
 /// A saved episode. Playing it does not remove the film favorite, and the heart removes only this episode.
 private struct FavoriteEpisodeCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let episode: FavoriteEpisode
     @State private var hovering = false
     private var heartRevealed: Bool {
@@ -2096,7 +2100,7 @@ struct ChannelLogoArt {
 }
 
 struct ChannelCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.stripDrag) private var drag
     @Environment(\.selectsFavorites) private var selecting
     let channel: Channel
@@ -2145,7 +2149,7 @@ struct ChannelCard: View {
             Button { if drag?.active != true { store.toggleFavorite(channel) } } label: {
                 Image(systemName: favorite ? "heart.fill" : "heart")
                     .font(.title3).foregroundStyle(favorite ? Brand.rose : .secondary)
-                    .frame(width: 44, height: 44).contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44).compatSymbolReplaceTransition()
             }
             .buttonStyle(.plain)
             .opacity(selecting ? 0 : 1)
@@ -2173,7 +2177,7 @@ struct ChannelCard: View {
 /// The built-in platforms and a subscription's playlists can't be deleted on their own, so they are hidden; a playlist
 /// added as its own subscription can be removed, and another one added, from here.
 struct LiveSourcesEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @StoredSetting(LivePageRows.favoritesKey) private var showsFavoriteChannels = false
     @StoredSetting(LivePageRows.recentKey) private var showsRecentChannels = true
@@ -2401,7 +2405,7 @@ struct LiveSourcesEditor: View {
     }
 
     @ViewBuilder private var addSection: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         Section {
             #if os(iOS)
             Button { adding = true } label: { Label(L10n.text("Add Live Playlist"), systemImage: "plus") }
