@@ -48,10 +48,10 @@ public struct CoverSampler: Equatable, Sendable {
 
 /// A page's cover shapes, per list it shows (a category, a search). What a list's covers showed is remembered while
 /// the app runs, so going back to it lays it out at once.
-@MainActor @Observable public final class CoverShapes {
-    @ObservationIgnored private static var known: [String: Double?] = [:]
-    @ObservationIgnored private var sampler = CoverSampler()
-    @ObservationIgnored private var key = ""
+@MainActor public final class CoverShapes: ObservableObject {
+    private static var known: [String: Double?] = [:]
+    private var sampler = CoverSampler()
+    private var key = ""
     /// The shape the shown list's covers have; nil for posters or while undecided.
     public private(set) var sampled: Double?
     /// The shape a grid that must not re-lay out under the viewer uses (#6433): `sampled` until `hold()`, then fixed
@@ -59,7 +59,7 @@ public struct CoverSampler: Equatable, Sendable {
     /// has scrolled, switching from poster columns to wide ones would move every card under the finger, so a list
     /// held before its covers decided keeps posters this time, and a repeat visit starts at the remembered shape.
     public private(set) var sessionShape: Double?
-    @ObservationIgnored private var held = false
+    private var held = false
     public init() {}
     /// The list now shown; its covers are counted from here on.
     public func show(_ key: String) {

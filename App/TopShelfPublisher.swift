@@ -172,20 +172,20 @@ private struct TopShelfHost: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     func body(content: Content) -> some View {
         content
-            .onChange(of: carousel) { TopShelfPublisher.publish(store, delay: .zero) }
-            .onChange(of: carousel && !store.hiddenSections.contains(.discover) ? DiscoverPreload.featured : []) { TopShelfPublisher.publish(store) }
-            .onChange(of: scenePhase) { _, phase in if phase == .background { TopShelfPublisher.publish(store, delay: .zero) } }
-            .onChange(of: store.playing == nil) { _, closed in if closed { TopShelfPublisher.publish(store) } }
+            .compatOnChange(of: carousel) { _, _ in TopShelfPublisher.publish(store, delay: .zero) }
+            .compatOnChange(of: carousel && !store.hiddenSections.contains(.discover) ? DiscoverPreload.featured : []) { _, _ in TopShelfPublisher.publish(store) }
+            .compatOnChange(of: scenePhase) { _, phase in if phase == .background { TopShelfPublisher.publish(store, delay: .zero) } }
+            .compatOnChange(of: store.playing == nil) { _, closed in if closed { TopShelfPublisher.publish(store) } }
             // A history line removed or cleared while the app is open (#10455): written now, not left to the
             // background write racing suspension. While a title plays its progress bumps the revision every few
             // seconds, so those wait for the close above.
-            .onChange(of: store.playbackHistory.revision) { if store.playing == nil { TopShelfPublisher.publish(store) } }
-            .onChange(of: store.hiddenHistorySources.revision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.historyMergingRevision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.hiddenSources.revision) { TopShelfPublisher.publish(store) }
-            .onChange(of: store.favorites.items.count) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.playbackHistory.revision) { if store.playing == nil { TopShelfPublisher.publish(store) } }
+            .compatOnChange(of: store.hiddenHistorySources.revision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.historyMergingRevision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.hiddenSources.revision) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.favorites.items.count) { TopShelfPublisher.publish(store) }
             // The first load, a refresh and another profile's.
-            .onChange(of: store.subscription?.importedAt, initial: true) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.subscription?.importedAt, initial: true) { TopShelfPublisher.publish(store) }
             .onOpenURL { TopShelfLinks.open($0, store: store) }
             #if DEBUG
             // `-qaOpenURL <yingxia://widget/...>`: follows a poster's link as the Top Shelf would open it (simctl openurl

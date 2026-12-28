@@ -529,7 +529,7 @@ public struct CloudSyncLedger<Value: Codable & Equatable & Sendable>: Codable, E
 }
 
 /// What Settings shows about iCloud sync. Kept apart from `CloudSync` so only its few values are observed.
-@MainActor @Observable public final class CloudSyncStatus {
+@MainActor public final class CloudSyncStatus: ObservableObject {
     /// When this device last traded changes with iCloud; nil until it has this launch.
     public internal(set) var lastSync: Date?
     /// Sync Now is running.

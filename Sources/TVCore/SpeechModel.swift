@@ -5,7 +5,7 @@ import Observation
 /// the upscaling and Kokoro models, entry `sense-voice-small-int8`, kind "speech"), file by file with each file's
 /// SHA-256 checked, into Application Support. A file over the CDN's upload limit comes in parts that share a name, as
 /// Kokoro's does. A download cut short keeps the files that arrived whole and goes on from there.
-@MainActor @Observable public final class SpeechModel {
+@MainActor public final class SpeechModel: ObservableObject {
     public static let shared = SpeechModel()
     public nonisolated static let modelID = "sense-voice-small-int8"
 
@@ -22,12 +22,12 @@ import Observation
     public private(set) var downloadSize: Int64?
     /// Bytes downloaded so far, while downloading.
     public private(set) var downloadedBytes: Int64 = 0
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
     /// The CDN's `models.json` lists the model: `nil` until read. Generate Subtitles is offered only once the model is
     /// installed or listed, so publishing the model turns the feature on without an app update.
     public private(set) var isPublished: Bool?
-    @ObservationIgnored private var checkedAt: Date?
-    @ObservationIgnored private var checking = false
+    private var checkedAt: Date?
+    private var checking = false
 
     /// The model is here, or the catalog lists it, so Generate Subtitles can be offered.
     public var isOffered: Bool { Self.installed != nil || isPublished == true }

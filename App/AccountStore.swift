@@ -6,7 +6,7 @@ import TVCore
 /// The signed-in Yingxia account (Sources/TVCore/Account.swift), for Settings › Account and for whatever Pro unlocks:
 /// ask `AccountStore.shared.isPro`. The last copy of the account is kept, so Pro holds offline and Settings shows the
 /// name at once.
-@MainActor @Observable final class AccountStore {
+@MainActor final class AccountStore: ObservableObject {
     static let shared = AccountStore()
 
     private(set) var account: Account?

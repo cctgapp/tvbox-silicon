@@ -6,7 +6,7 @@ import TVCore
 /// have played to their end (#1157, #1198, #5292, #7285), for people who listen as they fall asleep. One
 /// timer for the whole app: music and the video player both obey it. When the time is up the sound fades
 /// out over a few seconds and playback pauses where it is, to continue in the morning.
-@MainActor @Observable final class SleepTimer {
+@MainActor final class SleepTimer: ObservableObject {
     enum Mode: Equatable {
         case off
         /// Pauses at this moment.
@@ -30,7 +30,7 @@ import TVCore
     static let itemCounts = [2, 3, 5, 10]
     private(set) var revision = UUID()
     private(set) var mode: Mode = .off
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
 
     var isOn: Bool { mode != .off }
     /// Playback stops at the end of the item playing now, so nothing may queue, preload or crossfade

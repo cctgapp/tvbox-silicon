@@ -120,8 +120,10 @@ struct SyncPanel: View {
             MenuIcon.image(kind == .subtitles ? "captions.bubble" : "speaker.wave.2").foregroundStyle(.secondary)
             Text(PlaybackSyncMath.readout(kind, value))
                 .font(.callout.monospacedDigit().weight(.medium))
+#if !MACOS13
                 .contentTransition(.numericText(value: value))
                 .accessibilityIdentifier(kind == .subtitles ? "player.sync.subtitlesValue" : "player.sync.soundValue")
+#endif
             Spacer(minLength: 0)
             if !atStart {
                 Button {
@@ -277,7 +279,7 @@ struct SyncLinesList<Row: View>: View {
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     #endif
                 }
-                .onChange(of: anchor, initial: true) { _, id in
+                .compatOnChange(of: anchor, initial: true) { _, id in
                     guard let id else { return }
                     withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
                 }
@@ -343,18 +345,25 @@ struct SyncRulerView: View {
     private var ruler: SyncRuler { SyncRuler(spacing: Self.spacing, detent: Self.spacing * 1.6, range: range) }
 
     var body: some View {
-        Canvas { context, size in draw(in: context, size: size) }
+        #if MACOS13
+        return AnyView(ZStack {
+            Capsule().fill(Color.accentColor).frame(width: 3, height: Self.height * 0.62)
+        }
+        .frame(maxWidth: .infinity, maxHeight: Self.height)
+        .contentShape(Rectangle())
+        .gesture(drag))
+        #else
+        let marker = AnyView(Capsule().fill(Color.accentColor).frame(width: 3, height: Self.height * 0.62)
+            .frame(maxHeight: .infinity, alignment: .top).padding(.top, Self.height * 0.04))
+        AnyView(Canvas { context, size in draw(in: context, size: size) }
             .frame(maxWidth: .infinity)
-            .frame(height: Self.height)
+            .frame(height: Self.height))
             .mask {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
                                        .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
                                startPoint: .leading, endPoint: .trailing)
             }
-            .overlay {
-                Capsule().fill(Color.accentColor).frame(width: 3, height: Self.height * 0.62)
-                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, Self.height * 0.04)
-            }
+            .overlay(marker)
             .contentShape(Rectangle())
             #if os(tvOS)
             .padding(.vertical, 6)
@@ -374,9 +383,9 @@ struct SyncRulerView: View {
             .gesture(drag)
             .focusable()
             .focused($focused)
-            .focusEffectDisabled()
-            .onKeyPress(.leftArrow) { step(-1); return .handled }
-            .onKeyPress(.rightArrow) { step(1); return .handled }
+            .compatFocusEffectDisabled()
+            .compatOnKeyPress(.leftArrow) { step(-1) }
+            .compatOnKeyPress(.rightArrow) { step(1) }
             #endif
             #if os(iOS)
             .sensoryFeedback(trigger: value) { old, new in new == 0 && old != 0 ? .impact(weight: .medium) : .selection }
@@ -389,13 +398,16 @@ struct SyncRulerView: View {
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityValue(readout)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: step(1)
-                case .decrement: step(-1)
-                @unknown default: break
-                }
-            }
+            .accessibilityAdjustableAction(adjust)
+        #endif
+    }
+
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        switch direction {
+        case .increment: step(1)
+        case .decrement: step(-1)
+        @unknown default: break
+        }
     }
 
     private func draw(in context: GraphicsContext, size: CGSize) {
@@ -417,8 +429,10 @@ struct SyncRulerView: View {
             let color: Color = tenth == 0 ? .white : .white.opacity(whole ? 0.8 : 0.45)
             context.stroke(tick, with: .color(color), style: StrokeStyle(lineWidth: tenth == 0 ? 2.5 : whole ? 1.6 : 1, lineCap: .round))
             if whole {
+#if !MACOS13
                 context.draw(Text(PlaybackSyncMath.tickLabel(seconds)).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.75)),
                              at: CGPoint(x: x, y: size.height * 0.8))
+#endif
             }
         }
     }

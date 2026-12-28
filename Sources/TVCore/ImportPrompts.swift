@@ -12,7 +12,7 @@ import Observation
 /// - Resumed once: every question's continuation is resumed exactly once, by its answer, or with `fallback` when its
 ///   page goes away (`dismiss(presenter:)`). An answer that comes after that, or one for a question that is not shown
 ///   yet, changes nothing.
-@MainActor @Observable public final class PromptQueue<Question: Sendable, Answer: Sendable> {
+@MainActor public final class PromptQueue<Question: Sendable, Answer: Sendable> {
     /// A waiting question.
     public struct Prompt: Identifiable, Sendable {
         public let id: UUID
@@ -33,8 +33,8 @@ import Observation
 
     public init(fallback: Answer) { self.fallback = fallback }
 
-    @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var active: Set<UUID> = []
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+    private var active: Set<UUID> = []
 
     public func appear(_ presenter: UUID) { active.insert(presenter) }
 

@@ -86,7 +86,7 @@ struct FestivalLoop: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: video) { await player.load(video) }
-        .onChange(of: playing, initial: true) { _, playing in player.setActive(playing) }
+        .compatOnChange(of: playing, initial: true) { _, playing in player.setActive(playing) }
         .onDisappear { player.stop() }
     }
 }

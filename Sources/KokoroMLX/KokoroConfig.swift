@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1, unchanged except: no
 // MLXAudioCore, so no quantized models (the app ships float16 weights).
 import Foundation
@@ -74,3 +75,5 @@ public struct KokoroConfig: Decodable {
         voiceAliases = try container.decodeIfPresent([String: String].self, forKey: .voiceAliases)
     }
 }
+
+#endif

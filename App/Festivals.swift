@@ -5,7 +5,7 @@ import TVCore
 /// and decorations (unless Holiday Themes is off), snow or confetti falls over Watch Now once a launch, and the Holidays
 /// tab, in More unless Holiday Page puts it elsewhere, has its live channels, films, songs and subscriptions. More
 /// has a present on it until that page is opened. Holidays switched off leaves all of it out.
-@MainActor @Observable final class Festivals {
+@MainActor final class Festivals: ObservableObject {
     static let shared = Festivals()
 
     /// The holiday on now for this build; nil with Holidays switched off.
