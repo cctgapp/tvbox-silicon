@@ -7,7 +7,7 @@ import TVCore
 /// player. Drawn like the Danmaku tab beside it: white plates on a dark panel, no glass over the moving picture.
 struct TVPlayerEpisodesPanel: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var selectedFlag: String?
     @FocusState private var focus: Focus?
     /// The show's TMDB match, as the details page kept it: the episodes' stills.
@@ -96,10 +96,10 @@ struct TVPlayerEpisodesPanel: View {
                     }
                     .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 2)
                 }
-                .scrollClipDisabled()
+                .compatScrollClipDisabled()
                 .focusSection()
                 .onAppear { if let id = target?.id { proxy.scrollTo(id, anchor: .center) } }
-                .onChange(of: flag) { _, _ in
+                .compatOnChange(of: flag) { _, _ in
                     if let first = target {
                         proxy.scrollTo(first.id, anchor: .leading)
                     }
@@ -131,7 +131,7 @@ struct TVPlayerEpisodesPanel: View {
                 }
                 .padding(.trailing, 48).padding(.vertical, 8)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .focusSection()
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
         }
@@ -196,7 +196,7 @@ struct TVPlayerEpisodesPanel: View {
                             }
                             .padding(.trailing, 48).padding(.vertical, 8)
                         }
-                        .scrollClipDisabled()
+                        .compatScrollClipDisabled()
                         // Up and Down move between the rows from anywhere, not only to a button straight above or below.
                         .focusSection()
                         .onAppear { proxy.scrollTo(flag, anchor: .center) }
@@ -230,10 +230,10 @@ struct TVPlayerEpisodesPanel: View {
                     }
                     .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 2)
                 }
-                .scrollClipDisabled()
+                .compatScrollClipDisabled()
                 .focusSection()
                 .onAppear { if let id = target?.id { proxy.scrollTo(id, anchor: .center) } }
-                .onChange(of: flag) { _, _ in
+                .compatOnChange(of: flag) { _, _ in
                     if let first = target { proxy.scrollTo(first.id, anchor: .leading) }
                 }
             }
@@ -298,7 +298,7 @@ struct TVEpisodePlateStyle: ButtonStyle {
 /// the picture like the Episodes tab.
 struct TVPlayerChannelsPanel: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var selectedGroup: String?
     /// The replay strip, shown in place of the channels while open (#2386).
     @State private var replay: ProgrammeCatchupModel?
@@ -349,7 +349,7 @@ struct TVPlayerChannelsPanel: View {
                     }
                     .padding(.horizontal, 40).padding(.vertical, 8)
                 }
-                .scrollClipDisabled()
+                .compatScrollClipDisabled()
                 .focusSection()
             }
             if let replay {
@@ -369,7 +369,7 @@ struct TVPlayerChannelsPanel: View {
                         }
                         .padding(.horizontal, 40).padding(.vertical, 8)
                     }
-                    .scrollClipDisabled()
+                    .compatScrollClipDisabled()
                     .focusSection()
                     .onAppear { proxy.scrollTo(group, anchor: .center) }
                 }
@@ -399,10 +399,10 @@ struct TVPlayerChannelsPanel: View {
                         }
                         .padding(.horizontal, 40).padding(.vertical, 10)
                     }
-                    .scrollClipDisabled()
+                    .compatScrollClipDisabled()
                     .focusSection()
                     .onAppear { proxy.scrollTo(playing.id, anchor: .center) }
-                    .onChange(of: group) { _, _ in if let first = items.first { proxy.scrollTo(first.id, anchor: .leading) } }
+                    .compatOnChange(of: group) { _, _ in if let first = items.first { proxy.scrollTo(first.id, anchor: .leading) } }
                 }
             }
         }
@@ -416,7 +416,7 @@ struct TVPlayerChannelsPanel: View {
 struct TVLiveChannelList: View {
     let channel: Channel
     let close: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var chosen: String?
     /// Another live source browsed inside the list without exiting the player (#11074).
     @State private var browsed: LiveLineup?
@@ -559,7 +559,7 @@ struct TVLiveChannelList: View {
         }
         .padding(.leading, 80)
         // Moving left from a channel goes to its group, not to whichever group is beside it on screen.
-        .onChange(of: focus) { old, new in
+        .compatOnChange(of: focus) { old, new in
             if case .channel = old, case .group(let value) = new, value != group { focus = .group(group) }
         }
         // Passing over the groups doesn't rebuild the channels for each one.
@@ -698,7 +698,7 @@ private struct TVProgrammeCatchupStrip: View {
             }
             .padding(.horizontal, 40).padding(.vertical, 10)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .focusSection()
         .task(id: model.request) { await model.load() }
     }

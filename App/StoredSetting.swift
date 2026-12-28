@@ -92,13 +92,12 @@ extension StoredSetting {
 
 /// One setting's change counter, shared by every `@StoredSetting` on the same key and defaults. Reading `version` in
 /// a view's body (or any closure SwiftUI runs to draw it) makes Observation redraw that part when it changes.
-@Observable
 final class StoredSettingSignal: @unchecked Sendable {
     private var version = 0
-    @ObservationIgnored private let key: String
-    @ObservationIgnored let store: UserDefaults
+    private let key: String
+    let store: UserDefaults
     /// The stored object last seen, so a write that leaves it the same redraws nothing. Main thread only.
-    @ObservationIgnored private var last: NSObject?
+    private var last: NSObject?
 
     private init(key: String, store: UserDefaults) {
         self.key = key

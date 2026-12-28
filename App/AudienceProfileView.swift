@@ -151,7 +151,7 @@ struct AudienceProfileView: View {
                 }
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             #endif
         }
     }
@@ -196,7 +196,7 @@ struct AudienceProfileView: View {
                 #endif
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             #if os(tvOS)
             .focusSection()
             #endif

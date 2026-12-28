@@ -70,7 +70,9 @@ struct WidgetSurface<Background: View>: ViewModifier {
                 .background { background() }
                 .clipped()
         } else {
+#if !MACOS13
             content.containerBackground(for: .widget) { background() }
+#endif
         }
     }
 }

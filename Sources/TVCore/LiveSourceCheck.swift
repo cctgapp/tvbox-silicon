@@ -5,7 +5,7 @@ import Observation
 /// deadline, so the playlists that stopped answering (or list no playable channel) can be found in one go. Nothing is
 /// hidden automatically: the page lists the failing playlists for the viewer to hide, as Check Sources does (#3626).
 /// The probe is injected so the check is deterministic in tests and needs no network.
-@MainActor @Observable public final class LiveSourceCheck {
+@MainActor public final class LiveSourceCheck: ObservableObject {
     public enum Outcome: Equatable, Sendable {
         case working(channels: Int, seconds: Double)
         case failed(String)

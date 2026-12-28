@@ -172,7 +172,7 @@ extension FavoriteItem {
     }
 }
 
-@MainActor @Observable public final class Favorites {
+@MainActor public final class Favorites: ObservableObject {
     public private(set) var items: [FavoriteItem] = [] { didSet { revision &+= 1; rebuildLookup() } }
     /// The same items for `contains`, which runs for every card a list renders: the keys of the
     /// non-live items, and live channels by id and by address (a room counts by its address, as
@@ -215,8 +215,8 @@ extension FavoriteItem {
     public internal(set) var homeFolderID: String?
     static let homeFolderKey = "favoriteHomeFolder"
     /// Called after the viewer pins or unpins a favorite, and after a folder changes, for their own iCloud keys.
-    @ObservationIgnored public var onPinsChange: (@MainActor () -> Void)?
-    @ObservationIgnored public var onFoldersChange: (@MainActor () -> Void)?
+    public var onPinsChange: (@MainActor () -> Void)?
+    public var onFoldersChange: (@MainActor () -> Void)?
     /// Artists liked from their pages, newest first (#5389). Kept apart from `items` for the same reason as the albums.
     public private(set) var musicArtists: [MusicLikedArtist] = []
     private static let artistsKey = "favoriteMusicArtists"
@@ -231,12 +231,12 @@ extension FavoriteItem {
     /// favorites list would fail to read all of it, and stop syncing it.
     private static let ownKey = "favoriteOwnSongs"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     /// Called after the listener likes or unlikes an album or playlist (#4851), and an artist (#5389), for iCloud sync.
-    @ObservationIgnored public var onCollectionsChange: (@MainActor () -> Void)?
-    @ObservationIgnored public var onArtistsChange: (@MainActor () -> Void)?
+    public var onCollectionsChange: (@MainActor () -> Void)?
+    public var onArtistsChange: (@MainActor () -> Void)?
     /// Called after liked songs of the listener's own servers and folders change, for their own iCloud key.
-    @ObservationIgnored public var onOwnSongsChange: (@MainActor () -> Void)?
+    public var onOwnSongsChange: (@MainActor () -> Void)?
     /// How the favorites, own songs, fuller copies, liked albums and artists are saved: as JSON, or (Apple TV)
     /// compressed: see `Storage`. Only while there is no `database`: with one, the lists are its rows and the
     /// defaults keys are the copy an older build left, untouched for a release (`UserDatabase`).
@@ -562,7 +562,7 @@ extension FavoriteItem {
     }
 
     /// Called after the listener likes (true) or unlikes a song: a song of their own server is starred there (#4817).
-    @ObservationIgnored public static var musicToggled: (@MainActor (MusicTrack, Bool) -> Void)?
+    public static var musicToggled: (@MainActor (MusicTrack, Bool) -> Void)?
 
     /// Likes or unlikes a song as its server's stars say, without `musicToggled`, which would star it back.
     public func setLiked(_ track: MusicTrack, _ liked: Bool) {

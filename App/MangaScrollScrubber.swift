@@ -5,14 +5,14 @@ import UIKit
 
 /// The `UIScrollView` behind the vertical reader's `ScrollView` (#8586): where it is and how long its column is, read
 /// only by the scrubber, so a scrolled frame redraws the bar and not the pages.
-@MainActor @Observable final class MangaScrollController {
+@MainActor final class MangaScrollController: ObservableObject {
     private(set) var offset: CGFloat = 0
     private(set) var content: CGFloat = 0
     private(set) var viewport: CGFloat = 0
     /// Bumped while a finger, or what it threw, scrolls the column; auto scroll doesn't keep the bar up.
     private(set) var activity = 0
-    @ObservationIgnored private weak var scroll: UIScrollView?
-    @ObservationIgnored private var observers: [NSKeyValueObservation] = []
+    private weak var scroll: UIScrollView?
+    private var observers: [NSKeyValueObservation] = []
 
     var progress: Double {
         MangaScrubberGeometry.progress(offset: Double(offset), content: Double(content), viewport: Double(viewport))
@@ -149,7 +149,7 @@ struct MangaScrollScrubber: View {
         }
         // VoiceOver scrolls the pages themselves.
         .accessibilityHidden(true)
-        .onChange(of: controller.activity) { show(); scheduleHide() }
+        .compatOnChange(of: controller.activity) { show(); scheduleHide() }
         .onDisappear { hideTask?.cancel() }
     }
 

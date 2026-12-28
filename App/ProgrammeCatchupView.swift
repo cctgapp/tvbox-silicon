@@ -3,7 +3,7 @@ import TVCore
 
 /// The days and ended programs a channel can replay (#2386), shared by the replay sheet, the Apple TV page and the
 /// Apple TV player's strip. A program guide alone never offers it: the playlist must declare a catchup template.
-@MainActor @Observable final class ProgrammeCatchupModel {
+@MainActor final class ProgrammeCatchupModel: ObservableObject {
     let channel: Channel
     let guide: LiveGuide
     var line: Int
@@ -76,13 +76,13 @@ struct ProgrammeCatchupButton: View {
     let channel: Channel
     var line = 0
     let play: (Channel) -> Void
-    @Environment(LiveGuide.self) private var guide: LiveGuide?
+    @EnvironmentObject private var guide: LiveGuide
     #if !os(tvOS)
     @State private var showing = false
     #endif
 
     var body: some View {
-        if let guide, ProgramCatchup.supports(channel) {
+        if ProgramCatchup.supports(channel) {
             #if os(tvOS)
             RouteLink { ProgrammeCatchupPage(model: ProgrammeCatchupModel(channel: channel, guide: guide, line: line), play: play) } label: { label }
             #else
@@ -174,7 +174,7 @@ struct ProgrammeCatchupSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        @Bindable var model = model
+        @ObservedObject var model = model
         NavigationStack {
             List {
                 Section {

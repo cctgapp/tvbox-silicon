@@ -165,7 +165,7 @@ public struct MusicPlaylist: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// The listener's own playlists, newest first, kept in user defaults beside the favorites (and so per profile).
-@MainActor @Observable public final class MusicPlaylists {
+@MainActor public final class MusicPlaylists: ObservableObject {
     public private(set) var playlists: [MusicPlaylist] = []
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list
     /// is not saved (or synced) over it until the listener makes a playlist again.
@@ -175,7 +175,7 @@ public struct MusicPlaylist: Identifiable, Codable, Hashable, Sendable {
     private let defaults: UserDefaults
     static let ordersKey = "musicPlaylistOrders"
     /// Called after the listener changes the playlists (not after `adopt`), for iCloud sync (#1982).
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     /// How the playlists are saved: as JSON, or (Apple TV) compressed (#6152): see `Storage`.
     private let compresses: Bool

@@ -54,7 +54,7 @@ extension View {
     /// to a view that stays on screen without the value.
     func lingers<Value: Equatable>(_ value: Value?, in shown: Binding<Value??>) -> some View {
         onAppear { shown.wrappedValue = .some(value) }
-            .onChange(of: value) { _, now in
+            .compatOnChange(of: value) { _, now in
                 // One thing in place of another needs no movement; coming and going does.
                 if case .some(.some) = shown.wrappedValue, now != nil { shown.wrappedValue = .some(now) }
                 else { withAnimation(ContinuousMotion.settle) { shown.wrappedValue = .some(now) } }
@@ -66,7 +66,7 @@ extension View {
 /// The cover travelling between Music's Continue Playing card and the player's bar. The two are never on screen as one
 /// view tree (on iOS 26 the system hosts the bar in the tab bar), so a cover of its own flies over the window from the
 /// one's place to the other's, and each hides its own cover meanwhile.
-@MainActor @Observable final class MusicCoverFlight {
+@MainActor final class MusicCoverFlight: ObservableObject {
     static let shared = MusicCoverFlight()
     struct Flight: Equatable {
         let id = UUID()
@@ -78,7 +78,7 @@ extension View {
     /// Where the covers are in the window.
     private(set) var frames: [MusicCoverPlace: CGRect] = [:]
     /// Music's first page is the one on screen, so a card can take the cover back.
-    @ObservationIgnored var showsHome = false
+    var showsHome = false
 
     /// Call just before the state changes. `to`'s cover reports its place once it is laid out.
     func depart(_ from: MusicCoverPlace, to: MusicCoverPlace, artwork: URL?) {
@@ -121,9 +121,11 @@ struct MusicCoverFlightLayer: View {
             MusicArtwork(url: flight.artwork, size: max(flight.start.width, end.width))
                 .modifier(Path(progress: progress, start: flight.start, end: end, origin: origin))
                 .onAppear {
+#if !MACOS13
                     withAnimation(ContinuousMotion.settle) { progress = 1 } completion: {
                         MusicCoverFlight.shared.landed(flight)
                     }
+#endif
                 }
         }
     }

@@ -46,7 +46,7 @@ struct MusicArtwork: View {
 /// It is always the same height; the lyrics and everything else are on the Now Playing screen,
 /// which a tap opens. `inline` is the narrower form beside a minimized tab bar.
 struct MusicMiniPlayer: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var inline = false
     /// In a reader the strip stays a strip: Now Playing is presented from the root, under the
     /// reader's own cover, so a tap there must not ask for it (#3465).
@@ -108,7 +108,7 @@ struct MusicMiniPlayer: View {
                     ProgressView().frame(width: 36, height: 36)
                 } else {
                     button(music.isPlaying ? "pause.fill" : "play.fill", label: music.isPlaying ? "Pause" : "Play") { music.toggle() }
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
                 if !inline {
                     button("forward.fill", label: "Next") { music.next() }.disabled(!music.canAdvance)
@@ -160,21 +160,21 @@ struct MusicMiniPlayer: View {
                       !reduceMotion, !voiceOver, contentWidth > 0 else { returnSwipe(); return }
                 slide(from: old, to: queue, direction: direction)
             })
-        .onChange(of: touching) { _, active in
+        .compatOnChange(of: touching) { _, active in
             if !active {
                 dragOrigin = nil; dragInvalidated = false
                 if motion == nil, swipe != 0 { returnSwipe() }
             }
         }
-        .onChange(of: music.queue) { _, queue in
+        .compatOnChange(of: music.queue) { _, queue in
             if let motion, motion.queue != queue { cancelSwipe() }
             if let origin = dragOrigin, origin.queue != queue { cancelSwipe() }
         }
-        .onChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
-        .onChange(of: store.profile.id) { _, _ in cancelSwipe() }
-        .onChange(of: inline) { _, _ in cancelSwipe() }
-        .onChange(of: reduceMotion) { _, _ in cancelSwipe() }
-        .onChange(of: voiceOver) { _, _ in cancelSwipe() }
+        .compatOnChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
+        .compatOnChange(of: store.profile.id) { _, _ in cancelSwipe() }
+        .compatOnChange(of: inline) { _, _ in cancelSwipe() }
+        .compatOnChange(of: reduceMotion) { _, _ in cancelSwipe() }
+        .compatOnChange(of: voiceOver) { _, _ in cancelSwipe() }
         .onDisappear { cancelSwipe() }
         // A preview of its own: lifted for the menu, the strip left its glass behind (the system draws that around the
         // tab bar's accessory), and its cover and title floated over the list, apart from an empty capsule (#7514).
@@ -321,7 +321,7 @@ private struct MusicAccessoryContent: View {
             // Kept while the slot closes, so the strip that leaves is the one that was there.
             .onChange(of: ListeningStrip.shown(store), initial: true) { _, now in if let now { strip = now } }
             #if DEBUG
-            .onChange(of: placement == .inline, initial: true) { _, inline in QAFrameGaps.note(inline ? "placement inline" : "placement expanded") }
+            .compatOnChange(of: placement == .inline, initial: true) { _, inline in QAFrameGaps.note(inline ? "placement inline" : "placement expanded") }
             #endif
     }
 }

@@ -17,8 +17,7 @@ enum MPVSpike {
     static var enabled: Bool { UserDefaults.standard.string(forKey: "qaEngine") == "spike" }
 }
 
-@MainActor @Observable
-final class MPVSpikeModel {
+@MainActor final class MPVSpikeModel: ObservableObject {
     let layer = AVSampleBufferDisplayLayer()
     private(set) var hud = "mpv: starting"
     private var player: MPVPlayer?

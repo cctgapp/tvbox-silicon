@@ -10,7 +10,7 @@ struct RuntimeView: View {
         "\n\n" + SettingsNote.support
         #endif
     }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var busy = false
     @State private var report: JarReport?
     @State private var probe: JarReport?

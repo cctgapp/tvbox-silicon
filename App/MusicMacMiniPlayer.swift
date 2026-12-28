@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import SwiftUI
 import TVCore
 
@@ -7,7 +8,7 @@ import TVCore
 /// window that floats over other apps. Minimizing the last library window lends it the controls
 /// until a window returns. Opening it explicitly keeps it up until closed or expanded.
 private struct MusicMacMiniPlayer: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovering = false
     @State private var showsSpeed = false
 
@@ -59,6 +60,7 @@ private struct MusicMacMiniPlayer: View {
         .padding(10).padding(.trailing, 2)
         .frame(width: 340, height: 76)
         .contentShape(.rect)
+#if !MACOS13
         .gesture(WindowDragGesture())
         .glassSurface(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(alignment: .topLeading) { if hovering { close } }
@@ -101,25 +103,25 @@ private struct MusicMacMiniPlayer: View {
 
 /// The floating window and Now Playing share one presentation per playback session. A
 /// minimized window lends its controls to the mini player without ending a skin trial.
-@MainActor @Observable final class MusicMacWindows: NSObject, NSWindowDelegate {
+@MainActor final class MusicMacWindows: NSObject, ObservableObject, NSWindowDelegate {
     private enum Presentation: Equatable {
         case bar, player, mini, minimized(restorePlayer: Bool)
 
         var usesPlayer: Bool { self == .player || self == .minimized(restorePlayer: true) }
     }
 
-    private var presentation = Presentation.bar {
+    @Published private var presentation = Presentation.bar {
         didSet {
             guard presentation.usesPlayer != oldValue.usesPlayer else { return }
             if presentation.usesPlayer { MusicSkinAccess.shared.opened() } else { MusicSkinAccess.shared.closed() }
         }
     }
     private weak var main: NSWindow?
-    @ObservationIgnored private var mini: NSWindow?
-    @ObservationIgnored private var lastFrame: NSRect?
-    @ObservationIgnored private var openWindow: OpenWindowAction?
-    @ObservationIgnored private var opening: ContinuousClock.Instant?
-    @ObservationIgnored private(set) var cover: CoverZoom?
+    private var mini: NSWindow?
+    private var lastFrame: NSRect?
+    private var openWindow: OpenWindowAction?
+    private var opening: ContinuousClock.Instant?
+    @Published private(set) var cover: CoverZoom?
 
     var showsMini: Bool { presentation != .bar && presentation != .player }
     var presentsPlayer: Bool {
@@ -167,7 +169,7 @@ private struct MusicMacMiniPlayer: View {
         player.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         player.isOpaque = false
         player.backgroundColor = .clear
-        let host = NSHostingView(rootView: MusicMacMiniPlayer().environment(store).modifier(ThemeTint()).modifier(AppLocale()))
+        let host = NSHostingView(rootView: MusicMacMiniPlayer().environmentObject(store).modifier(ThemeTint()).modifier(AppLocale()))
         player.contentView = host
         player.setContentSize(host.fittingSize)
         // Use desktop coordinates, including displays to the left of the primary one (#11159).
@@ -207,7 +209,9 @@ private struct MusicMacMiniPlayer: View {
     func showPlayer(_ store: Store, from source: CoverZoom? = nil) {
         guard store.music.track != nil else { return }
         if NSApp.isHidden { NSApp.unhide(nil) }
+        #if !MACOS13
         NSApp.activate()
+        #endif
         if let window = libraryWindow(store) {
             main = window
             if !presentsPlayer { cover = source }
@@ -262,7 +266,7 @@ private final class MiniPlayerWindow: NSWindow {
 
 /// Behind each library window, independent of which page it shows.
 struct MusicMiniPlayerTrigger: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openWindow) private var openWindow
     @Binding var windowID: ObjectIdentifier?
     #if DEBUG

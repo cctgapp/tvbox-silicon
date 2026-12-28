@@ -164,7 +164,7 @@ struct DiscoverCalendarView: View {
             .padding(.bottom, 80)
             .frame(minHeight: proxy.size.height, alignment: .top)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         }
         .ignoresSafeArea(edges: .top)
         .toolbar(.hidden, for: .navigationBar)
@@ -483,7 +483,7 @@ struct DiscoverAiringLink<Label: View>: View {
 /// An anime without a TMDB ID opens as the TMDB series of the same name. Without one it keeps the calendar's
 /// card, and Global Search looks for it by name.
 struct DiscoverAiringTitleView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let item: TMDBCalendar.Item
     @State private var match: TMDBCatalog.Item?
@@ -533,7 +533,7 @@ struct DiscoverAiringTitleView: View {
 /// Global Search (Add Subscription without one) as the detail page draws it: a white capsule, or the TV's
 /// action button. It always opens the search page, so it is named for that (#9717).
 struct DiscoverFindSourcesButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let title: String
     var body: some View {
         Button {

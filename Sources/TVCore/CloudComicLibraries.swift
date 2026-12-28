@@ -15,7 +15,7 @@ public struct CloudComicLibrary: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-@MainActor @Observable public final class CloudComicLibraries {
+@MainActor public final class CloudComicLibraries: ObservableObject {
     public private(set) var libraries: [CloudComicLibrary]
     private let defaults: UserDefaults
     private static let key = "cloudComicLibraries.v1"
