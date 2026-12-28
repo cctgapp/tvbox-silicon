@@ -127,6 +127,25 @@
 # - stage() failure annotations now also carry the first 20 "error:"
 #   lines from the stage log, not only the tail, so the root cause is
 #   visible via the public annotations API without downloading artifacts.
+#
+# v10 (after v9 run 52240107760: DerivedData on guest-local /tmp worked --
+# all native stages and SwiftCompile passed, first time reaching Ld. Link
+# then failed: Undefined symbols for architecture arm64: "_OrtGetApiBase",
+# referenced from OnnxRuntimeC.o and libSherpaOnnx.a[arm64](cat.cc.o), i.e.
+# the ONNX Runtime archive merged into the SherpaOnnx mac slice does not
+# provide its C API entry point. Prime suspect: build-apple-sherpa-onnx.sh
+# picks MAC_ORT via find -name 'libonnxruntime*.a' | head -1, whose result
+# is filesystem-order dependent and can land on a helper archive instead of
+# libonnxruntime.a itself):
+# - patch-macos-only now rewrites that find to the exact 'libonnxruntime.a'
+#   and asserts the rewrite happened;
+# - a verify-sherpa stage after sherpa-onnx lists every libonnxruntime*.a
+#   in the sherpa work dir, checks the xcframework mac slice for
+#   _OrtGetApiBase with nm, and if missing re-merges the exact
+#   libonnxruntime.a into the slice and re-checks (fails loudly with the
+#   listing if still missing, instead of 30 minutes later at Ld);
+# - stage() failure annotations also carry the 'Undefined symbols' block;
+# - xcodebuild no longer retries a deterministic link failure.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -175,7 +194,7 @@ jobs:
               "$@" 2>&1 | tee "build/stage-logs/$name.log"
               rc="${PIPESTATUS[0]}"
               if [ "$rc" -ne 0 ]; then
-                msg="$({ grep -m 20 'error:' "build/stage-logs/$name.log"; echo '--- tail ---'; tail -n 40 "build/stage-logs/$name.log"; } | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 2>/dev/null || tail -n 5 "build/stage-logs/$name.log" | tr '\n' ' ')"
+                msg="$({ grep -m 20 'error:' "build/stage-logs/$name.log"; grep -m 1 -A 15 'Undefined symbols' "build/stage-logs/$name.log"; echo '--- tail ---'; tail -n 40 "build/stage-logs/$name.log"; } | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 2>/dev/null || tail -n 5 "build/stage-logs/$name.log" | tr '\n' ' ')"
                 echo "::error title=cloud-macos-build $name failed (exit $rc)::$msg"
                 exit "$rc"
               fi
@@ -329,7 +348,7 @@ jobs:
                 assert dropped == 4 and loop == 1, (dropped, loop)
                 return out, "dropped %d non-mac slices, packaging loop macos-only" % dropped
             def sherpa(lines):
-                out = []; dropped = 0; skip_fi = False; skip_done = False
+                out = []; dropped = 0; skip_fi = False; skip_done = False; ort_exact = 0
                 for ln in lines:
                     s = ln.strip()
                     if skip_fi:
@@ -353,10 +372,13 @@ jobs:
                         or '"$STAGE/ios/' in s or '"$STAGE/sim/' in s
                         or '"$STAGE/appletvos/' in s or '"$STAGE/appletvsimulator/' in s):
                         dropped += 1; continue
+                    if s.startswith('MAC_ORT=') and "libonnxruntime*.a" in s:
+                        ln = ln.replace("libonnxruntime*.a", "libonnxruntime.a"); ort_exact += 1
                     if s == 'mkdir -p "$STAGE/ios" "$STAGE/sim" "$STAGE/mac"':
                         ln = ln.replace('mkdir -p "$STAGE/ios" "$STAGE/sim" "$STAGE/mac"', 'mkdir -p "$STAGE/mac"')
                     out.append(ln)
                 assert not skip_fi and not skip_done
+                assert ort_exact == 1, ort_exact
                 text = "".join(out)
                 for bad in ["appletvos", "appletvsimulator", "build-OS64", "build-SIMULATORARM64", "$STAGE/ios", "$STAGE/sim"]:
                     assert bad not in text, bad
@@ -374,6 +396,29 @@ jobs:
             stage ffmpeg Scripts/build-apple-ffmpeg.sh
             stage libass Scripts/build-apple-libass.sh
             stage sherpa-onnx Scripts/build-apple-sherpa-onnx.sh
+            verify_sherpa() {
+              work="$HOME/Library/Caches/tvbox-sherpa-onnx/work/build-macos"
+              echo "libonnxruntime archives under $work:"
+              find "$work" -name 'libonnxruntime*.a' -exec ls -lh {} \; || true
+              lib="$(find build/SherpaOnnx/SherpaOnnx.xcframework -path '*macos*' -name 'libSherpaOnnx.a' | head -1)"
+              echo "mac slice: $lib"
+              ls -lh "$lib"
+              lipo -info "$lib" || true
+              if nm -gU "$lib" 2>/dev/null | grep -q ' _OrtGetApiBase$'; then
+                echo "OrtGetApiBase present in mac slice"
+                return 0
+              fi
+              echo "OrtGetApiBase MISSING in mac slice; re-merging exact libonnxruntime.a"
+              ort="$(find "$work" -name 'libonnxruntime.a' | head -1)"
+              echo "ort archive: $ort"
+              ls -lh "$ort"
+              nm -gU "$ort" 2>/dev/null | grep OrtGetApiBase || echo "OrtGetApiBase not in $ort either"
+              libtool -static -no_warning_for_no_symbols -o /tmp/libSherpaOnnx-fixed.a "$lib" "$ort"
+              cp /tmp/libSherpaOnnx-fixed.a "$lib"
+              ls -lh "$lib"
+              nm -gU "$lib" 2>/dev/null | grep ' _OrtGetApiBase$'
+            }
+            stage verify-sherpa verify_sherpa
             stage mpv Scripts/build-apple-mpv.sh
             xcodebuild_stage() {
               # DerivedData on guest-local /tmp, NOT the shared
@@ -389,13 +434,17 @@ jobs:
                   -disableAutomaticPackageResolution -skipPackageUpdates \
                   -skipMacroValidation -skipPackagePluginValidation \
                   ARCHS=arm64 \
-                  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build; then
+                  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee /tmp/xcodebuild-attempt.log; then
                   mkdir -p /work/workspace/build/dd/Build/Products/Debug
                   cp -R /tmp/dd/Build/Products/Debug/TVBox-macOS.app /work/workspace/build/dd/Build/Products/Debug/
                   ls -la /work/workspace/build/dd/Build/Products/Debug/
                   return 0
                 fi
                 echo "xcodebuild attempt $attempt failed"
+                if grep -q 'Undefined symbols' /tmp/xcodebuild-attempt.log; then
+                  echo "deterministic link failure, not retrying"
+                  return 65
+                fi
               done
               return 65
             }
