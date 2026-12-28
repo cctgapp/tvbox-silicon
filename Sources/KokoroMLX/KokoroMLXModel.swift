@@ -1,3 +1,4 @@
+#if os(iOS)
 // Adapted from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md), Sources/MLXAudioTTS/Models/StyleTTS2/
 // Kokoro/KokoroModel.swift: the network, its forward pass and its weight loading, unchanged. Not taken: Hugging Face
 // downloads, the text processors and the voice files. The app makes the token IDs itself (KokoroTokenizer, the same
@@ -197,3 +198,5 @@ public final class KokoroMLXModel: Module, @unchecked Sendable {
         return result
     }
 }
+
+#endif

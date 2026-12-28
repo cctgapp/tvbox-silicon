@@ -5,7 +5,7 @@ import TVCore
 /// 30-point section headers, horizontal 136-point cards and circular people rails.
 struct DiscoverSearchView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// This sheet's own name, so that the topmost catalog search sheet presents the player (#1618).
     let token: UUID
     @State private var model = DiscoverSearchModel()
@@ -108,15 +108,15 @@ struct DiscoverSearchView: View {
         }
         #endif
         .task(id: request) { expanded.removeAll(); await model.load(request) }
-        .onChange(of: path.count) { _, value in if value > 0 { focused = false; filterSection = nil } }
-        .onChange(of: filter) { _, value in DiscoverSearchMemory.save(value, in: Profiles.shared.currentDefaults) }
+        .compatOnChange(of: path.count) { _, value in if value > 0 { focused = false; filterSection = nil } }
+        .compatOnChange(of: filter) { _, value in DiscoverSearchMemory.save(value, in: Profiles.shared.currentDefaults) }
         #if os(iOS)
         // The player over this sheet: the app's own cover is under the sheet, and a presentation from there
         // tears the sheet down, so the viewer lands back on the page under it (#1618). The topmost sheet
         // presents it, so a sheet opened from this one leaves the player alone.
         .fullScreenCover(item: Binding(get: { store.catalogSearchSheets.last == token ? store.playing.map(PlayerSlot.init) : nil },
                                          set: { if $0 == nil { store.playing = nil } })) {
-            PlaybackView(channel: $0.channel).environment(store)
+            PlaybackView(channel: $0.channel).environmentObject(store)
         }
         #endif
     }
@@ -180,7 +180,7 @@ struct DiscoverSearchView: View {
                             .accessibilityLabel(L10n.text("Reset Filters")).accessibilityIdentifier("discover.search.resetFilters")
                     }
                 } }.padding(.horizontal, 16)
-            }.scrollIndicators(.hidden).scrollClipDisabled().frame(height: 38)
+            }.scrollIndicators(.hidden).compatScrollClipDisabled().frame(height: 38)
         }.padding(.top, 16).padding(.bottom, 5)
     }
     private func filterChip(_ section: DiscoverFilterSection) -> some View {
@@ -440,13 +440,16 @@ struct DiscoverSearchAtmosphere: View {
                              from: CGPoint, to: CGPoint) -> DriftingGlows.Glow {
         let half = min(width, height) / 2, reach = half + blur * 3
         let locations = (0...12).map { Double($0) / 12 }
+        #if MACOS13
+        return .init(colors: Array(repeating: color, count: locations.count), locations: locations,
+                     size: CGSize(width: width + blur * 6, height: height + blur * 6), from: from, to: to)
+        #else
         let colors = locations.map { location in
-            // How far past the ellipse's edge this stop lies, in blur radii.
             let outside = (location * reach - half) / blur
             return color.opacity(strength * 0.5 * erfc(outside / 2.squareRoot())).resolve(in: EnvironmentValues())
         }
-        // Larger than the ellipse's own size, as the blur spreads.
         return .init(colors: colors, locations: locations, size: CGSize(width: width + blur * 6, height: height + blur * 6), from: from, to: to)
+        #endif
     }
 }
 struct DiscoverSearchRequest: Equatable {
@@ -465,7 +468,7 @@ struct DiscoverSearchGroup {
     var count: Int { items.count + people.count }
     var hasMore: Bool { page < totalPages }
 }
-@MainActor @Observable final class DiscoverSearchModel {
+@MainActor final class DiscoverSearchModel: ObservableObject {
     var groups: [TMDBCatalog.SearchKind: DiscoverSearchGroup] = [:]
     var loading = false
     var failed = false
@@ -587,7 +590,7 @@ struct DiscoverMacSearchView: View {
         .navigationTitle(L10n.text("Search Catalog"))
         .pageSearchable(text: $query, isPresented: $searching, placement: .toolbar, prompt: L10n.text("Search"))
         .onSearchSubmit { model.remember(keyword) }
-        .onChange(of: query) { _, value in if value.count > 100 { query = String(value.prefix(100)) } }
+        .compatOnChange(of: query) { _, value in if value.count > 100 { query = String(value.prefix(100)) } }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -600,7 +603,7 @@ struct DiscoverMacSearchView: View {
             }
         }
         .task(id: request) { expanded.removeAll(); await model.load(request) }
-        .onChange(of: filter) { _, value in DiscoverSearchMemory.save(value, in: Profiles.shared.currentDefaults) }
+        .compatOnChange(of: filter) { _, value in DiscoverSearchMemory.save(value, in: Profiles.shared.currentDefaults) }
     }
 
     private var filters: some View {
@@ -778,8 +781,8 @@ private struct DiscoverSearchInput: View {
     var body: some View {
         TextField(L10n.text("Search"), text: $text)
             .font(.system(size: 16)).focused($hasFocus).autocorrectionDisabled().onSubmit(submit)
-            .onChange(of: focused) { _, value in hasFocus = value }
-            .onChange(of: hasFocus) { _, value in focused = value }
+            .compatOnChange(of: focused) { _, value in hasFocus = value }
+            .compatOnChange(of: hasFocus) { _, value in focused = value }
             .accessibilityIdentifier("discover.search.input")
     }
 }

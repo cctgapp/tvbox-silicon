@@ -78,6 +78,7 @@ import WidgetKit
 
     private func observeLibrary() {
         guard let store else { return }
+#if !MACOS13
         withObservationTracking {
             _ = store.profile; _ = store.visibleHistory; _ = store.visibleFavorites; _ = store.followedShows.shows
             _ = store.favorites.liveChannels; _ = store.favorites.musicTracks; _ = store.hiddenSections
@@ -87,10 +88,12 @@ import WidgetKit
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleLibrary(after: 2); self?.observeLibrary() }
         }
+#endif
     }
 
     private func observeMusic() {
         guard let store else { return }
+#if !MACOS13
         withObservationTracking {
             let music = store.music
             _ = music.track?.id; _ = music.isPlaying; _ = music.queue?.source; _ = music.library.resumePoint == nil
@@ -98,6 +101,7 @@ import WidgetKit
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleMusic(); self?.observeMusic() }
         }
+#endif
     }
 
     /// One write after a burst of changes (a profile switch rebuilds every store; playback saves its place often).
@@ -249,11 +253,15 @@ import WidgetKit
     private static func theme() -> WidgetTheme {
         let palette = ColorThemes.shared.current.palette
         func rgb(_ color: Color) -> WidgetRGB {
+            #if MACOS13
+            return WidgetRGB(0.5, 0.5, 0.5)
+            #else
             let resolved = color.resolve(in: EnvironmentValues())
             guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
                   let converted = resolved.cgColor.converted(to: srgb, intent: .defaultIntent, options: nil),
                   let parts = converted.components, parts.count >= 3 else { return WidgetRGB(0.5, 0.5, 0.5) }
             return WidgetRGB(Double(parts[0]), Double(parts[1]), Double(parts[2]))
+            #endif
         }
         return WidgetTheme(accentLight: rgb(palette.accentLight), accentDark: rgb(palette.accentDark),
                            canvasLight: rgb(palette.backdropLight), canvasDark: rgb(palette.backdropDark),

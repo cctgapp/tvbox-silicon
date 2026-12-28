@@ -1,3 +1,4 @@
+#if os(iOS)
 // Vendored from mlx-audio-swift (MIT, LICENSE.mlx-audio-swift; UPSTREAM.md) at ea001a1, unchanged except: no MLXAudioCore.
 import Foundation
 
@@ -68,3 +69,5 @@ public struct PLBertConfig: Decodable {
         layerNormEps = try container.decodeIfPresent(Float.self, forKey: .layerNormEps) ?? 1e-12
     }
 }
+
+#endif

@@ -141,7 +141,7 @@ struct SwipeToToggle: UIViewRepresentable {
 /// are told apart. The name shows wherever the source is named; the subscription's own name stays here and under the
 /// source's card. Refreshing the subscription keeps both.
 struct SourceAliasEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let site: Site
     let origin: URL

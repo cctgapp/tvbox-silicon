@@ -29,7 +29,7 @@ extension TMDBCatalog.Item {
 }
 
 /// The TMDB title a work names, looked up once per page; nil until it comes (or for a work this app doesn't know).
-@MainActor @Observable final class WorkTitles {
+@MainActor final class WorkTitles: ObservableObject {
     static let shared = WorkTitles()
     private(set) var items: [String: TMDBCatalog.Item] = [:]
     private var asked: Set<String> = []
@@ -489,7 +489,7 @@ struct RecommendSheet: View {
                 imageNote = note
             }
             #endif
-            .onChange(of: note) { _, text in
+            .compatOnChange(of: note) { _, text in
                 if text.count > limit { note = String(text.prefix(limit)) }
             }
     }
@@ -542,8 +542,10 @@ struct RecommendSheet: View {
 
     private var doneLine: some View {
         Label(L10n.text("Recommended on your profile. Share it with a link or as a picture."), systemImage: "checkmark.seal.fill")
+#if !MACOS13
             .symbolEffect(.bounce, value: posted)
             .foregroundStyle(Color(red: 0.42, green: 0.9, blue: 0.6))
+#endif
     }
 
     #if !os(tvOS)
@@ -606,7 +608,11 @@ struct RecommendSheet: View {
                     // Pulled down past the top, the art stretches to fill the gap rather than showing the page's
                     // own colour above it.
                     GeometryReader { proxy in
+                        #if MACOS13
+                        let pull: CGFloat = 0
+                        #else
                         let pull = max(0, proxy.frame(in: .scrollView).minY)
+                        #endif
                         bannerArt
                             .frame(width: proxy.size.width, height: proxy.size.height + pull)
                             .clipped()

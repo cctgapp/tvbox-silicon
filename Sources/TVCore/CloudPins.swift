@@ -3,7 +3,7 @@ import Observation
 
 /// Cloud files and folders kept at the top of their folder's list (#1715). Scoped by drive key and
 /// file id, so an item of another drive with the same name stays on its own.
-@MainActor @Observable public final class CloudPins {
+@MainActor public final class CloudPins: ObservableObject {
     public static let shared = CloudPins()
     private var keys: Set<String>
     private let defaults: UserDefaults

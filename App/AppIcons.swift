@@ -80,7 +80,7 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
 }
 
 /// The icon in use and the way to change it.
-@MainActor @Observable final class AppIcons {
+@MainActor final class AppIcons: ObservableObject {
     static let shared = AppIcons()
 
     /// The icon in use; nil while the Mac shows a picture of the viewer's own.

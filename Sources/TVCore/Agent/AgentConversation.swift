@@ -22,7 +22,7 @@ public protocol AgentDescribedTool: AgentTool {
 
 /// One conversation with the assistant: sends the viewer's words, streams the answer, runs the tools the model asks
 /// for (asking first where `AgentToolEffect` says so), and loops until the model answers in words.
-@MainActor @Observable public final class AgentConversation {
+@MainActor public final class AgentConversation: ObservableObject {
     /// The tool budget of one message: rounds (a model reply with tool calls, then their results), calls in all, and
     /// calls in one round. Calls past it aren't run; their results say why. Once it is spent the model gets one more
     /// turn to answer in words with what it found, and if it still calls tools the loop stops and says so.
@@ -49,11 +49,11 @@ public protocol AgentDescribedTool: AgentTool {
     public let toolbox: AgentToolbox
     private let client: any AgentModelClient
     private let instructions: @MainActor () -> String
-    @ObservationIgnored private let store: AgentConversationStore?
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var confirmation: CheckedContinuation<Bool, Never>?
+    private let store: AgentConversationStore?
+    private var task: Task<Void, Never>?
+    private var confirmation: CheckedContinuation<Bool, Never>?
     /// Bumped by `stop()`: a run from before it leaves the conversation alone when it wakes up.
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
 
     /// `instructions` is read at each turn so it can carry the app's current state (page, playing item). With no
     /// `messages`, the conversation `store` keeps is restored; pass a nil `store` to keep nothing.

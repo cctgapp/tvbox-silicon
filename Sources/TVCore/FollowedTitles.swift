@@ -33,12 +33,12 @@ public struct FollowedTitle: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// The movies the viewer favorited, newest first, kept in user defaults and synced through iCloud like followed shows.
-@MainActor @Observable public final class FollowedTitles {
+@MainActor public final class FollowedTitles: ObservableObject {
     public private(set) var titles: [FollowedTitle] = []
     private let defaults: UserDefaults
     static let storageKey = "followedTitles"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

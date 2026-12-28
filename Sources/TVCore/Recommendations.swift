@@ -114,7 +114,7 @@ public struct RecommendationHome: Codable, Sendable {
     }
 }
 
-@MainActor @Observable public final class RecommendationModel {
+@MainActor public final class RecommendationModel: ObservableObject {
     public private(set) var items: [Recommendation] = []
     /// The source's own categories, browsable beside its recommendations.
     public private(set) var categories: [Category] = []
@@ -132,8 +132,8 @@ public struct RecommendationHome: Codable, Sendable {
     private var cache: [String: Cached] = [:]
     private var identity: String?
     private var generation = UUID()
-    @ObservationIgnored private let answers: AnswerCache?
-    @ObservationIgnored private var restoring: Task<Void, Never>?
+    private let answers: AnswerCache?
+    private var restoring: Task<Void, Never>?
     private var restored = false
 
     /// `answers: nil` for tests and QA's isolated data, which keep nothing on disk.

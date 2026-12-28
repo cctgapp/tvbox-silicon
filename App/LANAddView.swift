@@ -5,7 +5,7 @@ import TVCore
 /// serves a small web form on the local network (`LANDropServer`) while it is open. A phone scans the QR code (or opens
 /// the address), pastes the link and sends it; this page shows what came and adds it only when the viewer says so.
 /// The server stops when the page closes, when the app goes to the background, or after `LANDrop.lifetime`.
-@MainActor @Observable final class LANAddSession {
+@MainActor final class LANAddSession: ObservableObject {
     enum Phase: Equatable {
         case starting
         case listening(URL)
@@ -29,11 +29,11 @@ import TVCore
     private(set) var signInsUnreadable = false
     /// What became of the last address received.
     private(set) var outcome: String?
-    @ObservationIgnored private var server: LANDropServer?
-    @ObservationIgnored private var serverID = UUID()
+    private var server: LANDropServer?
+    private var serverID = UUID()
     /// The one-time key the backup code carries for the phone to seal its sign-ins with: made with each code, and dropped
     /// once a backup came or the page stopped, so nothing sent later can be opened.
-    @ObservationIgnored private var transferKey: Data?
+    private var transferKey: Data?
 
     init(purpose: LANDrop.Purpose = .subscription) { self.purpose = purpose }
 
@@ -188,7 +188,7 @@ import TVCore
 }
 
 struct LANAddView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var session = LANAddSession()
@@ -198,7 +198,7 @@ struct LANAddView: View {
             .task { session.start() }
             .onDisappear { session.stop() }
             // Never listens in the background; iOS and tvOS would take the socket back anyway.
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase == .background, !session.isStopped { session.stop(L10n.text("Stopped while Yingxia was in the background.")) }
             }
             #if DEBUG
@@ -284,7 +284,7 @@ struct BackupReceiveView: View {
         }
         .task { session.start() }
         .onDisappear { session.stop() }
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             if phase == .background, session.backup == nil, !session.isStopped {
                 session.stop(L10n.text("Stopped while Yingxia was in the background."))
             }
@@ -378,7 +378,7 @@ private struct LANFieldText: View {
 /// What a phone sent, with Add and Don't Add. Shown in the page itself rather than as an alert or sheet, which loop on
 /// pushed tvOS pages.
 private struct LANReceivedSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let session: LANAddSession
     let received: LANDrop.Submission
 

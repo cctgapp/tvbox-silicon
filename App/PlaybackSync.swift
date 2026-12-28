@@ -8,7 +8,7 @@ import TVCore
 /// the video's own subtitles' and the sound's (`PlaybackSyncStore`). The video's own subtitles start at Settings'
 /// Primary Subtitle Delay until the show is adjusted; from then on the show's offset replaces it, and Reset gives the
 /// show back to Settings.
-@MainActor @Observable final class PlaybackSync {
+@MainActor final class PlaybackSync: ObservableObject {
     /// The video's own subtitles: the show's offset, else Settings' Primary Subtitle Delay.
     private(set) var subtitles = SubtitleDelay.load()
     /// The show's own offset for them; nil while they follow Settings.
@@ -22,10 +22,10 @@ import TVCore
     /// The Sync panel is open: AVPlayer hands its lines over ahead of time, so the panel lists the lines to come.
     var panelOpen = false { didSet { if panelOpen != oldValue { changed(false) } } }
     /// What the show had when this episode began, which "This Episode Only" puts back.
-    @ObservationIgnored private var atBegin = PlaybackSyncStore.Entry()
+    private var atBegin = PlaybackSyncStore.Entry()
     /// Runs when an offset changes; `commit` once the viewer lets go (a change that costs a re-anchor waits for it).
-    @ObservationIgnored var changed: (_ commit: Bool) -> Void = { _ in }
-    @ObservationIgnored weak var external: ExternalSubtitles?
+    var changed: (_ commit: Bool) -> Void = { _ in }
+    weak var external: ExternalSubtitles?
 
     /// A new episode: the show's offsets.
     func begin(scope: String?, showName: String?) {

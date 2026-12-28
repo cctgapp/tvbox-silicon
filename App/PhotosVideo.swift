@@ -29,7 +29,7 @@ struct PickedVideo: Transferable {
 /// From Photos, beside Play a File under Local Files: the system's photo picker, videos only. It runs outside the
 /// app, so the app needs no access to the library.
 struct PhotosVideoTile: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var failure: String?
     @State private var item: PhotosPickerItem?
     @State private var copying = false
@@ -43,7 +43,7 @@ struct PhotosVideoTile: View {
         .tileButton()
         .disabled(copying)
         .accessibilityIdentifier("sources.playPhotos")
-        .onChange(of: item) { _, picked in
+        .compatOnChange(of: item) { _, picked in
             guard let picked else { return }
             item = nil
             copying = true

@@ -9,8 +9,10 @@ import TVCore
 /// bar's button and Window ▸ Mini Player open it at any time, and those stay until closed.
 struct MusicMacMiniPlayer: View {
     static let windowID = "music-mini"
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
+#if !MACOS13
     @Environment(\.dismissWindow) private var dismissWindow
+#endif
     @State private var hovering = false
     @State private var showsSpeed = false
 
@@ -59,6 +61,7 @@ struct MusicMacMiniPlayer: View {
         .padding(10).padding(.trailing, 2)
         .frame(width: 340, height: 76)
         .contentShape(.rect)
+#if !MACOS13
         .gesture(WindowDragGesture())
         .glassSurface(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .background { MiniWindowTransparency() }
@@ -66,9 +69,10 @@ struct MusicMacMiniPlayer: View {
         .onHover { hovering = $0 }
         .onAppear { MusicMiniWindow.isOpen = true }
         .onDisappear { MusicMiniWindow.isOpen = false; MusicMiniWindow.openedForMinimize = false }
+#endif
         // One opened for a minimized window goes with the song.
-        .onChange(of: music.track == nil) { _, gone in
-            if gone && MusicMiniWindow.openedForMinimize { dismissWindow(id: Self.windowID) }
+        .compatOnChange(of: music.track == nil) { _, gone in
+            if gone && MusicMiniWindow.openedForMinimize { compatDismissWindow(id: Self.windowID) }
         }
     }
 
@@ -93,7 +97,7 @@ struct MusicMacMiniPlayer: View {
     }
 
     private var close: some View {
-        Button { dismissWindow(id: Self.windowID) } label: {
+        Button { compatDismissWindow(id: Self.windowID) } label: {
             Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
                 .background(.black.opacity(0.55), in: Circle())
@@ -132,7 +136,9 @@ private struct MiniWindowTransparency: NSViewRepresentable {
     fileprivate(set) static weak var main: NSWindow?
 
     static func showMain() {
+#if !MACOS13
         NSApp.activate()
+#endif
         guard let main else { return }
         if main.isMiniaturized { main.deminiaturize(nil) }
         main.makeKeyAndOrderFront(nil)
@@ -142,9 +148,11 @@ private struct MiniWindowTransparency: NSViewRepresentable {
 /// Behind the pages: minimizing their window while a song is loaded opens the mini player, and
 /// restoring it closes a mini player opened that way.
 struct MusicMiniPlayerTrigger: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openWindow) private var openWindow
+#if !MACOS13
     @Environment(\.dismissWindow) private var dismissWindow
+#endif
     #if DEBUG
     @State private var qaWindow: NSWindow?
     #endif
@@ -159,7 +167,7 @@ struct MusicMiniPlayerTrigger: View {
                 MusicMiniWindow.openedForMinimize = true
                 openWindow(id: MusicMacMiniPlayer.windowID)
             } else if !minimized, MusicMiniWindow.openedForMinimize {
-                dismissWindow(id: MusicMacMiniPlayer.windowID)
+                compatDismissWindow(id: MusicMacMiniPlayer.windowID)
             }
         }
         #if DEBUG

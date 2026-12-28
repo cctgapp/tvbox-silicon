@@ -9,6 +9,12 @@ struct GatherMark: View {
     @State private var plays = 0
 
     var body: some View {
+        #if MACOS13
+        GatherMarkFrame(time: reduceMotion ? GatherTimeline.duration : 0)
+            .aspectRatio(1, contentMode: .fit)
+            .accessibilityHidden(true)
+            .onAppear { plays += 1 }
+        #else
         Group {
             if reduceMotion {
                 GatherMarkFrame(time: GatherTimeline.duration)
@@ -26,6 +32,7 @@ struct GatherMark: View {
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
         .onAppear { plays += 1 }
+        #endif
     }
 }
 

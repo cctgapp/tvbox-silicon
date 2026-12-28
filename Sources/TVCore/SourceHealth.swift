@@ -4,7 +4,7 @@ import Observation
 /// How each source has been answering lately. Search leaves a failing source out, and the source
 /// lists mark it, until it answers again or its cooldown ends; it stays listed and opens as usual.
 /// A source is identified by its subscription and original key, so its record survives re-imports and merges.
-@MainActor @Observable public final class SourceHealth {
+@MainActor public final class SourceHealth: ObservableObject {
     /// Kept as rows of `LookupDatabase` (`source_health`); build 82 and earlier kept `Caches/source-health.json`.
     public static let shared = SourceHealth(database: LookupDatabase.shared)
 
@@ -41,13 +41,13 @@ import Observation
     /// again for every subscription at each of the hundreds of answers a search or a check brings (#7428).
     private(set) var coolingChanges = 0
     /// When each source in a cooldown may be asked again, by key; read by `failing`.
-    @ObservationIgnored private var cooldowns: [String: Date] = [:]
-    @ObservationIgnored private var coolingTask: Task<Void, Never>?
+    private var cooldowns: [String: Date] = [:]
+    private var coolingTask: Task<Void, Never>?
     /// Where the records are kept: rows of `source_health` (`LookupDatabase`), dates in seconds since 2001 as `Date`
     /// keeps them; nil keeps them in memory only.
     private let database: Database?
     /// Records changed since the last save: only their rows are written.
-    @ObservationIgnored private var changed = Set<String>()
+    private var changed = Set<String>()
     private var saveTask: Task<Void, Never>?
 
     /// `file`: a database file to keep the records in, of `LookupDatabase`'s kind; nil keeps them in memory only.

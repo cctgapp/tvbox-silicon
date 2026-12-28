@@ -40,7 +40,7 @@ private struct MusicVideoLookup: ViewModifier {
 
 /// Play Music Video in Now Playing's menu, once the song's video is found.
 struct MusicVideoButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let video: MusicVideo
     let track: MusicTrack
     var body: some View {
@@ -53,7 +53,7 @@ struct MusicVideoButton: View {
 
 /// Play Music Video in a song's menu: it looks for the video when chosen, and says so when the song has none.
 struct MusicVideoMenuItem: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let track: MusicTrack
     var body: some View {
         if track.source == nil {
@@ -115,7 +115,7 @@ struct MusicVideosLink: View {
 /// row shows, two at a time and no more than `lookups` a visit, and a song the lookup confirms has no MV leaves the
 /// list (#10745). A lookup that failed confirms nothing, so its song stays.
 struct MusicVideosView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var lookingID: String?
     /// Songs the lookup has confirmed have no MV, by track id; they are not listed.
     @State private var withoutVideo: Set<String> = []
@@ -235,7 +235,7 @@ struct MusicVideosView: View {
 /// watch. The source lists them (`getMusicVideos`) and hands out the address when one is chosen
 /// (`getMusicVideo`); a shelf no source fills shows nothing at all, leaving no hole in the page.
 struct MusicVideoShelf: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var listings: [MusicVideoListing] = []
     @State private var lookingID: String?
 

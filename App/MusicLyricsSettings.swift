@@ -11,7 +11,7 @@ struct MusicLyricsSettingsView: View {
     @AppStorage(MusicLyricTranslation.key) private var showsTranslation = true
 
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
+        @ObservedObject var look = MusicLyricsLook.shared
         #if os(tvOS)
         TVSettingsSubpage(title: L10n.text("Lyrics"), hero: { MusicLyricsPreview().frame(width: 620, height: 300) }) {
             TVSettingsSection(title: L10n.text("Appearance"), footer: Self.colorNote) {
@@ -260,7 +260,9 @@ private struct MusicLyricsBlurRow: View {
             .accessibilityValue(Self.title(strength))
             .accessibilityIdentifier("music.lyricsLook.blur")
         }
+#if !MACOS13
         .sensoryFeedback(.selection, trigger: strength)
+#endif
     }
 
     private func dot(blur: CGFloat) -> some View {
@@ -279,7 +281,7 @@ private struct MusicLyricsBlurRow: View {
 /// Floating Lyrics (#5169): a window over other apps on the Mac; Picture in Picture on iPhone and iPad.
 struct MusicFloatingLyricsSection: View {
     var body: some View {
-        @Bindable var look = MusicLyricsLook.shared
+        @ObservedObject var look = MusicLyricsLook.shared
         Section {
             Toggle(L10n.text("Floating Lyrics"), isOn: $look.floating.enabled).settingsSwitch()
                 .accessibilityIdentifier("music.floatingLyrics")
@@ -390,11 +392,13 @@ private struct MusicLyricsPreviewLine: View {
             let elapsed = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 3.6)
             let time = reduceMotion ? line.time + 1.2 : line.time + min(elapsed, 3)
             Canvas { canvas, _ in
+                #if !MACOS13
                 let color = lit.resolve(in: canvas.environment).cgColor
                 let sweep = highlight?.resolve(in: canvas.environment).cgColor
                 canvas.withCGContext { cg in
                     drawing.draw(in: cg, time: time, active: true, color: color, sweep: sweep, reduceMotion: reduceMotion)
                 }
+                #endif
             }
         }
         .frame(width: width, height: drawing.height, alignment: alignment.frame)

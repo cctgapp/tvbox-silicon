@@ -23,12 +23,12 @@ public struct SourceFolder: Codable, Equatable, Sendable, Identifiable {
 }
 
 /// The viewer's source groups, saved with the library and synced like the source order.
-@MainActor @Observable public final class SourceFolders {
+@MainActor public final class SourceFolders: ObservableObject {
     public private(set) var folders: [SourceFolder]
     /// Bumps on every change, so a cached source list can be reused until then.
     public private(set) var revision = 0
     /// Called after a change here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private let defaults: UserDefaults
     static let storageKey = "sourceFolders.v1"
     /// The longest name kept; a group's name is a chip and a card title.

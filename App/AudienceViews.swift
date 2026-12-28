@@ -280,7 +280,14 @@ private final class AudienceFacesView: PlatformFacesView {
     }
 
     private static func spring(_ key: String, from: CGFloat, to: CGFloat) -> CASpringAnimation {
+        #if MACOS13
+        let spring = CASpringAnimation()
+        spring.mass = 1
+        spring.stiffness = 180
+        spring.damping = 18
+        #else
         let spring = CASpringAnimation(perceptualDuration: 0.55, bounce: 0.25)
+        #endif
         spring.keyPath = key
         spring.fromValue = from
         spring.toValue = to
@@ -439,7 +446,7 @@ struct AudienceCoverBadge: View {
         }
         .animation(.spring(duration: 0.4, bounce: 0.25), value: entry.summary)
         .onAppear { if audienceLineupsVisible { AudienceStore.shared.want(work) } }
-        .onChange(of: audienceLineupsVisible) { _, visible in if visible { AudienceStore.shared.want(work) } }
+        .compatOnChange(of: audienceLineupsVisible) { _, visible in if visible { AudienceStore.shared.want(work) } }
         .allowsHitTesting(false)
     }
 }
@@ -459,7 +466,7 @@ struct AudienceReader: View {
     var body: some View {
         Color.clear
             .onAppear { AudienceStore.shared.want(work) }
-            .onChange(of: entry.summary, initial: true) { _, summary in changed(summary) }
+            .compatOnChange(of: entry.summary, initial: true) { _, summary in changed(summary) }
             .accessibilityHidden(true)
     }
 }
@@ -490,7 +497,7 @@ struct AudienceRow: View {
                     #endif
                 }
                 #if os(tvOS)
-                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                .buttonStyle(.bordered).compatCapsuleButtonBorder()
                 #else
                 .buttonStyle(.plain)
                 #endif
@@ -501,7 +508,7 @@ struct AudienceRow: View {
         .animation(.easeOut(duration: 0.3), value: entry.summary)
         // Off, the row asks for nothing; turned back on while the page is open, it asks then (#6494, Kieux).
         .onAppear { if audienceTitlePageVisible { AudienceStore.shared.want(item.key) } }
-        .onChange(of: audienceTitlePageVisible) { _, visible in if visible { AudienceStore.shared.want(item.key) } }
+        .compatOnChange(of: audienceTitlePageVisible) { _, visible in if visible { AudienceStore.shared.want(item.key) } }
     }
 
     #if os(tvOS)

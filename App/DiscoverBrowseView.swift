@@ -64,9 +64,9 @@ struct DiscoverBrowseView: View {
         }
         .background { DiscoverSearchAtmosphere() }
         .foregroundStyle(.white).preferredColorScheme(.dark)
-        .onChange(of: filter.kind) { _, kind in filter.genres.formIntersection(DiscoverGenres.ids(for: kind)) }
+        .compatOnChange(of: filter.kind) { _, kind in filter.genres.formIntersection(DiscoverGenres.ids(for: kind)) }
         .task(id: request) { await reload() }
-        .onChange(of: sort) { _, value in DiscoverBrowseMemory.save(value, in: Profiles.shared.currentDefaults) }
+        .compatOnChange(of: sort) { _, value in DiscoverBrowseMemory.save(value, in: Profiles.shared.currentDefaults) }
         #else
         GeometryReader { geometry in
             ScrollView {
@@ -120,9 +120,9 @@ struct DiscoverBrowseView: View {
                 DiscoverBrowseMenu(filter: $filter, layout: $layout, reduceMotion: reduceMotion).equatable()
             }
         }
-        .onChange(of: filter.kind) { _, kind in filter.genres.formIntersection(DiscoverGenres.ids(for: kind)) }
+        .compatOnChange(of: filter.kind) { _, kind in filter.genres.formIntersection(DiscoverGenres.ids(for: kind)) }
         .task(id: request) { await reload() }
-        .onChange(of: sort) { _, value in DiscoverBrowseMemory.save(value, in: Profiles.shared.currentDefaults) }
+        .compatOnChange(of: sort) { _, value in DiscoverBrowseMemory.save(value, in: Profiles.shared.currentDefaults) }
         #endif
     }
     #if os(tvOS)

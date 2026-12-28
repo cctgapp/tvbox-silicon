@@ -9,7 +9,7 @@ import TVCore
 /// only, even when a sheet's page and the page under it both carry this alert. Questions come one at a time
 /// (`PromptQueue`). Leaving the page answers its questions Cancel, so an import never waits on a page that is gone.
 struct ImportConflictDialog: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let presenter: UUID
     @State private var choice: ImportConflictChoice = .cancel
 
