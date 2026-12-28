@@ -105,6 +105,28 @@
 #   exported, and bootstrap self-tests the cc wrapper by compiling and
 #   running a C11 probe so a broken host compiler fails in bootstrap
 #   with a clear log instead of inside ffmpeg's configure.
+#
+# v9 (after v8 run 52222787423: bootstrap/cc-probe, patch, aether, ffmpeg,
+# libass, sherpa-onnx and mpv ALL passed -- first time reaching xcodebuild.
+# It then failed in SwiftCompile (exit 65): "error closing
+# '.../Objects-normal/arm64/SourcesLibraryView.o' for output:
+# SourcesLibraryView-ff2a0a49.o.tmp => SourcesLibraryView.o: No such file
+# or directory", taking down the whole S* batch. That is LLVM's
+# FileOutputBuffer rename of the temp object failing, not a Swift source
+# error; DerivedData sat under /work/workspace, the shared mount back to
+# the Linux host, whose rename semantics under parallel Swift batch
+# compiles are the prime suspect. Also note the MPV.xcframework warning
+# "missing architecture(s) required by this target (x86_64)": MPV is built
+# macos-arm64 only, so a universal build could never link anyway):
+# - DerivedData moves to guest-local /tmp/dd; the finished .app is copied
+#   back into build/dd/Build/Products/Debug/ for the packaging step;
+# - ARCHS=arm64 (matches the macos-arm64 MPV slice, halves compile work);
+# - xcodebuild runs through a wrapper that retries ONCE on failure with
+#   the same DerivedData (incremental), in case the rename failure is a
+#   transient guest-FS race rather than deterministic;
+# - stage() failure annotations now also carry the first 20 "error:"
+#   lines from the stage log, not only the tail, so the root cause is
+#   visible via the public annotations API without downloading artifacts.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -153,7 +175,7 @@ jobs:
               "$@" 2>&1 | tee "build/stage-logs/$name.log"
               rc="${PIPESTATUS[0]}"
               if [ "$rc" -ne 0 ]; then
-                msg="$(tail -n 40 "build/stage-logs/$name.log" | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 2>/dev/null || tail -n 5 "build/stage-logs/$name.log" | tr '\n' ' ')"
+                msg="$({ grep -m 20 'error:' "build/stage-logs/$name.log"; echo '--- tail ---'; tail -n 40 "build/stage-logs/$name.log"; } | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 2>/dev/null || tail -n 5 "build/stage-logs/$name.log" | tr '\n' ' ')"
                 echo "::error title=cloud-macos-build $name failed (exit $rc)::$msg"
                 exit "$rc"
               fi
@@ -353,15 +375,31 @@ jobs:
             stage libass Scripts/build-apple-libass.sh
             stage sherpa-onnx Scripts/build-apple-sherpa-onnx.sh
             stage mpv Scripts/build-apple-mpv.sh
-            stage xcodebuild xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS \
-              -configuration Debug \
-              -destination 'generic/platform=macOS' \
-              -derivedDataPath /work/workspace/build/dd \
-              -clonedSourcePackagesDirPath /work/SourcePackages \
-              -disableAutomaticPackageResolution -skipPackageUpdates \
-              -skipMacroValidation -skipPackagePluginValidation \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-            ls -la /work/workspace/build/dd/Build/Products/Debug/
+            xcodebuild_stage() {
+              # DerivedData on guest-local /tmp, NOT the shared
+              # /work/workspace mount (v8: Swift .o.tmp rename ENOENT).
+              # ARCHS=arm64 matches the macos-arm64 MPV slice.
+              for attempt in 1 2; do
+                echo "== xcodebuild attempt $attempt =="
+                if xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS \
+                  -configuration Debug \
+                  -destination 'generic/platform=macOS' \
+                  -derivedDataPath /tmp/dd \
+                  -clonedSourcePackagesDirPath /work/SourcePackages \
+                  -disableAutomaticPackageResolution -skipPackageUpdates \
+                  -skipMacroValidation -skipPackagePluginValidation \
+                  ARCHS=arm64 \
+                  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build; then
+                  mkdir -p /work/workspace/build/dd/Build/Products/Debug
+                  cp -R /tmp/dd/Build/Products/Debug/TVBox-macOS.app /work/workspace/build/dd/Build/Products/Debug/
+                  ls -la /work/workspace/build/dd/Build/Products/Debug/
+                  return 0
+                fi
+                echo "xcodebuild attempt $attempt failed"
+              done
+              return 65
+            }
+            stage xcodebuild xcodebuild_stage
 
       - name: Upload stage logs on failure
         if: failure()
