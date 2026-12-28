@@ -77,6 +77,21 @@
 #   packaging, keeping only the universal Mac build. The patch asserts
 #   every expected line was found, so an upstream script change fails
 #   loudly here instead of halfway through a slice build.
+#
+# v7 (after v6 run 52199651307: patch-macos-only, aether and ffmpeg passed,
+# then libass died configuring fribidi-1.0.18: "Compiler for language c for
+# the build machine not found" / "ERROR: No build machine compiler for
+# 'gen.tab/gen-unicode-version.c'". The libass/mpv cross.txt names only the
+# host compiler (via xcrun); fribidi also needs a build-machine compiler for
+# its native code generator, which Meson looks up as cc/clang in PATH or
+# CC_FOR_BUILD -- on a real Mac /usr/bin/cc covers that, in the guest no
+# usable cc/clang is in PATH):
+# - bootstrap adds cc/c++/clang/clang++/gcc/g++ shims in /tmp/guest-shims
+#   pointing at the xcrun-found toolchain clang/clang++ (first in PATH, so
+#   they also bypass any broken /usr/bin/cc shim in the guest);
+# - CC_FOR_BUILD/CXX_FOR_BUILD are exported as the absolute toolchain paths,
+#   which is the variable Meson documents for the build-machine compiler in
+#   cross builds; this covers libass now and mpv's identical cross.txt later.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -133,7 +148,7 @@ jobs:
             }
             diagnostics() {
               uname -a; sw_vers; xcodebuild -version
-              for t in git python3 cmake meson ninja patch curl shasum java pkg-config make; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
+              for t in git python3 cmake meson ninja patch curl shasum java pkg-config make cc clang xcrun; do printf '%s: ' "$t"; command -v "$t" || echo MISSING; done
               python3 --version || true
               df -h . || true
               rm -rf /tmp/venv-probe
@@ -207,6 +222,16 @@ jobs:
             exec "$real_python3" "\$@"
             SHIM
               chmod +x /tmp/guest-shims/python3
+              # Build-machine compiler shims: Meson cross builds still need a
+              # native cc for code generators (fribidi's gen-unicode-version),
+              # and the guest has no usable cc/clang in PATH. Point the usual
+              # names at the toolchain clang the build scripts find via xcrun.
+              guest_clang="$(xcrun --find clang)"
+              guest_clangxx="$(xcrun --find clang++)"
+              test -x "$guest_clang"
+              test -x "$guest_clangxx"
+              for shim in cc clang gcc; do ln -s "$guest_clang" "/tmp/guest-shims/$shim"; done
+              for shim in c++ clang++ g++; do ln -s "$guest_clangxx" "/tmp/guest-shims/$shim"; done
               if ! command -v pkg-config >/dev/null && [ -x /tmp/guest-tools/bin/pkgconf ]; then
                 ln -s /tmp/guest-tools/bin/pkgconf /tmp/guest-shims/pkg-config
               fi
@@ -229,7 +254,11 @@ jobs:
             stage bootstrap-tools bootstrap_tools
             export PATH="/tmp/guest-shims:/tmp/guest-tools/bin:$PATH"
             hash -r 2>/dev/null || true
-            echo "python3 now: $(command -v python3); cmake: $(command -v cmake || echo MISSING); pkg-config: $(command -v pkg-config || echo MISSING)"
+            # Meson: CC_FOR_BUILD is the build-machine compiler in cross
+            # builds (CC itself would mean the host compiler).
+            export CC_FOR_BUILD="$(xcrun --find clang)"
+            export CXX_FOR_BUILD="$(xcrun --find clang++)"
+            echo "python3 now: $(command -v python3); cmake: $(command -v cmake || echo MISSING); pkg-config: $(command -v pkg-config || echo MISSING); cc: $(command -v cc || echo MISSING); CC_FOR_BUILD=$CC_FOR_BUILD"
             patch_macos_only() {
               python3 - <<'PYEOF'
             import re
