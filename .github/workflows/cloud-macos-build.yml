@@ -146,6 +146,19 @@
 #   listing if still missing, instead of 30 minutes later at Ld);
 # - stage() failure annotations also carry the 'Undefined symbols' block;
 # - xcodebuild no longer retries a deterministic link failure.
+#
+# v11 (after v10 run 52256525671: verify-sherpa itself failed before mpv /
+# xcodebuild. The exact libonnxruntime.a (147M) exists and does export
+# _OrtGetApiBase, but "mac slice:" was empty and ls/lipo/libtool all got ''
+# -- build/SherpaOnnx/SherpaOnnx.xcframework is a SYMLINK into
+# ~/Library/Caches/tvbox-sherpa-onnx/<signature>/ (build-apple-sherpa-onnx.sh
+# link()), and plain find does not descend into a symlinked directory, so
+# the slice lookup found nothing. Whether the v10 exact-archive merge
+# already fixed the slice is therefore still unverified):
+# - verify-sherpa resolves the xcframework with find -L, prints the symlink
+#   target and the full .a listing under it, and fails with that listing
+#   if the mac slice is still not found (instead of running ls/lipo on '');
+# - the re-merge path is unchanged, it just now operates on a real path.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -400,8 +413,17 @@ jobs:
               work="$HOME/Library/Caches/tvbox-sherpa-onnx/work/build-macos"
               echo "libonnxruntime archives under $work:"
               find "$work" -name 'libonnxruntime*.a' -exec ls -lh {} \; || true
-              lib="$(find build/SherpaOnnx/SherpaOnnx.xcframework -path '*macos*' -name 'libSherpaOnnx.a' | head -1)"
+              # build/SherpaOnnx/SherpaOnnx.xcframework is a symlink into
+              # ~/Library/Caches/tvbox-sherpa-onnx/<signature>/; plain find
+              # does not descend into it (v10 verify-sherpa died on '').
+              echo "xcframework link: $(ls -ld build/SherpaOnnx/SherpaOnnx.xcframework)"
+              find -L build/SherpaOnnx/SherpaOnnx.xcframework -name '*.a' -exec ls -lh {} \; || true
+              lib="$(find -L build/SherpaOnnx/SherpaOnnx.xcframework -path '*macos*' -name 'libSherpaOnnx.a' | head -1)"
               echo "mac slice: $lib"
+              if [ -z "$lib" ] || [ ! -f "$lib" ]; then
+                echo "mac slice libSherpaOnnx.a not found under build/SherpaOnnx/SherpaOnnx.xcframework"
+                return 1
+              fi
               ls -lh "$lib"
               lipo -info "$lib" || true
               if nm -gU "$lib" 2>/dev/null | grep -q ' _OrtGetApiBase$'; then
