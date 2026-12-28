@@ -92,6 +92,19 @@
 # - CC_FOR_BUILD/CXX_FOR_BUILD are exported as the absolute toolchain paths,
 #   which is the variable Meson documents for the build-machine compiler in
 #   cross builds; this covers libass now and mpv's identical cross.txt later.
+#
+# v8 (after v7 run 52216209866 failed earlier, in the ffmpeg stage:
+# "Host compiler lacks C11 support" -- the bare toolchain clang behind the
+# cc shim has no default sysroot in the guest, so compiling a host program
+# fails for lack of libc headers; v6's ffmpeg passed only because no cc
+# was in PATH and configure fell back differently):
+# - cc/clang/gcc (and C++ names) are now wrapper scripts that exec the
+#   toolchain clang with "-isysroot <macosx SDK>" prepended; a later
+#   -isysroot from a cross build still wins;
+# - CC_FOR_BUILD/CXX_FOR_BUILD point at those wrappers, SDKROOT is
+#   exported, and bootstrap self-tests the cc wrapper by compiling and
+#   running a C11 probe so a broken host compiler fails in bootstrap
+#   with a clear log instead of inside ffmpeg's configure.
 name: Cloud macOS build (experiment)
 
 "on":
@@ -228,10 +241,25 @@ jobs:
               # names at the toolchain clang the build scripts find via xcrun.
               guest_clang="$(xcrun --find clang)"
               guest_clangxx="$(xcrun --find clang++)"
+              guest_sdk="$(xcrun --sdk macosx --show-sdk-path)"
               test -x "$guest_clang"
               test -x "$guest_clangxx"
-              for shim in cc clang gcc; do ln -s "$guest_clang" "/tmp/guest-shims/$shim"; done
-              for shim in c++ clang++ g++; do ln -s "$guest_clangxx" "/tmp/guest-shims/$shim"; done
+              test -d "$guest_sdk"
+              # Wrappers, not symlinks: bare toolchain clang has no default
+              # sysroot in the guest and cannot find libc headers (v7 died
+              # in ffmpeg configure with "Host compiler lacks C11 support").
+              for shim in cc clang gcc; do
+                printf '#!/bin/sh\nexec "%s" -isysroot "%s" "$@"\n' "$guest_clang" "$guest_sdk" > "/tmp/guest-shims/$shim"
+                chmod +x "/tmp/guest-shims/$shim"
+              done
+              for shim in c++ clang++ g++; do
+                printf '#!/bin/sh\nexec "%s" -isysroot "%s" "$@"\n' "$guest_clangxx" "$guest_sdk" > "/tmp/guest-shims/$shim"
+                chmod +x "/tmp/guest-shims/$shim"
+              done
+              # Self-test: the host compiler must compile and run C11.
+              printf '#include <stdio.h>\nint main(void){_Static_assert(1,"ok");printf("cc-probe ok\\n");return 0;}\n' > /tmp/cc-probe.c
+              /tmp/guest-shims/cc -std=c11 /tmp/cc-probe.c -o /tmp/cc-probe
+              /tmp/cc-probe
               if ! command -v pkg-config >/dev/null && [ -x /tmp/guest-tools/bin/pkgconf ]; then
                 ln -s /tmp/guest-tools/bin/pkgconf /tmp/guest-shims/pkg-config
               fi
@@ -256,8 +284,9 @@ jobs:
             hash -r 2>/dev/null || true
             # Meson: CC_FOR_BUILD is the build-machine compiler in cross
             # builds (CC itself would mean the host compiler).
-            export CC_FOR_BUILD="$(xcrun --find clang)"
-            export CXX_FOR_BUILD="$(xcrun --find clang++)"
+            export CC_FOR_BUILD="/tmp/guest-shims/cc"
+            export CXX_FOR_BUILD="/tmp/guest-shims/c++"
+            export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
             echo "python3 now: $(command -v python3); cmake: $(command -v cmake || echo MISSING); pkg-config: $(command -v pkg-config || echo MISSING); cc: $(command -v cc || echo MISSING); CC_FOR_BUILD=$CC_FOR_BUILD"
             patch_macos_only() {
               python3 - <<'PYEOF'
