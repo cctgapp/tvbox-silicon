@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// Apple TV, which has no file picker, and for a file that lives on another computer. What arrives is read at once;
 /// a good file waits for Use or Don't Use here, a bad one tells both sides why. The server stops when the import
 /// starts, when the page closes or the app goes to the background, or after `LANDrop.lifetime`.
-@MainActor @Observable final class MusicFileDropSession {
+@MainActor final class MusicFileDropSession: ObservableObject {
     enum Phase: Equatable {
         /// Not asked for: nothing listens.
         case idle
@@ -26,8 +26,8 @@ import UniformTypeIdentifiers
     private(set) var received: (name: String, songs: [MusicImportSong])?
     /// A file that didn't read, as the page says why; the browser is told the same.
     private(set) var failure: String?
-    @ObservationIgnored private var server: LANDropServer?
-    @ObservationIgnored private var serverID = UUID()
+    private var server: LANDropServer?
+    private var serverID = UUID()
 
     var address: URL? { if case .listening(let url) = phase { url } else { nil } }
     var isStopped: Bool { if case .stopped = phase { true } else { false } }
@@ -157,7 +157,7 @@ struct MusicPlaylistImportView: View {
     /// button's `dismiss()` left the sheet up, with Esc and the backdrop doing nothing either,
     /// so the only way out was quitting the app. Nil on a pushed page, where Done isn't shown.
     var onClose: (() -> Void)?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     /// The text the songs on review were read from; nil when they came from a file.
@@ -234,24 +234,24 @@ struct MusicPlaylistImportView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         #if !os(tvOS)
         .toolbar { if isSheet { sheetDoneButton } }
         #endif
         .musicImportInset(isSheet: isSheet)
         // Never listens in the background; iOS and tvOS would take the socket back anyway.
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             if phase == .background, drop.phase != .idle, !drop.isStopped { drop.stop(L10n.text("Stopped while Yingxia was in the background.")) }
         }
         #if os(tvOS)
         .onPlayPauseCommand { store.music.toggle() }
-        .onChange(of: focusTarget) { _, target in
+        .compatOnChange(of: focusTarget) { _, target in
             Task { try? await Task.sleep(for: .milliseconds(150)); focus = target }
         }
         #endif
         #if DEBUG
-        .navigationDestination(item: $qaChoice) { MusicImportChoiceView(id: $0, session: session) }
+        .compatNavigationDestination(item: $qaChoice) { MusicImportChoiceView(id: $0, session: session) }
         #endif
         .task {
             guard !started else { return }
@@ -388,7 +388,7 @@ struct MusicPlaylistImportView: View {
                     Spacer(minLength: 0)
                     if text.isEmpty {
                         PasteButton(payloadType: String.self) { strings in if let pasted = strings.first { text = pasted } }
-                            .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).appControlSize(.small)
+                            .labelStyle(.titleAndIcon).compatCapsuleButtonBorder().appControlSize(.small)
                     } else {
                         Button { text = "" } label: { Label(L10n.text("Clear"), systemImage: "xmark.circle") }
                             .buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -899,7 +899,7 @@ struct MusicImportChoiceView: View {
         .screenBackdrop()
         .screenTitle(session.items.indices.contains(id) ? session.items[id].song.title : "")
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
     }
 
@@ -963,7 +963,7 @@ struct MusicPlaylistImportSheet: View {
     @State private var stack = RoutePath()
 
     var body: some View {
-        @Bindable var stack = self.stack
+        @ObservedObject var stack = self.stack
         NavigationStack(path: $stack.path) {
             MusicPlaylistImportView(initialText: initialText, isSheet: true, onClose: { isPresented = false })
                 .routeDestinations()

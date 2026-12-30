@@ -5,7 +5,7 @@ import UIKit
 
 /// A slide sideways to another live channel while it happens (`LiveChannelSwipe`). It is a model of its own so that only the
 /// card is drawn again as the finger moves, not the player around it.
-@MainActor @Observable final class LiveChannelSlide {
+@MainActor final class LiveChannelSlide: ObservableObject {
     struct Target: Equatable {
         var channel: Channel
         var back: Bool
@@ -21,7 +21,7 @@ import UIKit
     /// The channel was changed: the card stays a moment, as a TV names the channel it goes to.
     private(set) var landed = false
     private(set) var width = 0.0
-    @ObservationIgnored private var leaving: Task<Void, Never>?
+    private var leaving: Task<Void, Never>?
 
     func begin() {
         leaving?.cancel()

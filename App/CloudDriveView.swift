@@ -757,10 +757,12 @@ struct CloudCodeSignIn: View {
         if let drive = provider.qrDrive {
             CloudQRLoginView(drive: drive, signedIn: signedIn)
         } else {
-#if !MACOS13
+            #if MACOS13
+            Text(L10n.text("Signing in to %@ isn't available on this device yet.", provider.name))
+            #else
             ContentUnavailableView(provider.name, systemImage: provider.symbol,
                                    description: Text(L10n.text("Signing in to %@ isn't available on this device yet.", provider.name)))
-#endif
+            #endif
         }
     }
 }

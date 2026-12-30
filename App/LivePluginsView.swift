@@ -76,7 +76,7 @@ struct LivePluginsView: View {
                 case .failure(let error): favoritesResult = L10n.text("Import failed: %@", error.localizedDescription)
                 }
             }
-            .onChange(of: loginScope) { _, _ in clearLoginChecks() }
+            .compatOnChange(of: loginScope) { _, _ in clearLoginChecks() }
             .onReceive(NotificationCenter.default.publisher(for: LivePluginAccounts.changed).receive(on: RunLoop.main)) { _ in
                 clearLoginChecks()
             }
@@ -495,7 +495,7 @@ struct LivePluginSourcePage: View {
 /// One installed plugin: what it is, updating it and removing it.
 struct LivePluginPage: View {
     let plugin: LivePlugins.Installed
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var update: LivePlugins.Entry?
     @State private var busy = false

@@ -410,8 +410,8 @@ struct MangaUpscaleModelBanner: View {
                 MangaModelBanner(ids: [MangaTextModel.modelID], name: L10n.text("Text Recognition"), ready: L10n.text("Reading pages on this device"))
             }
         }
-        .onChange(of: colors, initial: true) { _, on in if on, MangaColoringEngine.current == .device { wantsColors = true } }
-        .onChange(of: translates, initial: true) { _, on in if on { wantsText = true } }
+        .compatOnChange(of: colors, initial: true) { _, on in if on, MangaColoringEngine.current == .device { wantsColors = true } }
+        .compatOnChange(of: translates, initial: true) { _, on in if on { wantsText = true } }
     }
 }
 

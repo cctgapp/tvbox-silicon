@@ -418,8 +418,8 @@ final class ColorThemes: @unchecked Sendable, ObservableObject {
     /// The open profile's defaults (#1594): each profile keeps its own theme and Custom colours.
     /// The main profile's are the standard defaults, so its saved choice reads as before.
     /// The colours are read off the main actor too, so the profile hands its defaults over (`open`).
-    @ObservationIgnored private var defaults = UserDefaults.standard
-    @ObservationIgnored private var isMainProfile = true
+    private var defaults = UserDefaults.standard
+    private var isMainProfile = true
 
     /// Shows `profile`'s own theme: at launch, before the first page, and when another profile opens.
     @MainActor func open(_ profile: Profile) {
@@ -548,10 +548,10 @@ struct ThemeTint: ViewModifier {
 #if os(macOS)
 /// The Mac's light or dark look, as it changes. Taking a window's preferred scheme away gives its frame the system's look
 /// but leaves its content in the last one: Dark, then System on a light Mac was a dark page under a light toolbar (#10478).
-@MainActor @Observable private final class SystemScheme {
+@MainActor private final class SystemScheme: ObservableObject {
     static let shared = SystemScheme()
     private(set) var scheme = SystemScheme.now
-    @ObservationIgnored private var observation: NSKeyValueObservation?
+    private var observation: NSKeyValueObservation?
 
     private init() {
         observation = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] _, _ in

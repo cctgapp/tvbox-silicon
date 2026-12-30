@@ -40,7 +40,7 @@ struct MangaFeaturedPicker: View {
 }
 
 /// The colour of the cover on show, which the page under it takes.
-@MainActor @Observable final class MangaFeaturedTint {
+@MainActor final class MangaFeaturedTint: ObservableObject {
     var tint: MangaTint?
     /// Under a wide page's scene the whole page is the picture's main colour, as Discover's is.
     var scene: MangaTint?
@@ -107,7 +107,7 @@ struct MangaFeatured: View {
             #endif
         }
         .onAppear { if current == nil { current = comics.first?.id } }
-        .onChange(of: comics.map(\.id)) { old, ids in
+        .compatOnChange(of: comics.map(\.id)) { old, ids in
             // A fresh answer in another order: still on the first cover, it stays the first.
             if current == old.first { current = ids.first } else if current.map({ !ids.contains($0) }) ?? true { current = ids.first }
         }
@@ -118,7 +118,7 @@ struct MangaFeatured: View {
             if let tint = sceneTints[shown.id] { page.scene = tint; return }
             if let image = await shown.cover.image() ?? shown.drawn, !Task.isCancelled, sceneTints[shown.id] == nil { page.scene = MangaTint.main(image) }
         }
-        .onChange(of: shown.flatMap { sceneTints[$0.id] }) { _, tint in if inScene, let tint { page.scene = tint } }
+        .compatOnChange(of: shown.flatMap { sceneTints[$0.id] }) { _, tint in if inScene, let tint { page.scene = tint } }
         #endif
         #if DEBUG
         // `-qaMangaFeature <n>`: goes to the nth featured comic.
@@ -207,10 +207,12 @@ struct MangaFeatured: View {
                         .accessibilityIdentifier("manga.featured")
                 }
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
+        #if !MACOS13
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $current)
+        #endif
+        .compatScrollPosition(id: $current)
         .scrollIndicators(.never)
         .frame(height: heroHeight + 74)
         .padding(.top, -above)
@@ -251,10 +253,12 @@ struct MangaFeatured: View {
                         .accessibilityIdentifier("manga.featured")
                 }
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
+        #if !MACOS13
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $current)
+        #endif
+        .compatScrollPosition(id: $current)
         .scrollIndicators(.never)
         .frame(height: sceneHeight)
         #if os(macOS)
@@ -273,17 +277,21 @@ struct MangaFeatured: View {
             }
             .frame(width: page, height: high)
             // The pictures stay where they are and turn into each other under the finger.
+            #if !MACOS13
             .visualEffect { content, proxy in
                 let x = proxy.frame(in: .scrollView(axis: .horizontal)).minX
                 return content.offset(x: -x * 0.9).opacity(max(0, 1 - abs(x) / page))
             }
+            #endif
             sceneWords(comic)
                 .frame(width: min(560, page * 0.46), alignment: .leading)
                 .padding(.leading, DiscoverLayout.gutter).padding(.bottom, 44)
+                #if !MACOS13
                 .visualEffect { content, proxy in
                     let x = proxy.frame(in: .scrollView(axis: .horizontal)).minX
                     return content.offset(x: -x * 0.6).opacity(max(0, 1 - abs(x) / page * 2.2))
                 }
+                #endif
         }
         .frame(width: page, height: high)
         .contentShape(Rectangle())
@@ -351,13 +359,15 @@ struct MangaFeatured: View {
                             .id(comic.id)
                     }
                 }
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, (width - cardWidth) / 2), for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $current, anchor: .center)
+            .compatContentMargins(.horizontal, max(0, (width - cardWidth) / 2), for: .scrollContent)
+            #if !MACOS13
+        .scrollTargetBehavior(.viewAligned)
+        #endif
+            .compatScrollPosition(id: $current, anchor: .center)
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .frame(height: cardWidth * 1.5)
             #if os(macOS)
             .overlay { arrows }
@@ -374,7 +384,7 @@ struct MangaFeatured: View {
         #endif
         .animation(.easeInOut(duration: 0.25), value: shown?.id)
         #if os(tvOS)
-        .onChange(of: focused) { _, id in if let id { withAnimation(ContinuousMotion.settle) { current = id } } }
+        .compatOnChange(of: focused) { _, id in if let id { withAnimation(ContinuousMotion.settle) { current = id } } }
         .focusSection()
         #endif
     }
@@ -406,10 +416,12 @@ struct MangaFeatured: View {
         .buttonStyle(.plain)
         .accessibilityLabel(comic.title)
         .accessibilityIdentifier("manga.featured")
+        #if !MACOS13
         .visualEffect { content, proxy in
             let away = (proxy.frame(in: .scrollView(axis: .horizontal)).midX - own / 2) / own
             return coverFlowEffect(content, away: away, width: own, reduced: flat)
         }
+        #endif
         #endif
     }
 }

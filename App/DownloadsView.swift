@@ -1847,7 +1847,7 @@ struct DownloadPicker: View {
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
             }
 #if !MACOS13
-            .scrollBounceBehavior(.basedOnSize)
+            .compatScrollBounceBehavior()
             .frame(height: min(max(listHeight, 56), 380))
 #endif
             Divider()

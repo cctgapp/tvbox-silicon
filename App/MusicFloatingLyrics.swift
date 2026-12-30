@@ -73,9 +73,11 @@ struct MusicFloatingLyricsContent: Equatable {
 
     private func observe() {
 #if !MACOS13
+        #if !MACOS13
         withObservationTracking { _ = state } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update(); self?.observe() }
         }
+        #endif
 #endif
         update()
     }
@@ -336,9 +338,11 @@ private struct MusicFloatingScrollingText: View {
     }
 
     private func observe() {
+        #if !MACOS13
         withObservationTracking { _ = frame } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update(); self?.observe() }
         }
+        #endif
         update()
     }
 

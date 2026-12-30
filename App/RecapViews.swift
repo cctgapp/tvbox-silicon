@@ -9,7 +9,7 @@ import TVCore
 // personal recap does for Pro members, and is a set of printed sheets for everyone else. Apple TV, which can neither open
 // nor share a web page, draws the year itself (RecapTV.swift) and has no personal recap.
 
-@MainActor @Observable final class RecapStore {
+@MainActor final class RecapStore: ObservableObject {
     static let shared = RecapStore()
     private(set) var pages: [Recap.Page] = []
     private(set) var material: [Recap.Kind: Recap.Material] = [:]
@@ -223,7 +223,7 @@ struct RecapEditor: View {
             if UserDefaults.standard.bool(forKey: "qaRecapMake"), let material { make(material) }
             #endif
         }
-        .onChange(of: draft) { _, draft in RecapStore.keep(draft, kind) }
+        .compatOnChange(of: draft) { _, draft in RecapStore.keep(draft, kind) }
         #if os(iOS)
         .fullScreenCover(item: $shown, onDismiss: { first = false }) { page in
             RecapPageView(page: page).task {
@@ -248,8 +248,15 @@ struct RecapEditor: View {
         Group {
             if let material, !(first && AccountStore.shared.account != nil && !Recap.body(kind, material, draft: draft).isEmpty) {
                 if material.isEmpty {
+                    #if !MACOS13
                     ContentUnavailableView(L10n.text("Nothing to Show Yet"), systemImage: "sparkles.tv",
                                            description: Text(L10n.text("Watch, listen or read something, and it appears here.")))
+                    #else
+                    VStack(spacing: 10) {
+                        Label(L10n.text("Nothing to Show Yet"), systemImage: "sparkles.tv").font(.headline)
+                        Text(L10n.text("Watch, listen or read something, and it appears here.")).foregroundStyle(.secondary)
+                    }.padding()
+                    #endif
                 } else {
                     form(material)
                 }
@@ -705,9 +712,17 @@ struct RecapPageView: View {
             RecapWebView(address: page.freshURL, film: drawsFilm, loading: $loading, failure: $failure) { openURL($0) }
                 .id(attempt).opacity(loading || failure != nil ? 0 : 1).ignoresSafeArea(edges: Self.bleeds)
             if let failure {
+                #if !MACOS13
                 ContentUnavailableView { Label(L10n.text("Couldn't open the page."), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: {
                     Button(L10n.text("Try Again")) { self.failure = nil; loading = true; attempt += 1 }.buttonStyle(.bordered)
                 }
+                #else
+                VStack(spacing: 12) {
+                    Label(L10n.text("Couldn't open the page."), systemImage: "wifi.exclamationmark")
+                    Text(failure).foregroundStyle(.secondary)
+                    Button(L10n.text("Try Again")) { self.failure = nil; loading = true; attempt += 1 }.buttonStyle(.bordered)
+                }.padding()
+                #endif
             } else if loading {
                 ProgressView().tint(.white)
             }

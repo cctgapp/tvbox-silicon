@@ -14,13 +14,13 @@ struct NovelBookshelfView: View {
     @State private var bookZoom = CoverZoom()
     @Environment(\.openedCover) private var openedCover
     #endif
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @StoredSetting(NovelShelfKeys.style) private var style = MangaShelfStyle.covers
     @StoredSetting(NovelShelfKeys.category) private var category = NovelBookshelf.Category.all
     @StoredSetting(NovelShelfKeys.sort) private var sort = NovelLibrary.ShelfSort.recent
     @StoredSetting(NovelBookshelf.hidesAudiobooksKey) private var hidesAudiobooks = false
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
 
     var body: some View {
         // A category that is no longer offered (the last imported book went) shows everything again.
@@ -145,7 +145,7 @@ extension NovelLibrary.ShelfSort {
 }
 
 struct NovelShelfCategoryPicker: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @StoredSetting(NovelShelfKeys.category) private var category = NovelBookshelf.Category.all
     @StoredSetting(NovelBookshelf.hidesAudiobooksKey) private var hidesAudiobooks = false
     var body: some View {

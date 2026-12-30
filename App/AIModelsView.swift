@@ -227,7 +227,7 @@ struct AIModelsView: View {
             }
             #endif
         }
-        .onChange(of: AIModelFeature.allCases.map { $0.state == .ready }) { Task { await measure() } }
+        .compatOnChange(of: AIModelFeature.allCases.map { $0.state == .ready }) { Task { await measure() } }
     }
 
     private func delete(_ feature: AIModelFeature) {

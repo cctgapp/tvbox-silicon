@@ -203,7 +203,7 @@ struct FeedView: View {
             }
         }
         .sheet(isPresented: $adding) { AddSourceSheet() }
-        .sheet(isPresented: $choosingFeed) { feedPickerPage.environment(appStore) }
+        .sheet(isPresented: $choosingFeed) { feedPickerPage.environmentObject(appStore) }
         // Apple TV asks in the More menu instead: this page is pushed from Sources, and a dialog on a pushed page
         // hangs tvOS 27 (#272).
         .confirmationDialog(L10n.text("Remove “%@”", removing?.title ?? ""),
@@ -567,7 +567,7 @@ struct FeedView: View {
 /// The group controls affect only this picker, never the set of feeds read by All Feeds. Group headers
 /// show the aggregate count even while closed, including the feeds shown under the selected filter.
 private struct FeedPickerPage: View {
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     @Environment(\.dismiss) private var dismiss
     @State private var store = FeedStore.shared
     @Binding var selected: URL?

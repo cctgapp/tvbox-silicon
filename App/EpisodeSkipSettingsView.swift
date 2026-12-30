@@ -191,7 +191,7 @@ struct EpisodeSkipSettingsView: View {
             video?.lookUpSkipsOnlineNow()
             fillFound()
         }
-        .onChange(of: video?.onlineSkipStatus) { fillFound() }
+        .compatOnChange(of: video?.onlineSkipStatus) { fillFound() }
         .onDisappear {
             if let file { MarkedPart.start[file] = partStart.isEmpty ? nil : partStart }
             session.endEditingSkip()

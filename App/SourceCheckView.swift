@@ -517,7 +517,7 @@ extension MusicSourceCheck {
 /// song, then lists the ones that failed or didn't answer in time, and how long the others took. Turning one off is the
 /// listener's choice; none is deleted.
 struct MusicSourceCheckView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var check = MusicSourceCheck.shared
     @State private var confirmsTurningOff = false
 

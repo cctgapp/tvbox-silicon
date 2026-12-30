@@ -6,7 +6,7 @@ import os
 /// Settings › Local Cache › Enhance Low-Bitrate Songs (#10307), off by default. While it is on, songs of 128 kbps and less
 /// in the song cache get an enhanced copy beside them, one at a time in the background, which plays from the next time on.
 /// The original is never changed. Switching it off deletes the copies.
-@MainActor @Observable public final class MusicEnhancer {
+@MainActor public final class MusicEnhancer: ObservableObject {
     public static let shared = MusicEnhancer()
     public nonisolated static let key = "musicEnhance"
 
@@ -16,7 +16,11 @@ import os
         // `-qaMusicEnhance 1` shows its settings in the simulator, which has none.
         if UserDefaults.standard.bool(forKey: "qaMusicEnhance") { return true }
         #endif
+        #if MACOS13
+        return false
+        #else
         return MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
+        #endif
     }()
 
     /// This device needed longer than the song lasts: it isn't tried again until switched on anew.
@@ -24,9 +28,9 @@ import os
     /// Goes up when a copy is made or the copies go, for pages that count them.
     public private(set) var changes = 0
 
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var failed: Set<String> = []
-    @ObservationIgnored private let conditions = Conditions()
+    private var task: Task<Void, Never>?
+    private var failed: Set<String> = []
+    private let conditions = Conditions()
 
     public nonisolated static var isOn: Bool { isAvailable && UserDefaults.standard.bool(forKey: key) }
 

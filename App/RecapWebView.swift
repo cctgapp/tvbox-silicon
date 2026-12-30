@@ -24,8 +24,10 @@ struct RecapWebView: UIViewRepresentable {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.isOpaque = false
         view.backgroundColor = film ? .clear : .black
-        #if DEBUG
+        #if DEBUG && !MACOS13
+        #if !MACOS13
         view.isInspectable = true
+        #endif
         #endif
         let stage = UIView()
         stage.backgroundColor = .black
@@ -126,7 +128,7 @@ struct RecapWebView: NSViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.underPageBackgroundColor = .black
-        #if DEBUG
+        #if DEBUG && !MACOS13
         view.isInspectable = true
         #endif
         view.load(URLRequest(url: address))

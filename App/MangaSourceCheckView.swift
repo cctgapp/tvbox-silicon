@@ -17,7 +17,7 @@ extension MangaSourceCheck {
 /// then lists the ones that failed or didn't answer in time, and apart the ones asking for a sign-in that
 /// hasn't been given. Hiding them is the viewer's choice; none is removed, since a source may come back.
 struct MangaSourceCheckView: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @State private var check = MangaSourceCheck.shared
     #if !os(tvOS)
     @State private var confirmsHiding = false

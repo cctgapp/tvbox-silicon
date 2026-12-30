@@ -123,7 +123,7 @@ private struct RecapTVFilm: View {
         .contentShape(.rect)
         .focusable()
         .focused($focused)
-        .focusEffectDisabled()
+        .compatFocusEffectDisabled()
         .onAppear { focused = true }
         .onMoveCommand { direction in
             switch direction {
@@ -444,7 +444,7 @@ private struct RecapTVRecord: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .rotationEffect(.degrees(angle))
-        .onChange(of: turns, initial: true) { _, turns in
+        .compatOnChange(of: turns, initial: true) { _, turns in
             guard turns, !reduceMotion else { angle = 0; return }
             withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) { angle = 360 }
         }

@@ -123,7 +123,7 @@ struct MusicLyricsSettingsView: View {
             }
             #if DEBUG
             // `-qaLyricsLookBottom 1` opens the page scrolled to its end, for screenshots.
-            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "qaLyricsLookBottom") ? .bottom : nil)
+            .compatDefaultScrollAnchor(UserDefaults.standard.bool(forKey: "qaLyricsLookBottom") ? .bottom : nil)
             #endif
             #if os(macOS)
             .formStyle(.grouped)

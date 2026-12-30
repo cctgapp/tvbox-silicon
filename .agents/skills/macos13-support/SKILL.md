@@ -33,7 +33,9 @@ Typical blocks gated out under `MACOS13`:
 3. Watch for functions whose only `return` was inside `#if !MACOS13` ("missing return in instance/static method"). Provide a `MACOS13` return before building for both architectures; some of these only surface when `x86_64` is added to `ARCHS`.
 4. SwiftUI type-check timeouts ("unable to type-check this expression in reasonable time") are common in large `View` bodies on macOS 13. Break up expressions into local `let` values or erase subviews with `AnyView` rather than weakening the whole feature; wrapping a complex `#else` branch in `AnyView(...)` is usually enough.
 5. `compatOnKeyPress` closures in this repository return `Void`, not `.handled`. Do not write `return .handled` inside them.
-6. Keep modern-platform behavior while guarding macOS-only availability:
+   Beware the empty-branch trap: wrapping the only view in a `@ViewBuilder` helper's branch with `#if !MACOS13` makes that branch return `EmptyView` on macOS 13, silently swallowing the whole content (this blanked Settings, sources and other pages via `pageSearchable`). Every gated branch of a view-builder helper must still produce a view — `self`, `content`, or a plain fallback — under `MACOS13`.
+6. Converting `@Observable` to `ObservableObject` only works if the view-facing stored properties carry `@Published`. Converted models with no `@Published` never refresh the UI (sidebar taps, play presentation). Add `@Published` to genuine stored state, but never to private caches/derived storage mutated during body evaluation, and never to computed properties, `weak`/`static`/`lazy` properties, or multi-variable declarations. Where a controller relied on `withObservationTracking` (e.g. `PlayerWindowController.track()`), subscribe to `objectWillChange` under `MACOS13` instead. Optional `@Environment(Type.self)` values cannot become `@EnvironmentObject var x: T?` (unsupported); inject a non-optional inert instance (e.g. `LiveGuide.none`) at the root instead.
+7. Keep modern-platform behavior while guarding macOS-only availability:
 
    ```swift
    @ViewBuilder
@@ -51,7 +53,7 @@ Typical blocks gated out under `MACOS13`:
    ```
 
    Prefer a genuine older-API equivalent where one exists; use a no-op only when the feature is an optional enhancement. Check the actual introduction version per API—some APIs used here are available from macOS 13.3, while many others require 14 or 15.
-7. Build for **both** `arm64` and `x86_64` before packaging. Verify the built executable's `minos 13.0`, version/build number, and ad-hoc signature.
+8. Build for **both** `arm64` and `x86_64` before packaging. Verify the built executable's `minos 13.0`, version/build number, and ad-hoc signature.
 
 ```sh
 xcodebuild -project TVBox.xcodeproj -scheme TVBox-macOS -configuration Release \

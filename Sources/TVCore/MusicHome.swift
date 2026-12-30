@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 
@@ -146,15 +147,16 @@ public struct MusicHomeFeed: MusicBrowseSource {
 
 /// The Music page's homes, a model for each source, kept for the session: switching back shows the shelves at once. What
 /// they show is kept on the device too, for the next launch (#2121).
-@MainActor @Observable public final class MusicHomes {
+@MainActor public final class MusicHomes: ObservableObject {
     /// Changes when the sources a home can come from change: a source marked or unmarked, an extension added or turned off.
-    public private(set) var revision = 0
-    @ObservationIgnored private var models: [String: MusicBrowseModel] = [:]
+    @Published public private(set) var revision = 0
+    private var models: [String: MusicBrowseModel] = [:]
+    private var modelCancellations: [String: AnyCancellable] = [:]
 
     /// When each kind of source last changed. On the device, as the kept shelves are: the app can quit before a changed
     /// source's new shelves were fetched, and the old ones must not pass for fresh at the next launch.
     nonisolated static let changedKey = "musicHomeSourcesChanged"
-    @ObservationIgnored private let defaults: UserDefaults
+    private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -172,12 +174,14 @@ public struct MusicHomeFeed: MusicBrowseSource {
         if let model = models[source.id] { return model }
         let model = MusicBrowseModel(sources: [MusicHomeFeed(source)], keptAs: Self.key(source), changedAt: changedAt(source.platform))
         models[source.id] = model
+        modelCancellations[source.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         return model
     }
 
     /// `platform`'s sources changed: their homes load again when next shown.
     public func sourcesChanged(_ platform: MusicPlatform) {
         models = models.filter { MusicHomeSource(id: $0.key)?.platform != platform }
+        modelCancellations = modelCancellations.filter { MusicHomeSource(id: $0.key)?.platform != platform }
         var changes = defaults.dictionary(forKey: Self.changedKey) ?? [:]
         changes[platform.rawValue] = Date().timeIntervalSince1970
         defaults.set(changes, forKey: Self.changedKey)

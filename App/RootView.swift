@@ -76,11 +76,11 @@ enum TVBack {
 
 /// The app-wide error alert.
 private struct StoreErrorAlert: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(macOS)
     /// The main window used last. Every window shares the store, so each showed the alert, and closed ones, whose views
     /// the Mac keeps, came back with it (#8606).
-    @MainActor @Observable final class LastActive {
+    @MainActor final class LastActive: ObservableObject {
         static let shared = LastActive()
         var window: UUID?
     }
@@ -97,7 +97,7 @@ private struct StoreErrorAlert: ViewModifier {
                 Button(L10n.text("OK"), role: .cancel) { store.error = nil }
             } message: { Text(store.error ?? "") }
             #if os(macOS)
-            .onChange(of: active, initial: true) { _, active in
+            .compatOnChange(of: active, initial: true) { _, active in
                 if active || LastActive.shared.window == nil { LastActive.shared.window = id }
             }
             #endif
@@ -105,9 +105,9 @@ private struct StoreErrorAlert: ViewModifier {
 }
 
 struct RootView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
+    @EnvironmentObject private var announcements: Announcements
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -230,7 +230,7 @@ struct RootView: View {
         return busy
     }
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         Group {
             #if os(macOS)
             NavigationSplitView(columnVisibility: $columns) {
@@ -274,14 +274,13 @@ struct RootView: View {
             // The assistant's inspector belongs to the window, beside every page: on the detail stack it was only
             // drawn beside the root page, and with it open the stack stopped showing pages pushed past the second.
             .assistantHost()
-            .onChange(of: detailPath.count) { before, now in
+            .compatOnChange(of: detailPath.count) { before, now in
                 // One page back: its cover goes back too. A section's own stack coming in is not that.
                 MacPages.goesBack = now == before - 1 && !changesSection
                 MacPages.way = changesSection ? .across : now > before ? .deeper : .back
                 changesSection = false
             }
-            .onChange(of: store.section) { oldSection, newSection in
-                changesSection = detailPath.count != sectionPaths.path(for: newSection).path.count
+            .compatOnChange(of: store.section) { oldSection, newSection in
                 // Each section keeps its own stack: archive the one on screen and restore the new one.
                 sectionPaths.path(for: oldSection).path = detailPath
                 detailPath = sectionPaths.path(for: newSection).path
@@ -289,7 +288,7 @@ struct RootView: View {
                 // section picked in the sidebar, which showed only after Back (#3692; macOS 26 pops it either way).
                 NSApp.keyWindow?.makeFirstResponder(nil)
             }
-            .onChange(of: store.hidesSidebar) { _, hide in
+            .compatOnChange(of: store.hidesSidebar) { _, hide in
                 if hide { columnsBefore = columns }
                 // At once, under the fade below. Animated, the split view laid the reader and the page it came from out again at
                 // every width on the way, on the main thread, just as the book opens.
@@ -307,7 +306,7 @@ struct RootView: View {
             .overlay { MacFlightLayer().ignoresSafeArea() }
             .background { NowPlayingWindowChrome(active: hidesToolbar || store.watchLobbyPresented, store: store) }
             .background { MusicMiniPlayerTrigger(windowID: $musicWindow) }
-            .onChange(of: showsNowPlaying, initial: true) { before, show in
+            .compatOnChange(of: showsNowPlaying, initial: true) { before, show in
                 // The song and panel outlive the window (#10792). On reopening there is no bar to
                 // animate from, and the first click must act on the panel the listener actually sees.
                 if before == show {
@@ -320,10 +319,14 @@ struct RootView: View {
                 if show {
                     store.music.windows.cover?.prepare(UUID())
                     nowPlayingShown = true
+                    #if MACOS13
+                    hidesToolbar = true
+                    #else
                     Task {
                         try? await Task.sleep(for: .seconds(MacMotion.flight))
                         if nowPlayingShown { hidesToolbar = true }
                     }
+                    #endif
                 } else {
                     hidesToolbar = false
                     MacPages.goesBack = true
@@ -355,7 +358,7 @@ struct RootView: View {
             detailPath = sectionPaths.restore(paths, showing: store.section)
         }
         #endif
-        .onChange(of: store.section) { previous, section in
+        .compatOnChange(of: store.section) { previous, section in
             // Leaving Global Search for another tab ends the search instead of pausing it to carry on later (#10614):
             // what came in stays, and Continue search asks the rest if the viewer wants it. But a search with no tab
             // of its own is hosted as it opens: in More (`openInMore` makes the section `.more`), or over the page
@@ -372,11 +375,11 @@ struct RootView: View {
             if section != .search && !hosting { store.searchModel.leave() }
         }
         // The holiday ended, or Holiday Page moved it out of the tabs, while its tab was open.
-        .onChange(of: Festivals.shared.tab) { _, tab in
+        .compatOnChange(of: Festivals.shared.tab) { _, tab in
             if tab == nil && store.section == .festival { store.section = .home }
         }
         // The same for a tab the website added.
-        .onChange(of: Festivals.shared.activities) {
+        .compatOnChange(of: Festivals.shared.activities) {
             if AppSection.activities.contains(store.section), Festivals.shared.activity(in: store.section) == nil { store.section = .home }
         }
         // A Baidu or Aliyun line waiting for its plugin's sign-in code to be scanned.
@@ -389,7 +392,7 @@ struct RootView: View {
         // A video and a song never play over each other. The song stops rather than pausing, so its strip
         // doesn't stay over the video and every page after it (#289); where it was stays saved, and
         // Music's Continue Playing picks it up.
-        .onChange(of: store.playing) { _, channel in
+        .compatOnChange(of: store.playing) { _, channel in
             if let channel, !store.music.stoppedForMusicVideo(channel) { store.music.stop() }
         }
         .task {
@@ -473,7 +476,7 @@ struct RootView: View {
         trailedTabs
             // Incognito is a switch, not a page: choosing it in the tab bar or the sidebar turns it on or off, and the
             // viewer stays where they were, as with Now Playing on Apple TV.
-            .onChange(of: store.section) { previous, section in
+            .compatOnChange(of: store.section) { previous, section in
                 guard section == .incognito else { return }
                 store.section = previous == .incognito ? .home : previous
                 Incognito.shared.toggle()
@@ -481,7 +484,7 @@ struct RootView: View {
             // A section with no tab and no place in More, switched off in Hide or Show Sections or Apple TV's Sidebar: a
             // button to it (Watch Now's Continue Watching, a search for a title) opened More's list instead (#9493). Its
             // page opens over the one the viewer is on, so Back returns there.
-            .onChange(of: store.section) { previous, section in
+            .compatOnChange(of: store.section) { previous, section in
                 guard previous != section, opensOverPage(section), let under = tabs.contains(previous) ? previous : tabs.first else { return }
                 store.section = under
                 sectionPaths.path(for: under).opener(Route { AnyView(SectionPage(section: section).tvDefaultControls()) })
@@ -490,14 +493,14 @@ struct RootView: View {
             .musicSidebarHeader()
             // Now Playing is not a page: choosing it opens the full-screen player over the section
             // the viewer was in. The sidebar selects on a click, not on focus, so passing it opens nothing.
-            .onChange(of: store.section) { previous, section in
+            .compatOnChange(of: store.section) { previous, section in
                 guard section == .nowPlaying else { return }
                 store.section = previous == .nowPlaying ? .music : previous
                 store.music.presentsPlayer = true
             }
             // tvOS 17 and 18: a section in More opens there, whether a button or a newly shown section moved it in.
-            .onChange(of: store.section) { _, section in openInMore(section) }
-            .onChange(of: tvMore) { _, more in
+            .compatOnChange(of: store.section) { _, section in openInMore(section) }
+            .compatOnChange(of: tvMore) { _, more in
                 if more.isEmpty && store.section == .more { store.section = moreStack.path.isEmpty ? .home : moreSection }
                 else { openInMore(store.section) }
             }
@@ -525,7 +528,7 @@ struct RootView: View {
                     TabBadgeSymbol(name: "gift.fill", section: store.section)
                 }
             }
-            .onChange(of: TabSizeClasses(horizontal: sizeClass, vertical: verticalSizeClass), initial: true) { previous, now in
+            .compatOnChange(of: TabSizeClasses(horizontal: sizeClass, vertical: verticalSizeClass), initial: true) { previous, now in
                 followsSizeClasses(now)
                 // Unfolding iPhone Duo moves the app to the inner display; UIKit can keep the outer screen's
                 // orientation there until a relaunch, with or without a player open. Ask it to re-evaluate (#3094).
@@ -537,7 +540,7 @@ struct RootView: View {
             .environment(\.coverZoomSpace, covers)
             .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom, store: store)
             // `initial`: the launch page (#1673) can be a section under More before any change happens.
-            .onChange(of: store.section, initial: true) { previous, section in
+            .compatOnChange(of: store.section, initial: true) { previous, section in
                 // Any other tab or section: More's Back has no other tab to return to.
                 if section != .more { moreReturnsTo = nil }
                 guard phoneTabs, section != .incognito, inMore.contains(section) else { return }
@@ -555,10 +558,10 @@ struct RootView: View {
                 }
             }
             // Closing iPhone Duo narrows the side bar back to four: a section that just left it opens inside More.
-            .onChange(of: barSlots) { _, _ in
+            .compatOnChange(of: barSlots) { _, _ in
                 if phoneTabs && inMore.contains(store.section) { openInMore(store.section) }
             }
-            .onChange(of: phoneTabs) { _, phone in
+            .compatOnChange(of: phoneTabs) { _, phone in
                 if !phone && store.section == .more { store.section = moreStack.path.isEmpty ? .settings : moreSection }
                 else if phone && inMore.contains(store.section) { openInMore(store.section) }
             }
@@ -707,7 +710,7 @@ struct RootView: View {
                 guard ipadPlacement != .remember || topBar else { return }
                 DispatchQueue.main.async { AdaptableTabPlacement.apply(topBar: topBar) }
             }
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase != .active, let topBar = AdaptableTabPlacement.showsTopBar() { startsInTopBar = topBar }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
@@ -742,7 +745,7 @@ struct RootView: View {
 
     @ViewBuilder private func tabPage(_ item: AppSection) -> some View {
         if item == .more {
-            @Bindable var moreStack = moreStack
+            @ObservedObject var moreStack = moreStack
             NavigationStack(path: Binding(get: { moreStack.path }, set: { path in
                 #if os(iOS)
                 // Back from a search hosted in More returns to the tab it came from (#6852). Change the section in
@@ -780,7 +783,7 @@ struct RootView: View {
                 // Back on More with a page still up there, which a detail page over it may keep from appearing.
                 if store.section == .more, !moreStack.path.isEmpty { store.noteOpenedPage(moreSection) }
             }
-            .onChange(of: moreStack.path.count) { before, after in
+            .compatOnChange(of: moreStack.path.count) { before, after in
                 if after == 0 { ScreenTrail.inMore(nil) }
                 if moreSection == .settings || moreSection == .home {
                     noteSettingsReturn("moreStack \(before)->\(after)")
@@ -1000,6 +1003,7 @@ struct RootView: View {
 
 /// A section's own page, as its tab shows it, More pushes it, or a heading on another page opens it (`SectionOpener`).
 struct SectionPage: View {
+    @EnvironmentObject private var store: Store
     let section: AppSection
     var body: some View {
         #if os(macOS)
@@ -1054,7 +1058,7 @@ extension EnvironmentValues {
 /// selected. One the phone keeps in More is pushed onto the page's own stack, so Back returns to the page: selecting it
 /// moved the app to the More tab with the section on top, and Back from there landed on More's list (#700).
 @MainActor struct SectionOpener: DynamicProperty {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.sectionsInMore) private var inMore
     func callAsFunction(_ section: AppSection) {
@@ -1192,7 +1196,7 @@ struct PlayerSlot: Identifiable {
 #endif
 
 private struct PlayerPresentation: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var playing: Channel?
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -1214,7 +1218,7 @@ private struct PlayerPresentation: ViewModifier {
         }) {
             // Handed in: the iPad app on a Mac presents a full-screen cover without the presenter's environment
             // objects, and every video stopped the app there ("No Observable object of type Store found").
-            PlaybackView(channel: $0.channel).environment(store)
+            PlaybackView(channel: $0.channel).environmentObject(store)
             #if os(iOS)
             // The standalone cover sits outside the main tab controller on iOS 17/18 (#3070).
                 .background { HoldTabBarHidden(usesPresentingTabBar: true) }
@@ -1361,9 +1365,8 @@ private struct MacSidebarWidthObserver: NSViewRepresentable {
 
 /// Content-first sidebar: grouped rows, neutral selection, and ⌘1–⌘8 to switch sections.
 private struct MacSidebar: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @State private var settingsCollapsed = false
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
     /// The section on screen was chosen again: setting the same section changes nothing, so the pushed pages stayed.
     /// False when its first page was already there.
     let reselect: () -> Bool
@@ -1664,14 +1667,14 @@ private struct SidebarIcon: View {
         // The row's hover fade must not cross-fade the still and the frames.
         .transaction { $0.animation = nil }
         .accessibilityHidden(true)
-        .onChange(of: hovering) { _, on in
+        .compatOnChange(of: hovering) { _, on in
             held = on
             guard on, !reduceMotion, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale)
             else { return }
             // A loop already going carries on; a one-shot motion starts again from the top, as on the website.
             if start == nil || !motion.loops { start = .now }
         }
-        .onChange(of: reduceMotion) { _, on in if on { start = nil } }
+        .compatOnChange(of: reduceMotion) { _, on in if on { start = nil } }
         .task(id: start) {
             guard let start, let name = section.sidebarKubai, let motion = SidebarMotion.named(name, scale: displayScale) else { return }
             // Back to the still when the motion ends: once, or at the end of the round the pointer left in.
@@ -1900,8 +1903,8 @@ extension EnvironmentValues {
 /// A tab's stack. Its path is owned by RootView's `SectionPaths`, not by this view's `@State`: `TabView`
 /// rebuilds its pages when the tab set changes, which dropped the path on the way back from a video.
 private struct RouteStack<Root: View>: View {
-    @Environment(Store.self) private var store
-    @Bindable var stack: RoutePath
+    @EnvironmentObject private var store: Store
+    @ObservedObject var stack: RoutePath
     /// The tab's section, whose pages the assistant opens here (`agentPages`).
     private let section: AppSection
     private let root: Root
@@ -1916,18 +1919,18 @@ private struct RouteStack<Root: View>: View {
             .environment(\.swapRoute, stack.swapper)
             .agentPages(accepts: { [section] in $0 == section }) { stack.path.append($0) }
             // A search for a video shows its results, not a page left pushed on Search's stack (`Store.videoSearches`).
-            .onChange(of: store.videoSearches) { if section == .search { stack.path = NavigationPath() } }
+            .compatOnChange(of: store.videoSearches) { if section == .search { stack.path = NavigationPath() } }
     }
 }
 
 /// A stack's path, and the one `openRoute` that pushes onto it for the stack's whole life.
-@MainActor @Observable final class RoutePath {
+@MainActor final class RoutePath: ObservableObject {
     var path = NavigationPath()
-    @ObservationIgnored private(set) lazy var opener = RouteOpener { [weak self] in self?.path.append($0) }
+    private(set) lazy var opener = RouteOpener { [weak self] in self?.path.append($0) }
     /// Swaps the stack's top page for the one pushed: chains of pages that take each other's place (Bilibili's
     /// related videos, #11408) keep Back one press from where the chain began, instead of once per video watched.
     /// With nothing on the path to take the place of, it pushes as usual.
-    @ObservationIgnored private(set) lazy var swapper = RouteOpener { [weak self] in
+    private(set) lazy var swapper = RouteOpener { [weak self] in
         guard let self else { return }
         if self.path.isEmpty { self.path.append($0) }
         else { self.path.removeLast(); self.path.append($0) }

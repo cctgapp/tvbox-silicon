@@ -110,7 +110,7 @@ struct DiscoverUpcomingCard: View {
 
 /// Filled once asked for. A finger's width to tap, whatever the circle's size.
 private struct DiscoverReminderBell: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let item: TMDBCatalog.Item
     var body: some View {
         let film = item.mediaType == .movie
@@ -121,7 +121,7 @@ private struct DiscoverReminderBell: View {
         } label: {
             Image(systemName: on ? "bell.fill" : "bell")
                 .font(.system(size: 13, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
                 .foregroundStyle(on ? .black : .white)
                 .frame(width: 30, height: 30)
                 .background(Circle().fill(on ? AnyShapeStyle(.white) : AnyShapeStyle(.black.opacity(0.45))))
@@ -130,7 +130,9 @@ private struct DiscoverReminderBell: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        #if !MACOS13
         .sensoryFeedback(.selection, trigger: on)
+        #endif
         .help(title)
         .accessibilityLabel("\(title), \(item.displayName)")
         .accessibilityIdentifier("discover.upcoming.remind.\(item.key)")

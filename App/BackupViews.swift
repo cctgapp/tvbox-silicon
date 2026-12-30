@@ -124,7 +124,7 @@ struct BackupSettingsView: View {
                 if confirmsReset { resetCount = Self.restoreDefaultSettings(); confirmsReset = false } else { confirmsReset = true }
             }
             .focused($resetFocused)
-            .onChange(of: resetFocused) { _, focused in if !focused { confirmsReset = false } }
+            .compatOnChange(of: resetFocused) { _, focused in if !focused { confirmsReset = false } }
             .accessibilityIdentifier("backup.resetSettings")
             #else
             SettingsActionRow(symbol: "arrow.counterclockwise", title: L10n.text("Restore Default Settings"), destructive: true) { confirmsReset = true }

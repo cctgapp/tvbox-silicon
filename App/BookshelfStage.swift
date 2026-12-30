@@ -50,16 +50,18 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
                 }
                 #endif
             }
+            #if !MACOS13
             .coordinateSpace(.named(MangaSpineLayout.space))
+            #endif
         }
         #if os(tvOS)
         .ignoresSafeArea(edges: .horizontal)
         #endif
         .onAppear { shown = style }
-        .onChange(of: style) { _, next in change(to: next) }
+        .compatOnChange(of: style) { _, next in change(to: next) }
         #if !os(tvOS)
         // The book in the hand follows the shelf: removed in its own menu it leaves too, else it stood there with nothing behind its buttons.
-        .onChange(of: volumes) { _, now in
+        .compatOnChange(of: volumes) { _, now in
             guard let held = flight else { return }
             if let entry = now.first(where: { $0.id == held.entry.id }) { if entry != held.entry { flight = BookshelfFlight(entry: entry, from: held.from) } }
             else { withAnimation(ContinuousMotion.settle) { flight = nil }; hand.pull(nil) }
@@ -541,7 +543,12 @@ private struct MangaBookPreview<Items: View>: View {
     }
 
     private func putBack() {
+        #if MACOS13
+        withAnimation(ContinuousMotion.settle) { landed = false }
+        gone()
+        #else
         withAnimation(ContinuousMotion.settle) { landed = false } completion: { gone() }
+        #endif
     }
 }
 
