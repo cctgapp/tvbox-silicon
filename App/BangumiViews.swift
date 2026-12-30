@@ -428,7 +428,7 @@ struct BangumiAccountView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .compatScrollBounceBehavior()
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif

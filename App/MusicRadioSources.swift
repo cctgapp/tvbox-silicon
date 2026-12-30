@@ -12,7 +12,12 @@ struct MusicRadioSourcesSection: View {
     #if os(tvOS)
     @State private var model = RadioAdding()
     #else
+    #if MACOS13
+    // macOS 13：sheet 由頁面主機在 Form 之外呈現，狀態以 Binding 傳入（見 MusicRadioSourcesMac13Page）。
+    @Binding var adding: Bool
+    #else
     @State private var adding = false
+    #endif
     @State private var offered = false
     #endif
 
@@ -76,7 +81,20 @@ struct MusicRadioSourcesSection: View {
     }
 
     #if !os(tvOS)
-    private func addSheet(_ content: some View) -> some View {
+    @ViewBuilder private func addSheet(_ content: some View) -> some View {
+        #if MACOS13
+        content
+            .task {
+                #if DEBUG
+                let adds = adds || UserDefaults.standard.bool(forKey: "qaMusicSourcesAdd")
+                #endif
+                guard adds, !offered else { return }
+                offered = true
+                // Once the page has slid in: a sheet asked for during the push doesn't come up.
+                try? await Task.sleep(for: .milliseconds(550))
+                if !Task.isCancelled { adding = true }
+            }
+        #else
         content
             .sheet(isPresented: $adding) { RadioAddSheet() }
             .task {
@@ -89,6 +107,7 @@ struct MusicRadioSourcesSection: View {
                 try? await Task.sleep(for: .milliseconds(550))
                 if !Task.isCancelled { adding = true }
             }
+        #endif
     }
 
     private func row(_ playlist: RadioPlaylist) -> some View {
@@ -146,12 +165,12 @@ struct MusicRadioSourcesSection: View {
 }
 
 /// Adds what was typed and says how it went, for the sheet and Apple TV's page.
-@MainActor @Observable private final class RadioAdding {
+@MainActor private final class RadioAdding: ObservableObject {
     var name = ""
     var address = ""
     private(set) var busy = false
     private(set) var failure: String?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
     var ready: Bool { !busy && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     static var note: String { L10n.text("Paste one station's stream, or a playlist (M3U or TXT) of many. A playlist's stations are refreshed every day.") }
 
@@ -172,6 +191,22 @@ struct MusicRadioSourcesSection: View {
 }
 
 #if !os(tvOS)
+#if MACOS13
+/// macOS 13：sheet 由頁面主機在 Form 之外主持（見 MusicLXSourcesMac13Page）。
+struct MusicRadioSourcesMac13Page: View {
+    var adds = false
+    @State private var adding = false
+    private let kind = MusicSourceKind.radio
+
+    var body: some View {
+        SettingsPage(title: kind.title, symbol: kind.symbol, subtitle: kind.subtitle, glassCards: true) {
+            MusicRadioSourcesSection(adds: adds, adding: $adding)
+        }
+        .sheet(isPresented: $adding) { RadioAddSheet() }
+    }
+}
+#endif
+
 private struct RadioAddSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model = RadioAdding()

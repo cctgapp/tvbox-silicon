@@ -3,7 +3,7 @@ import TVCore
 
 /// The reading state: loaded chapters (vertical mode reads on from one into the next), where the viewer is,
 /// prefetching ahead, and the saved progress.
-@MainActor @Observable final class MangaReaderModel {
+@MainActor final class MangaReaderModel: ObservableObject {
     struct Chapter: Identifiable {
         let index: Int
         let pages: [String]
@@ -57,29 +57,29 @@ import TVCore
     /// The pages' own shapes, before trimming: what pairing and splitting spreads go by.
     var shapes: [String: CGFloat] = [:]
     /// The width the paged reader decodes pages for, in pixels; its next pages are decoded ahead at it.
-    @ObservationIgnored var pagedWidth: CGFloat = 0
+    var pagedWidth: CGFloat = 0
     /// The width the scrolled readers decode for.
-    @ObservationIgnored var stripWidth: CGFloat = 0
+    var stripWidth: CGFloat = 0
     /// Two facing pages show at a time.
-    @ObservationIgnored var showsTwo = false
+    var showsTwo = false
     /// The paged reader shows spreads as two halves now (a portrait view, and the setting on): the halves are decoded ahead.
-    @ObservationIgnored var pagedSplit = false
+    var pagedSplit = false
     /// The target was the chapter's last page, reached going back: a split last page opens on its second half.
-    @ObservationIgnored var targetFromEnd = false
+    var targetFromEnd = false
     /// Pages decoded for the paged reader, the latest last: a page turned to shows at once rather than its placeholder
     /// for a moment, which flashed on every turn (#1280). A few pages, and at most `decodedBytes`.
     typealias DecodedPage = (key: String, chapter: Int, page: Int, image: CGImage, stage: MangaEnhancementQueue.Stage)
-    @ObservationIgnored private var decoded: [DecodedPage] = []
+    private var decoded: [DecodedPage] = []
     private static let decodedBytes = 160 << 20, decodedCount = 10
     /// Prefetch tasks by the page and decode they are for: turning keeps the ones still around and cancels
     /// the rest, so pages left behind don't keep downloading and decoding ahead of the ones now around.
-    @ObservationIgnored private var prefetchTasks: [String: Task<Void, Never>] = [:]
+    private var prefetchTasks: [String: Task<Void, Never>] = [:]
     /// Keys of those tasks that have finished, so one whose page was evicted since can be run again
     /// rather than kept for a decode that is no longer there.
-    @ObservationIgnored private var prefetchDone: Set<String> = []
+    private var prefetchDone: Set<String> = []
     /// Pages already rerun from a given page on screen, so a byte cap that cannot hold both
     /// neighbours cannot set them evicting and rerunning each other.
-    @ObservationIgnored private var prefetchRerun: Set<String> = []
+    private var prefetchRerun: Set<String> = []
     private var saved = Date.distantPast
     private var released = Date.distantPast
 
@@ -614,9 +614,9 @@ struct MangaReaderView: View {
     @State private var opened = false
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #elseif os(iOS)
-    @Environment(Store.self) private var musicStore: Store?
+    @EnvironmentObject private var musicStore: Store?
     #endif
     private let start: MangaReading
 
@@ -715,7 +715,7 @@ struct MangaReaderView: View {
         .navigationBarBackButtonHidden()
         .onAppear { store.hidesSidebar = true }
         .onDisappear { store.hidesSidebar = false; store.readerChromeVisible = true }
-        .onChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
+        .compatOnChange(of: chrome, initial: true) { _, shown in store.readerChromeVisible = shown }
         .modifier(ReaderBarsAtPointer(shown: $chrome))
         #endif
         #if os(tvOS)
@@ -840,8 +840,8 @@ struct TVReaderBarTimer: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { _ in if shown { quick = false; moves += 1 } }
-            .onChange(of: soon) { quick = true; moves += 1 }
-            .onChange(of: shown) { quick = false }
+            .compatOnChange(of: soon) { quick = true; moves += 1 }
+            .compatOnChange(of: shown) { quick = false }
             .task(id: "\(shown)-\(moves)") {
                 guard shown, !UIAccessibility.isVoiceOverRunning else { return }
                 #if DEBUG
@@ -1054,9 +1054,9 @@ struct MangaVerticalReader: View {
                 #if os(tvOS)
                 // The column takes the remote as one: a page is taller than the screen, so moving from page to page never
                 // scrolled it.
-                .focusable(!chromeShown).focused($focused).focusEffectDisabled()
+                .focusable(!chromeShown).focused($focused).compatFocusEffectDisabled()
                 .onAppear { focused = !chromeShown }
-                .onChange(of: chromeShown) { _, shown in if !shown { focused = true } }
+                .compatOnChange(of: chromeShown) { _, shown in if !shown { focused = true } }
                 .onMoveCommand { direction in
                     switch direction {
                     case .down: remote.move(1)
@@ -1067,9 +1067,15 @@ struct MangaVerticalReader: View {
                 .onTapGesture { toggleChrome?() }
                 #endif
                 #if os(macOS)
+                #if !MACOS13
+                #if !MACOS13
+                #if !MACOS13
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { value in pinch = value.magnification }
                     .onEnded { value in zoom = min(4, max(1, zoom * value.magnification)); pinch = 1 })
+                #endif
+                #endif
+                #endif
                 .onTapGesture(count: 2) { withAnimation(.smooth) { zoom = zoom > 1 ? 1 : MangaStore.shared.doubleTapZoom(builtIn: 2) } }
                 .onTapGesture(coordinateSpace: .global) { tapped($0, in: proxy) }
                 #endif
@@ -1140,7 +1146,7 @@ struct MangaVerticalReader: View {
                 .background { MangaRemoteScroll.Finder(scroll: remote) }
                 #endif
             }
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 // A target a tap didn't ask for (the slider, a chapter jump) spends the tap's.
                 turns.jumped(to: target)
@@ -1324,9 +1330,11 @@ struct MangaHorizontalReader: View {
             }
             #elseif os(macOS)
             row(proxy.size, zoom: zoom * pinch)
+                #if !MACOS13
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { value in pinch = value.magnification }
                     .onEnded { value in zoom = min(4, max(1, zoom * value.magnification)); pinch = 1 })
+                #endif
                 .onTapGesture(count: 2) { withAnimation(.smooth) { zoom = zoom > 1 ? 1 : store.doubleTapZoom(builtIn: 2) } }
                 .onTapGesture(coordinateSpace: .global) { tapped($0, in: proxy) }
             #else
@@ -1388,7 +1396,7 @@ struct MangaHorizontalReader: View {
                     }
                 }
             }
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 turns.jumped(to: target)
                 reader.scrollTo(target, anchor: .leading)
@@ -1598,16 +1606,16 @@ struct MangaPagedReader: View {
                 }
                 #if os(macOS)
                 .overlay { tapZones(proxy.size, screens) }
-                .focusable().focusEffectDisabled()
-                .onKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens); return .handled }
-                .onKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens); return .handled }
-                .onKeyPress(.space) { turn(1, screens); return .handled }
+                .focusable().compatFocusEffectDisabled()
+                .compatOnKeyPress(.leftArrow) { turn(rtl ? 1 : -1, screens) }
+                .compatOnKeyPress(.rightArrow) { turn(rtl ? -1 : 1, screens) }
+                .compatOnKeyPress(.space) { turn(1, screens) }
                 #else
                 // Only while the controls are hidden: with them up the remote moves among their buttons, as in the novel
                 // reader. The page kept focus before, so every press turned a page and the buttons could never be reached.
                 .focusable(!chromeShown).focused($focused)
                 .onAppear { focused = !chromeShown }
-                .onChange(of: chromeShown) { _, shown in if !shown { focused = true } }
+                .compatOnChange(of: chromeShown) { _, shown in if !shown { focused = true } }
                 .onMoveCommand { direction in
                     // Left is the previous page and Right the next in every reading mode, as on any TV list: pages fade
                     // here rather than slide, and a remote's Left going forward in right-to-left comics read as backwards.
@@ -1625,9 +1633,9 @@ struct MangaPagedReader: View {
                 #endif
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width; model.coloring.ahead() }
-            .onChange(of: split, initial: true) { _, split in model.pagedSplit = split }
-            .onChange(of: twoUp, initial: true) { _, twoUp in model.showsTwo = twoUp }
+            .compatOnChange(of: pixelWidth, initial: true) { _, width in model.pagedWidth = width; model.coloring.ahead() }
+            .compatOnChange(of: split, initial: true) { _, split in model.pagedSplit = split }
+            .compatOnChange(of: twoUp, initial: true) { _, twoUp in model.showsTwo = twoUp }
             .task(id: "\(model.autoAdvance)-\(store.autoAdvancePagesPerMinute)-\(model.position.chapter)-\(screens.count)") {
                 guard model.autoAdvance else { return }
                 while !Task.isCancelled, model.autoAdvance {
@@ -1659,7 +1667,7 @@ struct MangaPagedReader: View {
                 }
             }
             #endif
-            .onChange(of: model.target) { _, target in
+            .compatOnChange(of: model.target) { _, target in
                 guard let target else { return }
                 // Back from the next chapter, a split last page opens on its second half.
                 piece = model.targetFromEnd ? start(MangaPiece(target.page), screens, last: true) : MangaPiece(target.page)
@@ -1668,7 +1676,7 @@ struct MangaPagedReader: View {
             }
         }
         .ignoresSafeArea()
-        .onChange(of: piece) { _, value in
+        .compatOnChange(of: piece) { _, value in
             // Both halves of a split page are that page, and the half is kept with it: reopening a
             // split spread used to land back on its first half.
             if value.page < count { model.seen(.init(chapter: model.position.chapter, page: value.page, part: value.part)) }
@@ -2082,7 +2090,7 @@ private struct MangaReaderChrome: View {
         #if os(tvOS)
         // Hidden controls take no focus, so a press while reading turns the page; shown, they start at Play.
         .disabled(!visible)
-        .onChange(of: visible, initial: true) { _, shown in
+        .compatOnChange(of: visible, initial: true) { _, shown in
             asking?.cancel()
             guard shown else { return }
             // Asked until it takes: the page under the bar gives focus up in its own time, and one early ask was lost,
@@ -2332,7 +2340,7 @@ struct ReadingSpeedPanel: View {
         .padding(.horizontal, 18).padding(.vertical, 16)
         .frame(width: 300)
         .animation(.snappy(duration: 0.2), value: pagesPerMinute)
-        .presentationCompactAdaptation(.popover)
+        .compatPresentationCompactAdaptationPopover()
     }
 }
 #endif
@@ -2457,7 +2465,7 @@ private struct MangaPageAdjustments: View {
         }
         #if os(iOS)
         .presentationDetents([.medium, .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
         #else
         .frame(minWidth: 380, minHeight: 380)
         #endif
@@ -2571,7 +2579,7 @@ struct ReaderBarsAtPointer: ViewModifier {
                     withAnimation(.smooth(duration: 0.2)) { shown = true }
                 }
             }
-            .onChange(of: shown) { _, shown in if !shown { byPointer = false } }
+            .compatOnChange(of: shown) { _, shown in if !shown { byPointer = false } }
             .task(id: [atEdge, inUse]) {
                 guard !atEdge, !inUse, byPointer else { return }
                 // A menu, a popover or a sheet opened from the controls would close with them.

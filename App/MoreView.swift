@@ -318,9 +318,9 @@ enum MoreLayout: String, CaseIterable, Identifiable {
 }
 
 struct MoreView: View {
-    @Environment(Store.self) private var store
-    @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var updates: Updates
+    @EnvironmentObject private var announcements: Announcements
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     /// Tiles or one list of rows (#2849); remembered.
     @AppStorage(Self.layoutKey) private var layout = MoreLayout.tiles
@@ -542,7 +542,7 @@ struct MoreView: View {
 #if os(iOS)
 /// Long-press menu on More tiles and rows: open the tab bar editor or hide the section directly (#4707, #4884).
 private struct MoreSectionContextMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     let section: AppSection
 
@@ -679,7 +679,7 @@ struct EditTabBarRow: View {
 
 /// The tab bar editor as a page: from Settings' Edit Tab Bar, and from More's menu (#7877).
 struct TabBarEditorPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -747,7 +747,7 @@ struct TabBarEditorPage: View {
 /// one into More leaves the bar shorter, down to one section besides More.
 /// For the iPad's sidebar there is no More section: every section is listed in one SwiftUI list.
 private struct TabBarEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var tabs: PhoneTabs
     @State private var done = false
@@ -1074,7 +1074,7 @@ private struct TabLongPressSheet: View {
 /// (#10363). One the app itself keeps out (automaticHiddenSections) is not offered.
 private struct TabLongPressPicker: View {
     let section: AppSection
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(TabLongPressActions.key) private var storedActions = ""
 
     var body: some View {
@@ -1125,7 +1125,7 @@ private struct TabLongPressPicker: View {
     }
 }
 
-@MainActor @Observable private final class TabBarPreviewModel {
+@MainActor private final class TabBarPreviewModel: ObservableObject {
     var bar: [AppSection]
     init(bar: [AppSection]) { self.bar = bar }
 }

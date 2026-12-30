@@ -15,7 +15,7 @@ extension NovelSourceCheck {
 /// that failed or didn't answer in time. Turning them off is the viewer's choice; none is deleted, since a source may
 /// come back.
 struct NovelSourceCheckView: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var check = NovelSourceCheck.shared
     @State private var confirmsTurningOff = false
 

@@ -203,7 +203,7 @@ struct TraktAccountView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .compatScrollBounceBehavior()
         }
         .screenBackdrop()
         .navigationTitle(tokens == nil ? "" : L10n.text("Trakt"))

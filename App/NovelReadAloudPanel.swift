@@ -188,7 +188,9 @@ extension NovelReadAloudPanel {
         let next = NovelReadAloudSpeed.stepped(reading.rate, by: steps)
         return Button { reading.rate = next } label: { Image(systemName: symbol) }
             .buttonStyle(NovelRoundButtonStyle(size: 32))
+            #if !MACOS13
             .buttonRepeatBehavior(.enabled)
+            #endif
             .disabled(abs(next - reading.rate) < 0.001)
             .accessibilityLabel(label)
     }

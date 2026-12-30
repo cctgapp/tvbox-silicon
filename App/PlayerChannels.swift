@@ -110,7 +110,7 @@ struct PlayerChannelsSheet: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-            if let guide = store.guide(for: playing) { content.environmentObject(guide) } else { content }
+            content.environment(\.liveGuide, store.guide(for: playing))
         }
         .environment(\.colorScheme, .dark)
     }
@@ -168,7 +168,7 @@ struct PlayerChannelsSheet: View {
                         ForEach(shelves) { shelf in shelfButton(shelf, selected: loadingSource == nil && shownList == Self.id(of: shelf)) }
                         if !lists.isEmpty {
                             SourceStrip(items: lists, selection: loadingSource ?? shownList) { id in browse(id) }
-                                .contentMargins(.trailing, 16, for: .scrollContent)
+                                .compatContentMargins(.trailing, 16, for: .scrollContent)
                                 .padding(.trailing, -16)
                         }
                     }

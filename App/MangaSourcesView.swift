@@ -37,7 +37,7 @@ private struct MangaPageRowsGroup: View {
 
 /// Installed comic sources, the source lists they come from, and adding one by its address.
 struct MangaSourcesView: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @State private var address = ""
     @State private var komgaName = ""
     @State private var komgaAddress = ""
@@ -472,7 +472,7 @@ struct MangaRepositoryView: View {
     @State private var removing: String?
     @FocusState private var focusedEntry: String?
     #endif
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [MangaRepositoryEntry]?
     @State private var failure: String?
@@ -797,7 +797,7 @@ struct MangaRepositoryView: View {
 /// One source: its settings, its account, and removing it.
 struct MangaSourceSettingsView: View {
     let key: String
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @State private var info: MangaSourceInfo?
     @State private var failure: String?
     @State private var signedIn = false

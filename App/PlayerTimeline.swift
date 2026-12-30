@@ -18,6 +18,7 @@ import UIKit
     func stop() { generation += 1 }
 
     private func track(_ current: Int, _ read: @escaping @MainActor () -> Void, _ changed: @escaping @MainActor () -> Void) {
+        #if !MACOS13
         withObservationTracking { read() } onChange: {
             Task { @MainActor [weak self] in
                 guard let self, self.generation == current else { return }
@@ -25,6 +26,7 @@ import UIKit
                 changed()
             }
         }
+        #endif
     }
 }
 

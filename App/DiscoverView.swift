@@ -351,7 +351,7 @@ struct DiscoverView: View {
     @State private var model = DiscoverModel.shared
     @State private var seriesCalendars = DiscoverSeriesCalendars.shared
     @StoredSetting(TMDBCalendar.Region.preferenceKey, store: Profiles.shared.currentDefaults) private var seriesRegion = TMDBCalendar.Region.all
-    @State private var heroState = DiscoverHeroState()
+    @StateObject private var heroState = DiscoverHeroState()
     @State private var onScreen = false
     /// Following Calendar or Favorite Movies got its first title from a bell on this page (#9110): the shelf waits until
     /// another section is opened, as coming in above it would push the bell away from under the finger.
@@ -543,7 +543,7 @@ struct DiscoverView: View {
         }
         .modifier(DiscoverHeroTheme(state: heroState, hero: heroShown && usesPosterTint, systemScheme: systemScheme))
         .navigationTitle("")
-        .onChange(of: seriesRegion) { _, region in
+        .compatOnChange(of: seriesRegion) { _, region in
             Task { await seriesCalendars.load(region) }
         }
         #if !os(macOS)
@@ -634,8 +634,8 @@ struct DiscoverView: View {
             // Not for a page opened from here: coming back finds the place it was left at.
             if store.section != .discover { held = [] }
         }
-        .onChange(of: store.followedTitles.titles.isEmpty) { _, empty in if !empty, onScreen { held.insert(.favorites) } }
-        .onChange(of: store.followedShows.shows.isEmpty) { _, empty in if !empty, onScreen { held.insert(.following) } }
+        .compatOnChange(of: store.followedTitles.titles.isEmpty) { _, empty in if !empty, onScreen { held.insert(.favorites) } }
+        .compatOnChange(of: store.followedShows.shows.isEmpty) { _, empty in if !empty, onScreen { held.insert(.following) } }
         #if DEBUG && !os(macOS)
         .onAppear { QAFramePacing.startIfAsked() }
         #endif
@@ -1290,28 +1290,28 @@ struct DiscoverView: View {
 /// Interaction state is read only by the hero and its background. A scroll offset or page
 /// change must not re-evaluate all of the poster rails and their navigation destinations.
 @MainActor private final class DiscoverHeroState: ObservableObject {
-    var id: String? {
+    @Published var id: String? {
         didSet {
             // A jump past the covers at hand (a page dot): the last title's stays until the new one is painted.
             guard id != oldValue, paints[id ?? firstKey ?? ""] == nil else { return }
             if let last = paints[oldValue ?? firstKey ?? ""] { standIn = last }
         }
     }
-    var scrollY: CGFloat = 0
-    var details: [String: TMDBMatch.Details] = [:]
+    @Published var scrollY: CGFloat = 0
+    @Published var details: [String: TMDBMatch.Details] = [:]
     /// Hero trailer audio mute state (#6914): muted by default until the viewer unmutes.
-    var trailerMuted = true
-    var trailerPlaying = false
+    @Published var trailerMuted = true
+    @Published var trailerPlaying = false
     /// The covers of the title on show and its neighbours (`near`); the others' files wait on disk.
-    private(set) var paints: [String: DiscoverPaint] = [:]
-    private var standIn: DiscoverPaint?
-    var firstKey: String?
+    @Published private(set) var paints: [String: DiscoverPaint] = [:]
+    @Published private var standIn: DiscoverPaint?
+    @Published var firstKey: String?
     /// What the covers at hand were loaded for: another list, a refresh or another shape loads them all again.
-    var loadedFor: AnyHashable?
+    @Published var loadedFor: AnyHashable?
     /// Titles whose details and file were asked for since.
-    var fetched: Set<String> = []
+    @Published var fetched: Set<String> = []
     /// Titles whose cover was painted since.
-    var painted: Set<String> = []
+    @Published var painted: Set<String> = []
 
     /// How many titles to each side keep a painted cover. The Mac moves one at a time; a swipe or the remote can run
     /// through a few before the next covers are in.
@@ -1343,13 +1343,13 @@ struct DiscoverView: View {
         paints = kept
     }
     /// The hero is wider than tall, as its background last loaded the covers.
-    var wide = false
-    var pageProgress: CGFloat = 0
-    var dragging = false
+    @Published var wide = false
+    @Published var pageProgress: CGFloat = 0
+    @Published var dragging = false
     var paint: DiscoverPaint? { paints[id ?? firstKey ?? ""] ?? standIn ?? paints[firstKey ?? ""] }
     var trailer: TMDBMatch.Trailer? { details[id ?? firstKey ?? ""]?.trailer }
     /// Titles whose cover could not be loaded.
-    var failed: Set<String> = []
+    @Published var failed: Set<String> = []
     var coverFailed: Bool {
         let keys = [id, firstKey].compactMap { $0 }
         return paint == nil && !keys.isEmpty && keys.allSatisfy(failed.contains)
@@ -1357,7 +1357,7 @@ struct DiscoverView: View {
 }
 
 private struct DiscoverHeroTheme: ViewModifier {
-    let state: DiscoverHeroState
+    @ObservedObject var state: DiscoverHeroState
     /// Off: Featured Titles is hidden, so there is no dark poster behind the shelves.
     let hero: Bool
     let systemScheme: ColorScheme
@@ -1388,7 +1388,7 @@ private struct DiscoverHeroBackground: View {
 
     /// Whether the hero plays its trailer by itself (#6905).
     @StoredSetting("discover.autoplayTrailers") private var autoplaysTrailers = true
-    let state: DiscoverHeroState
+    @ObservedObject var state: DiscoverHeroState
     let items: [TMDBCatalog.Item]
     let refresh: Int
     let width: CGFloat
@@ -1509,7 +1509,7 @@ extension DiscoverHeroBackground {
 
 private struct DiscoverHeroCarousel: View {
     let items: [TMDBCatalog.Item]
-    let state: DiscoverHeroState
+    @ObservedObject var state: DiscoverHeroState
     let width: CGFloat
     let height: CGFloat
     let leads: Bool

@@ -411,15 +411,15 @@ private struct GlassPlate: UIViewRepresentable {
 
 /// Light or dark for the floating tab bar and the mini player: some pages paint themselves (`barsColorScheme`), whatever
 /// the setting. SwiftUI's own `toolbarColorScheme` turns only the chosen tab's ink before iOS 26, not the bar.
-@MainActor @Observable final class FloatingBarLook {
+@MainActor final class FloatingBarLook: ObservableObject {
     static let shared = FloatingBarLook()
     fileprivate(set) var dark: Bool?
     /// What the page on screen paints itself in; nil for one that follows the app.
     private(set) var page: ColorScheme?
-    @ObservationIgnored fileprivate weak var bar: UITabBar? { didSet { if bar !== oldValue { turn() } } }
-    @ObservationIgnored fileprivate weak var tabs: UITabBarController?
+    fileprivate weak var bar: UITabBar? { didSet { if bar !== oldValue { turn() } } }
+    fileprivate weak var tabs: UITabBarController?
     /// The pages on screen that have a say, the latest to appear last. A page under another, or in another tab, has left the window.
-    @ObservationIgnored private var pages: [Weak] = []
+    private var pages: [Weak] = []
     private struct Weak { weak var page: FloatingBarInk.Marker? }
 
     fileprivate func came(_ page: FloatingBarInk.Marker) {

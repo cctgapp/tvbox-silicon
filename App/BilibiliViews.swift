@@ -417,7 +417,7 @@ struct BilibiliActionBar: View {
         .sheet(isPresented: $showsComments) { comments
             .presentationDetents([.medium, .large])
 #if !MACOS13
-            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
 #endif
         }
         #endif
@@ -1419,7 +1419,7 @@ struct BilibiliPhoneVideoPage<Parts: View, Status: View>: View {
             if let state = actions.state {
                 BilibiliCommentsView(aid: state.aid, total: state.replies, hot: $hotComments)
                     .presentationDetents([.medium, .large])
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
             }
         }
         // Signed out, Like, Coin and Favorite open the account's sign-in, then the counts load again.

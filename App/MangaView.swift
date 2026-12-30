@@ -38,7 +38,7 @@ enum MangaSection: String, CaseIterable, Identifiable {
 
 /// The Manga section: the viewer's own comics on a bookshelf, the chosen source's comics, and what was read lately.
 struct MangaView: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @Environment(\.openRoute) private var openRoute
     @StoredSetting(MangaSection.key) private var chosen = MangaSection.library
     @StoredSetting(MangaPageRows.historyKey) private var showsHistory = true
@@ -255,7 +255,7 @@ private struct MangaHistoryPage: View {
     #if !os(tvOS)
     let picks: ReadingPicks
     #endif
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     private var shown: [MangaLibrary.Progress] {
         #if os(tvOS)
         store.history
@@ -343,7 +343,7 @@ private struct MangaWelcome: View {
 /// Apple TV's Switch Source: every installed comic source as a row, the one being browsed ticked; picking one goes
 /// back to the page with it. Comic Sources, to add or manage them, is under the list.
 private struct MangaSourcePickerTV: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: String?
     var body: some View {
@@ -381,7 +381,7 @@ struct MangaSourceBrowse: View {
     @StoredSetting(MangaFeaturedStyle.key) private var featuredStyle = MangaFeaturedStyle.hero
     /// The comics at the top: the first of the page shown, kept while another of the source's pages loads.
     @State private var featured: [MangaComic] = []
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @State private var loadedInfo: MangaSourceInfo?
     @State private var firstPage: MangaPage?
@@ -454,10 +454,10 @@ struct MangaSourceBrowse: View {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
             }
         }
-        .onChange(of: found, initial: true) { _, found in
+        .compatOnChange(of: found, initial: true) { _, found in
             if found.count > 2, found != featured { withAnimation(ContinuousMotion.settle) { featured = found } }
         }
-        .onChange(of: page) {
+        .compatOnChange(of: page) {
             shownShelves = nil
             shelfPrepareTask?.cancel()
         }
@@ -956,7 +956,7 @@ struct MangaCategoryComicsView: View {
 
 struct MangaRankingView: View {
     let source: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var info: MangaSourceInfo?
     @State private var failure: String?
     // Optional, not "": a ranking whose first choice's value is the empty string is a real choice,
@@ -1068,7 +1068,7 @@ private struct MangaSearchMissesView: View {
 /// hits from different sources stay distinguishable; the sources are asked independently, so a slow or failing one
 /// never holds back the others.
 struct MangaSearchView: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @AppStorage("mangaSearchHistory", store: Profiles.shared.currentDefaults) private var historyData = Data()
     @State private var query = ""
     @State private var submitted = ""
@@ -1202,7 +1202,7 @@ struct MangaSearchView: View {
         .onSearchSubmit { submit(force: true) }
         // Clearing the field usually never submits, so watch the text itself: a trimmed-empty query
         // cancels the search and clears the page at once, not whenever a submit happens to follow.
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clearSearch() }
         }
         #if os(tvOS)
@@ -1496,7 +1496,7 @@ struct MangaSourceSearchView: View {
         }
         // Clearing the field usually never submits: a trimmed-empty query drops the results (and with
         // them their load) at once, instead of leaving the old word's page under an empty field.
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { submitted = "" }
         }
         #if os(tvOS)
@@ -1629,7 +1629,7 @@ struct MangaFlow: SwiftUI.Layout {
 /// Settings), as the Novels page's capsule does (#9914).
 private struct MangaSourceSwitch: View {
     let name: String
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @State private var choosing = false
     private static func color(_ key: String) -> Color { Color(hue: MangaBookshelf.build(key, salt: 5), saturation: 0.55, brightness: 0.68) }
     var body: some View {

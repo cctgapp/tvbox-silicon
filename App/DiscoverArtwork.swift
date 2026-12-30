@@ -350,8 +350,8 @@ struct DiscoverBackdrop: View {
         }
         .discoverFullBleed()
         .accessibilityHidden(true)
-        .onChange(of: trailer?.key) { _, _ in videoReady = false; trailerReadyChanged(false) }
-        .onChange(of: playsTrailer) { _, plays in if !plays { videoReady = false; trailerReadyChanged(false) } }
+        .compatOnChange(of: trailer?.key) { _, _ in videoReady = false; trailerReadyChanged(false) }
+        .compatOnChange(of: playsTrailer) { _, plays in if !plays { videoReady = false; trailerReadyChanged(false) } }
         #endif
     }
 

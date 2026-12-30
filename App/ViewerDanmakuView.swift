@@ -4,27 +4,27 @@ import TVCore
 /// The comments Yingxia's viewers sent to the video playing, and sending one (`ViewerDanmaku`). They join whatever other
 /// danmaku the video has. Nothing of them shows until the server says it is open. A comment also goes to Bilibili when the
 /// danmaku on screen are from there (`BilibiliDanmakuTarget`).
-@MainActor @Observable final class ViewerDanmakuModel {
+@MainActor final class ViewerDanmakuModel: ObservableObject {
     /// The server takes comments for this video.
     private(set) var available = false
     private(set) var rendered: [Danmaku] = []
     private(set) var revision = 0
     private(set) var sending = false
-    @ObservationIgnored private var comments: [ViewerDanmaku.Comment] = []
-    @ObservationIgnored private var mine: Set<String> = []
-    @ObservationIgnored private var context: PlaybackHistoryContext?
-    @ObservationIgnored private var matchKey: String?
-    @ObservationIgnored private var video: ViewerDanmaku.Video?
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var asked = false
-    @ObservationIgnored private var generation = 0
+    private var comments: [ViewerDanmaku.Comment] = []
+    private var mine: Set<String> = []
+    private var context: PlaybackHistoryContext?
+    private var matchKey: String?
+    private var video: ViewerDanmaku.Video?
+    private var task: Task<Void, Never>?
+    private var asked = false
+    private var generation = 0
     /// Who comments to Bilibili are sent as, "" for a name not known; nil when signed out there.
     private(set) var bilibiliSender: String?
     private var bilibili: (@MainActor () -> BilibiliDanmakuTarget?)?
     /// Sent to Bilibili alone, for this playing: what is read from it was loaded before.
-    @ObservationIgnored private var own: [Danmaku] = []
+    private var own: [Danmaku] = []
     /// Taken by Yingxia and not by Bilibili: sent again, it goes only there.
-    @ObservationIgnored private var half: (text: String, time: Double)?
+    private var half: (text: String, time: Double)?
 
     /// The danmaku on screen are a Bilibili video's.
     var onBilibili: Bool { bilibili?() != nil }
@@ -408,9 +408,9 @@ struct DanmakuComposer: View {
         }
         .foregroundStyle(.white)
         .animation(ContinuousMotion.settle, value: note)
-        .onChange(of: text) { _, _ in if failure != nil { failure = nil } }
+        .compatOnChange(of: text) { _, _ in if failure != nil { failure = nil } }
         .onAppear { writing = true; model.readSender() }
-        .onChange(of: writes) { _, writes in if writes { writing = true } }
+        .compatOnChange(of: writes) { _, writes in if writes { writing = true } }
         .task { await accounts.refresh() }
         #if DEBUG
         // `-qaDanmakuSend <text>`: written and sent by itself, for runs nobody taps.

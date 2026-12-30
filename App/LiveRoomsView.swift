@@ -769,7 +769,9 @@ struct LivePlatformCard: View {
             .overlay { shape.strokeBorder(.white.opacity(focused ? 0.95 : 0.1), lineWidth: focused ? 4 : 1) }
             // Only what is on the card fades in, never the card: rooms come in just as the page opens and its rows are
             // still finding their places, and an animation on the whole card can move it there slowly too (#9626).
+            #if !MACOS13
             .geometryGroup()
+            #endif
             .onAppear { LivePreviews.shared.load(platform) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(platform.name)

@@ -303,7 +303,7 @@ struct TVPlayerChannelsPanel: View {
         Group {
             if let lineup = store.lineup(for: playing) ?? store.replayLineup(for: playing) { content(lineup) } else { Color.clear }
         }
-        .environment(store.guide(for: playing))
+        .environment(\.liveGuide, store.guide(for: playing))
         // The same strip as the Episodes tab, width seed included: this panel's rows are horizontal
         // scrollers in the same info panel, exposed to the same first-layout-without-a-width (#8737).
         .tvPlayerStrip()
@@ -435,7 +435,7 @@ struct TVLiveChannelList: View {
                                    .init(color: .clear, location: 0.72)], startPoint: .leading, endPoint: .trailing)
         }
         .ignoresSafeArea()
-        .environment(store.guide(for: playing))
+        .environment(\.liveGuide, store.guide(for: playing))
         .environment(\.colorScheme, .dark)
         .onExitCommand(perform: close)
     }

@@ -137,7 +137,7 @@ public struct RadioSection: Hashable, Sendable, Identifiable {
 /// The listener's stations, for the Radio page and its count in Music's library: the ones added one by one, and those of
 /// the playlists they added. Playlists' stations are in a file: a list can hold thousands, and Apple TV ends an app whose
 /// defaults pass 1 MB.
-@MainActor @Observable public final class RadioStations {
+@MainActor public final class RadioStations: ObservableObject {
     public static let shared = RadioStations()
     /// Added one by one.
     public private(set) var own: [RadioStation]
@@ -149,8 +149,8 @@ public struct RadioSection: Hashable, Sendable, Identifiable {
     /// Playlists being fetched, and those whose last fetch failed; their stations stay.
     public private(set) var refreshing: Set<String> = []
     public private(set) var failed: Set<String> = []
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let file: URL
+    private let defaults: UserDefaults
+    private let file: URL
     /// How old a playlist may be before the Radio page fetches it again.
     static let staleAfter: TimeInterval = 24 * 60 * 60
 

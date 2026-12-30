@@ -15,7 +15,7 @@ extension EnvironmentValues {
 }
 
 private struct MusicPlayerInset: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hidesMusicStrip) private var hidesStrip
     @State private var shown: ListeningStrip??
@@ -71,7 +71,7 @@ private struct MusicPlayerInset: ViewModifier {
 /// it would hide the last lines for as long as one reads.
 #if os(iOS)
 struct ReaderMusicStrip: View {
-    @Environment(Store.self) private var store: Store?
+    @Environment(\.optionalStore) private var store
     var glass = GlassStyle.regular.interactive()
     @State private var shown: ListeningStrip??
     /// What it takes above the reader's bar.
@@ -100,7 +100,7 @@ struct ReaderMusicStrip: View {
 /// A spinner while a channel is found, bars while sound plays.
 /// In a fixed square: the symbols differ in width, and a row would shift as they change.
 struct MusicActivityMark: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// The rows' body text.
     private static var size: CGFloat {
         #if os(macOS)
@@ -130,7 +130,7 @@ enum MusicTime {
 
 /// The player panel: the song, the line being sung, progress, the format actually read, controls.
 struct MusicNowPlaying: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsChannels = false
     @State private var showsLyrics = false
@@ -204,7 +204,7 @@ struct MusicNowPlaying: View {
         #endif
         .contentShape(.rect(cornerRadius: 20))
         .onTapGesture { music.presentsPlayer = true }
-        .onChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
+        .compatOnChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
         .frame(maxWidth: Layout.maxWidth)
         .frame(maxWidth: .infinity)
         .tvFocusSection()
@@ -215,7 +215,7 @@ struct MusicNowPlaying: View {
         #endif
         #if DEBUG
         // `-qaMusicLyrics 1` opens the lyrics once they load, for screenshots.
-        .onChange(of: music.lyrics) { _, lyrics in
+        .compatOnChange(of: music.lyrics) { _, lyrics in
             if lyrics != nil, UserDefaults.standard.bool(forKey: "qaMusicLyrics") { showsLyrics = true }
         }
         #endif
@@ -440,7 +440,7 @@ struct MusicNowPlaying: View {
 /// The song's lyrics, following playback: the line being sung is highlighted and kept in view,
 /// with its translation under it. Tapping a line plays from there.
 struct MusicLyricsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var showsPicker = false
     private var fontScale: CGFloat { MusicLyricsLook.shared.scale }
     #if os(tvOS)
@@ -481,7 +481,7 @@ struct MusicLyricsView: View {
                 #endif
             }
             #if !os(tvOS)
-            .sheet(isPresented: $showsPicker) { MusicLyricsPicker().environment(store) }
+            .sheet(isPresented: $showsPicker) { MusicLyricsPicker().environmentObject(store) }
             #endif
         }
     }
@@ -504,7 +504,7 @@ enum MusicLyricsStyle {
 /// The script Chinese lyrics show in (#3987). Automatic follows the app's language (#3838); Traditional and Simplified
 /// hold whatever the app is read in. Japanese lyrics keep their kanji either way (`MusicLyrics.written(in:)`).
 struct MusicLyricsScriptPicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         Picker(L10n.text("Chinese Script"), selection: Binding(get: { store.music.lyricsScript }, set: { store.music.lyricsScript = $0 })) {
@@ -526,7 +526,7 @@ struct MusicLyricsScriptPicker: View {
 /// The lines themselves. The line being sung is kept in the middle through the scroll view's
 /// own position binding; scrolling by hand works, and the next line brings the view back.
 struct MusicLyricLines: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(MusicLyricTranslation.key) private var showsTranslation = true
     let lyrics: MusicLyrics
@@ -568,19 +568,19 @@ struct MusicLyricLines: View {
                 }
                 Text(L10n.text("Lyrics from %@", lyrics.sourceName ?? lyrics.platform.name)).font(.caption).foregroundStyle(.tertiary).padding(.top, 12)
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
             .padding(.horizontal, Layout.gutter * 1.5).padding(.vertical, 40)
         }
-        .scrollPosition(id: $scrolled, anchor: .center)
+        .compatScrollPosition(id: $scrolled, anchor: .center)
         // Room under the last line, so it (and its translation) can reach the centre anchor
         // instead of stopping at the foot; the fixed 40 pt could not at a large text size
         // (#6581, #6737), as in Now Playing's own lyrics panel.
-        .contentMargins(.bottom, listHeight * 0.5, for: .scrollContent)
+        .compatContentMargins(.bottom, listHeight * 0.5, for: .scrollContent)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
         // Once the lines are laid out: set as the view appeared, the position was dropped, and
         // reopening the player left the lyrics at the top until the next line.
         .task { try? await Task.sleep(for: .milliseconds(60)); scrolled = current }
-        .onChange(of: current) { _, index in
+        .compatOnChange(of: current) { _, index in
             guard let index else { return }
             let wordTimed = lyrics.lines.indices.contains(index) && lyrics.lines[index].words?.isEmpty == false
             withAnimation(reduceMotion ? nil : (wordTimed ? .spring(response: 0.65, dampingFraction: 0.9) : .smooth(duration: 0.45))) { scrolled = index }
@@ -596,7 +596,7 @@ struct MusicLyricLines: View {
 struct MusicAudioSourceView: View {
     /// From Music Settings: only the order, to arrange it without a song playing.
     var orderOnly = false
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// The source picked here, while it is tried.
     @State private var trying: MusicCandidate?
@@ -655,7 +655,7 @@ struct MusicAudioSourceView: View {
             NavigationStack { list(sources, music: music, arranging: arranging).navigationTitle(L10n.text("Audio Source")) }
             #endif
         }
-        .onChange(of: music.busy) { _, busy in if !busy { trying = nil } }
+        .compatOnChange(of: music.busy) { _, busy in if !busy { trying = nil } }
         #if DEBUG
         .task {
             if UserDefaults.standard.bool(forKey: "qaAudioSourceEdit") { try? await Task.sleep(for: .seconds(1)); toggleEditing() }
@@ -1113,7 +1113,7 @@ struct MusicLevelGlyph: View {
 
 /// Quality preference and the channels to use.
 struct MusicSettingsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     // Present from the page root: Form sections are flattened into multiple rows.
     @State private var editingLyricsMirror = false
@@ -1147,7 +1147,7 @@ struct MusicSettingsView: View {
     }
 
     var body: some View {
-        @Bindable var music = store.music
+        @ObservedObject var music = store.music
         #if os(tvOS)
         // A page like Settings' own, over the whole screen: a tvOS sheet is a small card that cut the
         // channels off. Quality steps through its choices; Menu closes the page.
@@ -1514,7 +1514,7 @@ struct MusicSheet<Content: View>: View {
 
 /// Moves the lyrics earlier or later against the audio, in half seconds, remembered per song.
 struct MusicLyricsTiming: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let music = store.music
         HStack(spacing: 12) {
@@ -1539,7 +1539,7 @@ struct MusicLyricsTiming: View {
 /// length counts down what is left instead, and back; the choice is kept.
 /// The position follows the finger and holds at the target until the seek lands.
 struct MusicScrubber: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// No dots: a dotted `@AppStorage` key doesn't redraw on iOS 17.
     @AppStorage("musicShowsTimeLeft") private var showsTimeLeft = false
     @State private var dragging: Double?
@@ -1617,13 +1617,13 @@ struct MusicScrubber: View {
 /// The LX Music custom sources, on their page off Sources › Music (`MusicSourcesPage`): add one by address (or from
 /// a file on iPhone, iPad and Mac), turn each on or off, remove it. Adding runs the script once to read which catalogs
 /// it covers.
-@MainActor @Observable final class MusicLXSourcesModel {
-    private(set) var sources: [LXSource] = LXSourceLibrary.shared.sources
-    private(set) var busy = false
-    var message: String?
-    var failed = false
+@MainActor final class MusicLXSourcesModel: ObservableObject {
+    @Published private(set) var sources: [LXSource] = LXSourceLibrary.shared.sources
+    @Published private(set) var busy = false
+    @Published var message: String?
+    @Published var failed = false
     /// Bumps when a new source is added, for the Add sheet to close.
-    private(set) var addedCount = 0
+    @Published private(set) var addedCount = 0
 
     static var note: String {
         L10n.text("Scripts made for LX Music's custom sources. They are asked for a song's audio in the search order (Music Settings › Search Order), for QQ Music, NetEase Cloud Music, Kuwo and Migu songs. Yingxia includes none: add only sources you trust.")
@@ -1782,7 +1782,7 @@ struct MusicLXSourcesSection: View {
             // Apple TV has no files to pick: sources come from an address.
             TVSettingsField(title: L10n.text("Add from Address"), text: $address)
                 .disabled(model.busy)
-                .onChange(of: address) { _, text in
+                .compatOnChange(of: address) { _, text in
                     guard !text.isEmpty else { return }
                     model.add(address: text)
                     address = ""
@@ -1875,13 +1875,13 @@ struct MusicLXSourcesSection: View {
 /// The music extensions, on their page off Sources › Music: Listenify-format scripts (such as allfm.js) and individual
 /// musicdl Python sources. Add one by address (or from a file on iPhone, iPad and Mac), turn each on or off, remove
 /// it. Their lists show on the Music page, which reloads their shelves after a change; their songs show in Music search.
-@MainActor @Observable final class MusicExtensionsModel {
-    private(set) var items: [MusicExtension] = MusicExtensionLibrary.shared.extensions
-    private(set) var busy = false
-    var message: String?
-    var failed = false
+@MainActor final class MusicExtensionsModel: ObservableObject {
+    @Published private(set) var items: [MusicExtension] = MusicExtensionLibrary.shared.extensions
+    @Published private(set) var busy = false
+    @Published var message: String?
+    @Published var failed = false
     /// Bumps when a new extension is added, for the Add sheet to close.
-    private(set) var addedCount = 0
+    @Published private(set) var addedCount = 0
     /// Called after a change, to refresh the Music page's shelves.
     var changed: () -> Void = {}
 
@@ -2013,7 +2013,7 @@ struct MusicLXSourcesSection: View {
 
 #if os(tvOS)
 struct MusicExtensionsSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var model = MusicExtensionsModel()
     @State private var address = ""
     var body: some View {
@@ -2032,7 +2032,7 @@ struct MusicExtensionsSection: View {
             // Apple TV has no files to pick: extensions come from an address.
             TVSettingsField(title: L10n.text("Add from Address"), text: $address)
                 .disabled(model.busy)
-                .onChange(of: address) { _, text in
+                .compatOnChange(of: address) { _, text in
                     guard !text.isEmpty else { return }
                     model.add(address: text)
                     address = ""
@@ -2044,7 +2044,7 @@ struct MusicExtensionsSection: View {
 }
 #else
 struct MusicExtensionsSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var model = MusicExtensionsModel()
     @State private var address = ""
     @State private var importing = false

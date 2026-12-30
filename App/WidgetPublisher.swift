@@ -79,6 +79,7 @@ import WidgetKit
     private func observeLibrary() {
         guard let store else { return }
 #if !MACOS13
+        #if !MACOS13
         withObservationTracking {
             _ = store.profile; _ = store.visibleHistory; _ = store.visibleFavorites; _ = store.followedShows.shows
             _ = store.favorites.liveChannels; _ = store.favorites.musicTracks; _ = store.hiddenSections
@@ -88,12 +89,14 @@ import WidgetKit
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleLibrary(after: 2); self?.observeLibrary() }
         }
+        #endif
 #endif
     }
 
     private func observeMusic() {
         guard let store else { return }
 #if !MACOS13
+        #if !MACOS13
         withObservationTracking {
             let music = store.music
             _ = music.track?.id; _ = music.isPlaying; _ = music.queue?.source; _ = music.library.resumePoint == nil
@@ -101,6 +104,7 @@ import WidgetKit
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleMusic(); self?.observeMusic() }
         }
+        #endif
 #endif
     }
 

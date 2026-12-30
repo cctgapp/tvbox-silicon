@@ -67,12 +67,18 @@ import WidgetKit
     private static let ring: [WidgetFamily] = [], card: [WidgetFamily] = [], line: [WidgetFamily] = []
     #endif
 
+    #if MACOS13
+    private static let extraLargeFamily: [WidgetFamily] = []
+    #else
+    private static let extraLargeFamily: [WidgetFamily] = [.systemExtraLarge]
+    #endif
+
     static var specs: [Spec] {
         [
-            Spec(name: "continue-watching", families: [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge] + ring + card + line) {
+            Spec(name: "continue-watching", families: [.systemSmall, .systemMedium, .systemLarge] + extraLargeFamily + ring + card + line) {
                 AnyView(WidgetListView(spec: .watching($0.strings), entry: $0, family: $1))
             },
-            Spec(name: "comics", families: [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge] + ring + card) {
+            Spec(name: "comics", families: [.systemSmall, .systemMedium, .systemLarge] + extraLargeFamily + ring + card) {
                 AnyView(WidgetListView(spec: .comics($0.strings), entry: $0, family: $1))
             },
             Spec(name: "novels", families: [.systemSmall, .systemMedium, .systemLarge] + card) {
@@ -84,7 +90,7 @@ import WidgetKit
             Spec(name: "airing-today", families: [.systemSmall, .systemMedium, .systemLarge] + card + line) {
                 AnyView(WidgetListView(spec: .upNext($0.strings, airing: true), entry: $0, family: $1))
             },
-            Spec(name: "favorites", families: [.systemMedium, .systemLarge, .systemExtraLarge]) { AnyView(WidgetPosterWall(entry: $0, family: $1)) },
+            Spec(name: "favorites", families: [.systemMedium, .systemLarge] + extraLargeFamily) { AnyView(WidgetPosterWall(entry: $0, family: $1)) },
             Spec(name: "live-tv", families: [.systemSmall, .systemMedium, .systemLarge]) { AnyView(WidgetChannelGrid(entry: $0, family: $1)) },
             Spec(name: "now-playing", families: [.systemSmall, .systemMedium] + ring + card) { AnyView(WidgetNowPlayingView(entry: $0, family: $1)) },
             Spec(name: "liked-songs", families: [.systemSmall, .systemMedium, .systemLarge]) { AnyView(WidgetLikedSongsView(entry: $0, family: $1)) },
@@ -158,7 +164,7 @@ import WidgetKit
 
         private func tile(_ state: State, _ family: WidgetFamily) -> some View {
             let size = WidgetMetrics.gallerySize(family)
-            let accessory = ![.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge].contains(family)
+            let accessory = ![.systemSmall, .systemMedium, .systemLarge].contains(family)
             return spec.view(state.entry, family)
                 .widgetEnvironment(state.entry)
                 .environment(\.widgetGallery, true)

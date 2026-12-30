@@ -9,7 +9,7 @@ import os
 /// be hidden together too. Only the viewer starts it, and nothing is hidden here: the page lists the sources for
 /// the viewer to hide, and a hidden source stays installed, where it can be shown again. Comic files are not
 /// asked: a file on the device has nothing to answer. The latest answers are kept in the Comics folder.
-@MainActor @Observable public final class MangaSourceCheck {
+@MainActor public final class MangaSourceCheck: ObservableObject {
     public static let shared = MangaSourceCheck()
     /// Sources asked at once, as book sources are.
     public nonisolated static let width = 8
@@ -38,15 +38,15 @@ import os
     public private(set) var done = 0
     public private(set) var finishedAt: Date?
 
-    @ObservationIgnored private var pending: [String: Answer] = [:]
-    @ObservationIgnored private var asked = 0
-    @ObservationIgnored private var shownAt = Date.distantPast
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var generation = 0
+    private var pending: [String: Answer] = [:]
+    private var asked = 0
+    private var shownAt = Date.distantPast
+    private var task: Task<Void, Never>?
+    private var generation = 0
     /// Whether the running round asks every source, so finishing it may move `finishedAt`. A recheck of the
     /// failing few leaves the last full check's time standing: the others were not asked again.
-    @ObservationIgnored private var roundIsFull = true
-    @ObservationIgnored private let file: URL
+    private var roundIsFull = true
+    private let file: URL
 
     private struct Saved: Codable {
         let finishedAt: Date?
@@ -168,8 +168,26 @@ import os
             : Answer(outcome: .skipped, needsSignIn: needsSignIn)
     }
 
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func take() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
+    }
     private nonisolated static func isConnected() async -> Bool {
+        #if !MACOS13
         for await path in NWPathMonitor() { return path.status == .satisfied }
         return true
+        #else
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor()
+            let once = OnceFlag()
+            monitor.pathUpdateHandler = { path in
+                guard once.take() else { return }
+                continuation.resume(returning: path.status == .satisfied)
+                monitor.cancel()
+            }
+            monitor.start(queue: DispatchQueue.global())
+        }
+        #endif
     }
 }

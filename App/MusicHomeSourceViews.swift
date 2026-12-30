@@ -102,7 +102,7 @@ struct MusicHomeSourceBar: View {
 /// The lists of the other sources the listener added (#7816), under the chosen one's: each source's name, which opens its
 /// page, then its shelves. Each loads by itself, so a slow one doesn't hold up the rest.
 struct MusicHomeExtraShelves: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let chosen: MusicHomeSource
     /// Only this source's shelves (#10343); nil shows every extra source's.
     var only: String?
@@ -425,7 +425,7 @@ extension MusicHomeSection {
 /// Music Settings › Edit Layout (#9128): the Music page's sections, each with its switch, in order. A section moves by
 /// dragging or from its menu, as Discover's shelves do.
 struct MusicHomeLayoutEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(MusicHomeSource.key) private var chosenID = MusicHomeSource.standard.id
     @StoredSetting(MusicHomeSection.orderKey) private var order = ""
     @StoredSetting(MusicHomeSection.hiddenKey) private var hidden = ""

@@ -170,7 +170,12 @@ struct SearchPoster: Identifiable, Sendable {
 }
 
 struct GlobalSearchView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
+    @ObservedObject private var model: SearchModel
+
+    init(model: SearchModel) {
+      self.model = model
+    }
     /// The sections the phone's tab bar leaves to More (`RootView`): when Search itself is one of them, this
     /// page is pushed onto More's stack and the stack's own back button returns (#5877).
     @Environment(\.sectionsInMore) private var sectionsInMore
@@ -300,7 +305,6 @@ struct GlobalSearchView: View {
     /// The keyboard's own screen, opened from the search field.
     @State private var entering = false
     #endif
-    private var model: SearchModel { store.searchModel }
     private var history: [String] { (try? JSONDecoder().decode([String].self, from: historyData)) ?? [] }
     /// First pages in source order, then later pages as they arrive, so loading more only adds at the end.
     private var posters: [SearchPoster] { listing.posters }
@@ -451,7 +455,6 @@ struct GlobalSearchView: View {
     }
 
     var body: some View {
-        @Bindable var model = model
         #if os(tvOS)
         searchResults
             // A field beside the sidebar button rather than the system keyboard across the top of the page, so the
@@ -460,9 +463,9 @@ struct GlobalSearchView: View {
             .screenBackdrop()
             .fullScreenCover(isPresented: $entering) { searchEntry }
             .sheet(isPresented: $showFailures) { failureDetails }
-            .onChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
             // Turning exact on filters this keyword again, even if its other results were revealed (#7032).
-            .onChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
+            .compatOnChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
             .tvFullScreen(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear { if let config = store.subscription { model.resumeSuspended(config: config) } }
             // The keyboard's screen covers the page without leaving it, so a running search goes on under it.
@@ -480,18 +483,18 @@ struct GlobalSearchView: View {
                 endPaging = .automatic
                 if endVisible, let config = store.subscription { model.loadMore(model.selectedSource, config: config) }
             }
-            .scrollPosition(id: Binding(get: { model.scrollID }, set: { id in
+            .compatScrollPosition(id: Binding(get: { model.scrollID }, set: { id in
                 model.scrollID = id
                 // Past the first row: the grid keeps its cover shape from here on (`CoverShapes.hold`).
                 if let id, id != cardCache.value.cards.first?.id { covers.hold() }
             }))
             // Switching sources used to keep the old scroll offset: `select` clears `scrollID`, which scrolls
             // nowhere, so a source with one result showed a blank page after a source with many (#3561).
-            .onChange(of: model.selectedSource) { _, _ in
+            .compatOnChange(of: model.selectedSource) { _, _ in
                 endPaging = .automatic
                 model.scrollID = displayed.cards.first?.id
             }
-            .onChange(of: [model.keyword, String(bySource), String(exactTitles), String(showsOthers)]) { _, _ in endPaging = .automatic })
+            .compatOnChange(of: [model.keyword, String(bySource), String(exactTitles), String(showsOthers)]) { _, _ in endPaging = .automatic })
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { searchPageWidth = $0 }
             // A hard edge: the summary, the activity and the source chips are a tall bar, and results showed through it.
             .topBar(hardEdge: true) {
@@ -537,15 +540,15 @@ struct GlobalSearchView: View {
             #endif
             .searchFieldFocused($inputFocused)
             .onSearchSubmit { if let config = store.subscription { submit(config) } }
-            .onChange(of: model.draft) { _, draft in if draft.isEmpty && !model.keyword.isEmpty { model.reset() } }
+            .compatOnChange(of: model.draft) { _, draft in if draft.isEmpty && !model.keyword.isEmpty { model.reset() } }
             .task(id: model.draft) { if model.keyword.isEmpty { await suggest(model.draft) } }
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
             .sheet(isPresented: $showFailures) { failureDetails }
-            .onChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
+            .compatOnChange(of: editingSearchSources) { _, open in if open { scopeRevisionAtOpen = store.searchSources.revision } }
             // Turning exact on filters this keyword again, even if its other results were revealed (#7032).
-            .onChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
+            .compatOnChange(of: exactTitles) { _, exact in if exact { othersShownFor = nil } }
             .tvFullScreen(isPresented: $editingSearchSources, onDismiss: resubmitIfScopeChanged) { SearchSourcesEditor() }
             .onAppear {
                 // Not on iPhone and iPad: the keyboard would cover the tab bar, and a tab's root page has no back
@@ -567,7 +570,7 @@ struct GlobalSearchView: View {
             // alive in the background (picture in picture, audio), its plugin calls kept asking
             // sources and draining the battery (#9088). Coming back to this page resumes it; a
             // video playing over it keeps it suspended until playback ends.
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase == .background { model.suspend() }
                 else if phase == .active, pageVisible, !coveredByPlayer,
                         let config = store.subscription {
@@ -575,7 +578,7 @@ struct GlobalSearchView: View {
                 }
             }
             #if os(iOS)
-            .onChange(of: store.fullScreenPlayerPresented) { _, covered in
+            .compatOnChange(of: store.fullScreenPlayerPresented) { _, covered in
                 if covered { model.suspend() }
                 else if pageVisible, scenePhase == .active, let config = store.subscription {
                     model.resumeSuspended(config: config)
@@ -728,9 +731,9 @@ struct GlobalSearchView: View {
                             LazyVGrid(columns: resultColumns,
                                       spacing: listed ? Layout.gridSpacing : Layout.gridRowSpacing) {
                                 resultLinks(display.cards, config)
-                            }.scrollTargetLayout()
+                            }.compatScrollTargetLayout()
                             .levelsPosterTitles(allowsFullTitles: true)
-                            .onChange(of: coverKey, initial: true) { _, key in covers.show(key) }
+                            .compatOnChange(of: coverKey, initial: true) { _, key in covers.show(key) }
                             // A single row of results leaves nothing under the right of the rows above; as a section the
                             // remote still moves Down onto it (#481).
                             .tvFocusSection()
@@ -771,7 +774,7 @@ struct GlobalSearchView: View {
                                     endVisible = visible
                                     if shouldAutomaticallyLoadMore(footerVisible: visible) { model.loadMore(model.selectedSource, config: config) }
                                 }
-                                .onChange(of: model.loadingMore) { _, loading in
+                                .compatOnChange(of: model.loadingMore) { _, loading in
                                     if !loading, shouldAutomaticallyLoadMore(footerVisible: endVisible) { model.loadMore(model.selectedSource, config: config) }
                                 }
                                 #if !os(tvOS)
@@ -836,8 +839,7 @@ struct GlobalSearchView: View {
     /// The system search keyboard, full screen: past searches and suggested titles under it, then the button that
     /// runs the search and closes it. Back closes it without searching.
     private var searchEntry: some View {
-        @Bindable var model = model
-        return NavigationStack {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     // Editing, dictation and search completions only update the draft. The remote
@@ -869,7 +871,6 @@ struct GlobalSearchView: View {
     #endif
 
     private func searchHeader(_ config: Subscription, jumpToResultsEnd: (() -> Void)? = nil) -> some View {
-        @Bindable var model = model
         // Worked out once per pass, not once per use below: it walks every source of the subscription (#3961).
         #if os(tvOS)
         let chipItems = chipItems
@@ -1330,7 +1331,7 @@ struct GlobalSearchView: View {
             HStack(spacing: 4) {
                 Image(systemName: showsList ? "list.bullet" : "square.grid.2x2")
                     .font(.footnote.weight(.semibold))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
             }
             .frame(minWidth: 16)
@@ -1883,7 +1884,7 @@ private struct TVReadOnlyRow: ViewModifier {
             .accessibilityElement(children: .combine)
             .focusable()
             .focused($focused)
-            .focusEffectDisabled()
+            .compatFocusEffectDisabled()
     }
 }
 #endif
@@ -2065,7 +2066,7 @@ private extension View {
 }
 
 struct RecommendationsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     let config: Subscription
     var fixedSite: Site? = nil
@@ -2354,7 +2355,7 @@ struct RecommendationsView: View {
                     }
                 }
                 .levelsPosterTitles(allowsFullTitles: true)
-                .onChange(of: coverKey, initial: true) { _, key in covers.show(key) }
+                .compatOnChange(of: coverKey, initial: true) { _, key in covers.show(key) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .tvFocusSection()
             }
@@ -2396,7 +2397,7 @@ struct RecommendationsView: View {
                                client: CatalogClient(site: loadedSite, origin: config.origin, jarURL: config.spiderURL))
         }
         .onDisappear { browser.cancel() }
-        .navigationDestination(item: $openedSource) { route in
+        .compatNavigationDestination(item: $openedSource) { route in
             #if os(macOS)
             route.build().musicBar()
             #else
@@ -2717,7 +2718,7 @@ struct SourceStrip: View {
                 .onAppear {
                     if items.contains(where: { $0.id == selection }) { proxy.scrollTo(selection, anchor: .center) }
                 }
-                .onChange(of: selection) { _, id in
+                .compatOnChange(of: selection) { _, id in
                     if items.contains(where: { $0.id == id }) { proxy.scrollTo(id, anchor: .center) }
                 }
             }
@@ -2748,7 +2749,7 @@ struct SourceStrip: View {
                 }
             }
             .padding(.vertical, 4)
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
         #if os(macOS)
         // Outside the scroll view, which would otherwise look through all the labels for its position and edges too.
@@ -2841,7 +2842,11 @@ struct ScrollStrip<Content: View>: View {
     let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
+    #if MACOS13
+    @State private var position = CompatScrollPosition()
+    #else
     @State private var position = ScrollPosition(idType: String.self)
+    #endif
     #endif
     @State private var edges = Edges()
     /// Live geometry and drag state. A plain reference, so updating it never invalidates the view.
@@ -2882,11 +2887,13 @@ struct ScrollStrip<Content: View>: View {
                         measuredContent
                     }
                     #if os(macOS)
+                    #if !MACOS13
                     .scrollPosition($position)
+                    #endif
                     #else
                     // iOS 26 draws a shadow around glass chips, and the strip's own bounds cut it into a grey box behind
                     // them (#9100): the mask below clips the ends, with room for the shadow.
-                    .scrollClipDisabled(Self.shadowRoom > 0)
+                    .compatScrollClipDisabled(Self.shadowRoom > 0)
                     #endif
                 )
                 .mask {
@@ -2946,7 +2953,7 @@ struct ScrollStrip<Content: View>: View {
                     .accessibilityIdentifier("search.jumpToLastSource")
                 }
             }
-            .onChange(of: edges.leading || edges.trailing) { _, more in overflows?(more) }
+            .compatOnChange(of: edges.leading || edges.trailing) { _, more in overflows?(more) }
             .onAppear {
                 guard let scrollTo else { return }
                 #if os(macOS)
@@ -2958,7 +2965,7 @@ struct ScrollStrip<Content: View>: View {
             #if os(iOS)
             // A choice made away from the strip (swiping the Sources page, #1052) brings its chip into view; one
             // already in view stays put.
-            .onChange(of: scrollTo) { _, id in
+            .compatOnChange(of: scrollTo) { _, id in
                 guard let id else { return }
                 withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(id) }
             }
@@ -2988,6 +2995,9 @@ struct ScrollStrip<Content: View>: View {
     }
 
     @ViewBuilder private func measured(_ scrollView: some View) -> some View {
+        #if MACOS13
+        scrollView
+        #else
         if #available(iOS 18, *) {
             scrollView.onScrollGeometryChange(for: Metrics.self) { geometry in
                 Metrics(offset: geometry.contentOffset.x + geometry.contentInsets.leading,
@@ -2998,6 +3008,7 @@ struct ScrollStrip<Content: View>: View {
         } else {
             scrollView
         }
+        #endif
     }
 
     /// Before iOS 18 the scroll view cannot report its geometry, so the content measures the part of
@@ -3211,7 +3222,7 @@ private struct GridScrollMargins: ViewModifier {
     @State private var width: CGFloat = 0
     func body(content: Content) -> some View {
         content
-            .contentMargins(.horizontal, Layout.gutter + max(0, (width - Layout.maxWidth) / 2), for: .scrollContent)
+            .compatContentMargins(.horizontal, Layout.gutter + max(0, (width - Layout.maxWidth) / 2), for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

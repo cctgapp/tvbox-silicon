@@ -196,7 +196,7 @@ extension Store {
 /// #9753). The channel is found again in its playlist as that loads now, so the player switches through the whole playlist;
 /// a playlist that takes too long, or no longer lists it, leaves the kept address and the other recent channels.
 struct RecentLiveRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var opening: String?
     @State private var task: Task<Void, Never>?
     #if os(tvOS)
@@ -234,7 +234,7 @@ struct RecentLiveRow: View {
                     }
                 }
                 .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+                .compatScrollClipDisabled()
             }
             .tvFocusSection()
             .transition(ContinuousMotion.panelTransition)
@@ -525,9 +525,7 @@ struct ChannelListView: View {
         TVChannelGuide(source: source, channels: channels, query: $query, group: $group,
                        loading: waiting, refreshing: loading, error: error, guideNote: guideNote,
                        reload: { Task { await load() } }, editGuide: { editingGuide = true })
-            #if !MACOS13
-        .environmentObject(guide)
-        #endif
+            .environment(\.liveGuide, guide)
             .modifier(GuideAddressAlert(isPresented: $editingGuide, source: source, automatic: source.guide ?? playlistGuide, saved: applyGuide))
             .task(id: source.id) { if !loaded { await load() } }
         #else
@@ -583,9 +581,7 @@ struct ChannelListView: View {
             Button { editingGuide = true } label: { Image(systemName: "calendar") }.accessibilityLabel(L10n.text("Program Guide"))
             Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") }.disabled(loading).accessibilityLabel(L10n.text("Refresh"))
         }
-        #if !MACOS13
-        .environmentObject(guide)
-        #endif
+        .environment(\.liveGuide, guide)
         .modifier(GuideAddressAlert(isPresented: $editingGuide, source: source, automatic: source.guide ?? playlistGuide, saved: applyGuide))
         .task(id: source.id) { if !loaded { await load() } }
         // `initial`: a list whose channels are already there when it opens takes the playing one as well.
@@ -701,7 +697,7 @@ private struct TVChannelGuide: View {
     let reload: () -> Void
     let editGuide: () -> Void
     @EnvironmentObject private var store: Store
-    @EnvironmentObject private var guide: LiveGuide?
+    @Environment(\.liveGuide) private var guide
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedChannel: String?
     @FocusState private var searchFocused: Bool

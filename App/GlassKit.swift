@@ -285,9 +285,11 @@ private struct MacChromeButton: ViewModifier {
                 .playerBarButton()
                 .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
         } else {
-#if !MACOS13
+            #if MACOS13
+            content.controlButton()
+            #else
             content.controlButton().buttonBorderShape(.circle).appControlSize(.large)
-#endif
+            #endif
         }
     }
 }
@@ -379,9 +381,11 @@ extension View {
         if #available(macOS 26, *) {
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar).scrollEdgeEffectStyle(titled ? .hard : .soft, for: .top)
         } else {
-#if !MACOS13
+            #if MACOS13
+            base
+            #else
             base.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-#endif
+            #endif
         }
     }
 
@@ -411,9 +415,11 @@ extension View {
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollEdgeEffectHidden(underHero, for: .top)
         } else {
-#if !MACOS13
+            #if MACOS13
+            base
+            #else
             base.toolbarBackgroundVisibility(underHero ? .hidden : .automatic, for: .windowToolbar)
-#endif
+            #endif
         }
     }
     #endif
@@ -461,9 +467,11 @@ extension View {
     /// so a drag on the scroll view stands in.
     @ViewBuilder func onScrollByHand(_ action: @escaping () -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
-#if !MACOS13
+            #if MACOS13
+            self
+            #else
             onScrollPhaseChange { _, phase in if phase == .interacting { action() } }
-#endif
+            #endif
         } else {
             #if os(tvOS)
             self
@@ -477,9 +485,11 @@ extension View {
     /// against its scroll view's.
     @ViewBuilder func onScrolledIntoView(threshold: Double, _ action: @escaping (Bool) -> Void) -> some View {
         if #available(iOS 18, tvOS 18, *) {
-#if !MACOS13
+            #if MACOS13
+            self
+            #else
             onScrollVisibilityChange(threshold: threshold, action)
-#endif
+            #endif
         } else {
             onGeometryChange(for: Bool.self) { geometry in
                 let own = CGRect(origin: .zero, size: geometry.size)
@@ -494,9 +504,11 @@ extension View {
     /// `searchFocused`; before iOS 18 a search field can't be focused from code, so it keeps the viewer's focus.
     @ViewBuilder func searchFieldFocused(_ focused: FocusState<Bool>.Binding) -> some View {
         #if os(macOS)
-#if !MACOS13
+        #if MACOS13
+        self
+        #else
         searchFocused(focused)
-#endif
+        #endif
         #else
         if #available(iOS 18, *) { searchFocused(focused) } else { self }
         #endif
@@ -517,9 +529,11 @@ extension View {
     /// The breathing symbol effect; iOS 17 and tvOS 17 have no breathe, so the symbol pulses instead.
     @ViewBuilder func breathingSymbol() -> some View {
         if #available(iOS 18, tvOS 18, *) {
-#if !MACOS13
+            #if MACOS13
+            self
+            #else
             symbolEffect(.breathe, options: .repeat(.periodic(delay: 2.5)))
-#endif
+            #endif
         } else {
             symbolEffect(.pulse, options: .repeating.speed(0.4))
         }
@@ -1922,11 +1936,11 @@ private actor PosterLoader {
 
 /// Asks the covers that gave up to load again (#9904): on a refresh, and when Load Pictures and Info Through Yingxia is
 /// switched, which changes where they are fetched from.
-@MainActor @Observable final class PosterRetry {
+@MainActor final class PosterRetry: ObservableObject {
     static let shared = PosterRetry()
     /// Only covers that failed read it, so a change evaluates none of the others.
     private(set) var round = 1
-    @ObservationIgnored private var setting: NSKeyValueObservation?
+    private var setting: NSKeyValueObservation?
     private init() {
         setting = UserDefaults.standard.observe(\.metadataProxy) { _, _ in Task { @MainActor in PosterRetry.shared.ask() } }
     }
@@ -2048,7 +2062,7 @@ struct PosterImage: View {
         .onReceive(NotificationCenter.default.publisher(for: MusicNetworkPath.changed).receive(on: DispatchQueue.main)) { _ in
             if dataSaver { networkRound += 1 }
         }
-        .onChange(of: failed ? PosterRetry.shared.round : 0) { before, _ in
+        .compatOnChange(of: failed ? PosterRetry.shared.round : 0) { before, _ in
             // From 0 it only just failed.
             if failed, before > 0 { retries += 1 }
         }
@@ -2892,10 +2906,12 @@ extension View {
         searchable(text: text, placement: placement, prompt: Text(prompt))
         #else
         if let isPresented {
-#if !MACOS13
+            #if MACOS13
+            self
+            #else
             searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()
-#endif
+            #endif
         } else {
             searchable(text: text, placement: placement, prompt: Text(prompt))
                 .searchFieldWidth()

@@ -132,7 +132,7 @@ struct CloudFilesGuard<Content: View>: View {
 /// One folder of a drive: its folders, then its files. Videos and songs play; the others are listed
 /// so the folder reads as it does on the drive.
 struct CloudFolderView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     #if os(tvOS)
     @Environment(\.dismiss) private var dismiss
@@ -302,7 +302,7 @@ struct CloudFolderView: View {
         // subfolder keeps its list and scroll position.
         .onAppear(perform: refreshIfOld)
         // Left on screen while the app was away: nothing appears again then.
-        .onChange(of: scenePhase) { _, phase in if phase == .active { refreshIfOld() } }
+        .compatOnChange(of: scenePhase) { _, phase in if phase == .active { refreshIfOld() } }
         .cloudComicReader($comicRequest)
         #if !os(tvOS)
         .alert(L10n.text("Import Books"), isPresented: Binding(get: { bookNotice != nil }, set: { if !$0 { bookNotice = nil } })) {
@@ -1357,7 +1357,7 @@ private struct FileBrowserRow: View {
     let size: String
     let date: String
     var localFolderID: String? = nil
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var localFrame: (LocalVideoThumbnails.Request, CGImage)?
     private var thumbnailRequest: LocalVideoThumbnails.Request? {
         guard !Incognito.shared.covers(.video) else { return nil }
@@ -1464,7 +1464,7 @@ private struct FileRowStyle: ButtonStyle {
 #if os(macOS)
 extension View {
     @ViewBuilder fileprivate func hidesToolbarTitle(_ hides: Bool) -> some View {
-        if hides { toolbar(removing: .title) } else { self }
+        if hides { compatToolbarRemovingTitle() } else { self }
     }
 }
 #endif
