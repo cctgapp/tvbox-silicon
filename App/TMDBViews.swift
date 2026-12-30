@@ -239,7 +239,7 @@ struct CatalogRatings: View {
     private var key: String?
     private var request: TMDBMatch.Request?
     /// The season a drive's folder names (#6232): it goes before the one an earlier answer read from the title.
-    @ObservationIgnored var namedSeason: Int?
+    var namedSeason: Int?
 
     /// TMDB's facts line; the scores show as badges (`TMDBMatch.Details.ratingValues`).
     var facts: String { details?.facts ?? "" }
@@ -397,7 +397,7 @@ struct CatalogRatings: View {
 
     /// `numberedEpisodes` of the video's lines, worked out once: a page asks with every redraw, and a drive's lines can hold
     /// hundreds of names.
-    @ObservationIgnored private var shared: (lines: [Episode.ID], details: TMDBMatch.Details, numbering: TMDBMatch.Numbering, offset: Int,
+    private var shared: (lines: [Episode.ID], details: TMDBMatch.Details, numbering: TMDBMatch.Numbering, offset: Int,
                                              episodes: [Int: TMDBMatch.EpisodeInfo])?
 
     private func sharedEpisodes(_ all: [Episode], details: TMDBMatch.Details) -> [Int: TMDBMatch.EpisodeInfo] {

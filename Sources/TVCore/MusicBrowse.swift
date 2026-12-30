@@ -159,14 +159,14 @@ public enum MusicBrowse {
 /// A catalog that failed is asked again the next time the page shows; all of them after a few hours,
 /// since charts change daily. Each catalog's shelves show as soon as it answers. A home's shelves are also kept on the
 /// device (`keptAs`), so the page has them at once after a restart (#2121).
-@MainActor @Observable public final class MusicBrowseModel {
-    public private(set) var sections: [MusicBrowseSection] = []
-    public private(set) var loading = false
+@MainActor public final class MusicBrowseModel: ObservableObject {
+    @Published public private(set) var sections: [MusicBrowseSection] = []
+    @Published public private(set) var loading = false
     /// A load has finished at least once: empty sections then mean the source has no lists, not
     /// that nothing has been asked yet.
-    public private(set) var loaded = false
+    @Published public private(set) var loaded = false
     /// A catalog failed last time; its shelves are missing.
-    public private(set) var incomplete = false
+    @Published public private(set) var incomplete = false
     private let sources: [any MusicBrowseSource]
     private var answers: [Int: [MusicBrowseSection]] = [:]
     private var loadedAt: Date?
@@ -213,6 +213,7 @@ public enum MusicBrowse {
         loading = false
         let stale = refresh || loadedAt.map { now.timeIntervalSince($0) > Self.lifetime } == true
         let wanted = sources.indices.filter { stale || answers[$0] == nil }
+        NSLog("[DBG-MusicBrowse] wanted=\(wanted.count) restored=\(sections.count)")
         guard !wanted.isEmpty else { loaded = true; return }
         loading = true
         defer { loading = false }
@@ -236,6 +237,7 @@ public enum MusicBrowse {
         guard !Task.isCancelled else { return }
         loaded = true
         incomplete = failed
+        NSLog("[DBG-MusicBrowse] sections=\(sections.count) failed=\(failed)")
         // The clock runs from the last time every catalog was asked, not from a retry of one.
         if wanted.count == sources.count { loadedAt = now }
     }

@@ -135,7 +135,7 @@ import TVCore
                 .task { await festivals.check() }
                 #if os(tvOS) || os(macOS)
                 .task { BilibiliCastController.shared.start(store) }
-                .onChange(of: store.extrasUnlocked) { _, unlocked in if unlocked { BilibiliCastController.shared.start(store) } }
+                .compatOnChange(of: store.extrasUnlocked) { _, unlocked in if unlocked { BilibiliCastController.shared.start(store) } }
                 #endif
                 #if os(tvOS) || os(macOS)
                 .task { PlayOnController.shared.start(store) }
@@ -187,7 +187,7 @@ import TVCore
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
                 }
-                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environment(store) }
+                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environmentObject(store) }
                 .sheet(item: $douyinHandoff) { DouyinHandoffView(link: $0) }
                 .sheet(item: $subscriptionRequest) { SubscriptionImportView(request: $0) }
                 .sheet(item: $settingImport) { SettingImportView(link: $0) }
@@ -208,114 +208,15 @@ import TVCore
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
                 }
-                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environment(store) }
+                .sheet(item: $pluginSourceLink) { link in LivePluginSourceSheet(link: link).environmentObject(store) }
                 .sheet(item: $subscriptionRequest) { SubscriptionImportView(request: $0) }
                 .sheet(item: $settingImport) { SettingImportView(link: $0) }
                 .sheet(item: $backupTransfer) { BackupSendView(link: $0) }
                 // Without this, every link opened a second main window, and the sheet showed in both.
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #endif
-                // A launch that ends while active, without passing through here, crashed or was ended.
-                .onChange(of: scenePhase, initial: true) { _, phase in ErrorReports.shared.onScreen(phase == .active) }
-                // Sign-ins another device saved through iCloud Keychain meanwhile are read again.
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { SecretStores.refresh() }
-                }
-                // Songs played wait on the device and go to the music charts together (MusicListenReporter).
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { MusicListenReporter.shared.flush() } else if phase == .active { MusicListenReporter.shared.flushIfDue() }
-                    // Books read likewise, for the profile.
-                    if phase != .inactive { ReadingReporter.shared.flush() }
-                    if phase == .background { YearLogStore.shared.save() }
-                }
-                // The year on this device, for the recap: what the histories know, once the launch is over.
-                .task {
-                    YearLogStore.shared.records = { Profiles.shared.current.isMain }
-                    PlaybackHistory.shared.year = .shared
-                    MusicLibrary.shared.year = .shared
-                    try? await Task.sleep(for: .seconds(20))
-                    YearLogStore.shared.seedFromHistories()
-                }
-                // A day of use earns a point while signed in (Settings › Account).
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active { Task { await AccountStore.shared.markActiveDay() } }
-                }
-                // A Telegram sign-in the bot confirmed while the app was away is claimed on return (#5918).
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active { AccountStore.shared.resumeTelegram() }
-                }
-                .onChange(of: Incognito.shared.sessionID) { _, _ in DiscoverSources.discardStaleSearches() }
-                // A followed series may have aired new episodes since the last look (#1186), and a subscribed
-                // podcast published some (#8219): one check after the other.
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active {
-                        Task {
-                            await FollowNotifications.checkNow(store: store)
-                            #if os(iOS) || os(macOS)
-                            await FollowNotifications.planAhead(store: store)
-                            #endif
-                            await PodcastNotifications.checkNow(store: store)
-                            await ShelfNotifications.checkNow()
-                        }
-                    }
-                }
-                #if os(iOS) || os(macOS)
-                .onChange(of: store.followedShows.shows.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
-                .onChange(of: store.followedTitles.titles.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
-                .onChange(of: followAlerts) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
-                #endif
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .background {
-                        #if os(iOS) || os(macOS)
-                        // The permission asked for on following a series may have been answered since.
-                        Task { await FollowNotifications.planAhead(store: store) }
-                        WidgetPublisher.shared.flush()
-                        #endif
-                        #if os(iOS) || os(tvOS)
-                        PlaybackHistoryLifecycle.enterBackground(history: store.playbackHistory)
-                        #else
-                        Task { await store.playbackHistory.flushPersistence() }
-                        #endif
-                        Task { _ = await Diagnostics.shared.snapshot(); ErrorReports.shared.save() }
-                        // The lists saved off the main actor (favorites, the music library, the
-                        // bookshelf) are on disk before the app is suspended.
-                        MusicLibrary.shared.flush()
-                        store.favorites.waitForPendingWrites()
-                        NovelStore.shared.flushShelf()
-                        store.cloudSync?.flushPending()
-                        BackupCenter.shared.backUpIfDue(store)
-                    }
-                    if phase == .active {
-                        Task { await ErrorReports.shared.sendIfDue() }
-                        // Another viewer may have taken over the Apple TV: ask iCloud for what changed (#584).
-                        store.cloudSync?.refresh()
-                        // The device's language is changed in System Settings, with the app away, and the notification
-                        // that says so does not always come: read it again on the way back (#9171).
-                        LanguageWatch.shared.read()
-                    }
-                    #if os(tvOS) || os(macOS)
-                    // Phones only see the TV while the app is open.
-                    if phase == .background { BilibiliCastController.shared.stop() }
-                    if phase == .active { BilibiliCastController.shared.start(store) }
-                    #endif
-                    #if os(tvOS)
-                    // As for Bilibili casts: other devices only see the TV while the app is open.
-                    if phase == .background { PlayOnController.shared.stop() }
-                    if phase == .active { PlayOnController.shared.start(store) }
-                    #endif
-                    #if !os(macOS)
-                    if phase == .background { DownloadsLifecycle.enteredBackground() }
-                    if phase == .active { DownloadsLifecycle.becameActive() }
-                    if phase == .background { BackgroundMemory.enteredBackground(store) }
-                    if phase == .active { BackgroundMemory.becameActive() }
-                    #endif
-                    #if os(iOS)
-                    // Ask for the follow-update check's next background look as the app leaves.
-                    if phase == .background { FollowNotifications.scheduleBackgroundTask() }
-                    #endif
-                    // Apple TV and Mac sessions run for days; look again when the app comes back.
-                    if phase == .active { Task { await updates.check(); await announcements.check(); await festivals.check() } }
-                }
+                // 場景階段相關處理拆至 AppSceneHandlers（見下方）：此鏈在 macOS 13 目標下整體驗證逾時。
+                .modifier(AppSceneHandlers(store: store, updates: updates, announcements: announcements, festivals: festivals, followAlerts: followAlerts))
                 #if os(tvOS)
                 .preferredColorScheme(.dark)
                 #endif
@@ -324,7 +225,8 @@ import TVCore
                 #endif
                 // Outside every modifier above, so the import and Douyin sheets get them too: on RootView alone, a
                 // yingxia://import link stopped the app ("No Observable object of type Store found", TestFlight 49-51).
-                .environment(store).environment(updates).environment(announcements).environment(assistant)
+                .environmentObject(store).environmentObject(updates).environmentObject(announcements).environmentObject(assistant)
+                .environment(\.optionalStore, store).environment(\.optionalAssistant, assistant)
                 .modifier(AppLocale())
         }
         #if os(macOS)
@@ -364,15 +266,132 @@ import TVCore
         #if os(macOS)
         // The music mini player, floating over other apps at the bottom right; also in the Window menu.
         Window(L10n.text("Mini Player"), id: MusicMacMiniPlayer.windowID) {
-            MusicMacMiniPlayer().environment(store).modifier(ThemeTint()).modifier(AppLocale())
+            MusicMacMiniPlayer().environmentObject(store).environment(\.optionalStore, store).modifier(ThemeTint()).modifier(AppLocale())
         }
-        .windowStyle(.plain)
-        .windowLevel(.floating)
+        .compatWindowStylePlain()
+        .compatWindowLevelFloating()
         .windowResizability(.contentSize)
-        .restorationBehavior(.disabled)
+        .compatRestorationBehaviorDisabled()
+        #if !MACOS13
         .defaultPosition(.bottomTrailing)
+        #endif
         .keyboardShortcut("m", modifiers: [.command, .shift])
         #endif
+        #endif
+    }
+
+}
+
+/// App 的場景階段處理：錯誤回報、追蹤通知排程、背景保存等。自 TVBoxApp.body 拆出為
+/// ViewModifier，讓介面鏈與各處理分別進行型別檢查（macOS 13 目標下整條鏈會推論逾時）。
+private struct AppSceneHandlers: ViewModifier {
+    let store: Store
+    let updates: Updates
+    let announcements: Announcements
+    let festivals: Festivals
+    let followAlerts: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            // A launch that ends while active, without passing through here, crashed or was ended.
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in ErrorReports.shared.onScreen(phase == .active) }
+            // Sign-ins another device saved through iCloud Keychain meanwhile are read again.
+            .compatOnChange(of: scenePhase) { _, phase in
+                if phase == .active { SecretStores.refresh() }
+            }
+            // Songs played wait on the device and go to the music charts together (MusicListenReporter).
+            .compatOnChange(of: scenePhase) { _, phase in
+                if phase == .background { MusicListenReporter.shared.flush() } else if phase == .active { MusicListenReporter.shared.flushIfDue() }
+                // Books read likewise, for the profile.
+                if phase != .inactive { ReadingReporter.shared.flush() }
+                if phase == .background { YearLogStore.shared.save() }
+            }
+            // The year on this device, for the recap: what the histories know, once the launch is over.
+            .task {
+                YearLogStore.shared.records = { Profiles.shared.current.isMain }
+                PlaybackHistory.shared.year = .shared
+                MusicLibrary.shared.year = .shared
+                try? await Task.sleep(for: .seconds(20))
+                YearLogStore.shared.seedFromHistories()
+            }
+            // A day of use earns a point while signed in (Settings › Account).
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { Task { await AccountStore.shared.markActiveDay() } }
+            }
+            // A Telegram sign-in the bot confirmed while the app was away is claimed on return (#5918).
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { AccountStore.shared.resumeTelegram() }
+            }
+            .compatOnChange(of: Incognito.shared.sessionID) { _, _ in DiscoverSources.discardStaleSearches() }
+            // A followed series may have aired new episodes since the last look (#1186), and a subscribed
+            // podcast published some (#8219): one check after the other.
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active {
+                    Task {
+                        await FollowNotifications.checkNow(store: store)
+                        #if os(iOS) || os(macOS)
+                        await FollowNotifications.planAhead(store: store)
+                        #endif
+                        await PodcastNotifications.checkNow(store: store)
+                        await ShelfNotifications.checkNow()
+                    }
+                }
+            }
+            #if os(iOS) || os(macOS)
+            .compatOnChange(of: store.followedShows.shows.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            .compatOnChange(of: store.followedTitles.titles.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            .compatOnChange(of: followAlerts) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            #endif
+            .compatOnChange(of: scenePhase) { _, phase in scenePhaseChanged(phase) }
+    }
+
+    private func scenePhaseChanged(_ phase: ScenePhase) {
+        if phase == .background {
+            #if os(iOS) || os(macOS)
+            // The permission asked for on following a series may have been answered since.
+            Task { await FollowNotifications.planAhead(store: store) }
+            WidgetPublisher.shared.flush()
+            #endif
+            #if os(iOS) || os(tvOS)
+            PlaybackHistoryLifecycle.enterBackground(history: store.playbackHistory)
+            #else
+            Task { await store.playbackHistory.flushPersistence() }
+            #endif
+            Task { _ = await Diagnostics.shared.snapshot(); ErrorReports.shared.save() }
+            store.cloudSync?.flushPending()
+            BackupCenter.shared.backUpIfDue(store)
+        }
+        if phase == .active {
+            Task { await ErrorReports.shared.sendIfDue() }
+            // Another viewer may have taken over the Apple TV: ask iCloud for what changed (#584).
+            store.cloudSync?.refresh()
+            // The device's language is changed in System Settings, with the app away, and the notification
+            // that says so does not always come: read it again on the way back (#9171).
+            LanguageWatch.shared.read()
+        }
+        #if os(tvOS) || os(macOS)
+        // Phones only see the TV while the app is open.
+        if phase == .background { BilibiliCastController.shared.stop() }
+        if phase == .active { BilibiliCastController.shared.start(store) }
+        #endif
+        #if os(tvOS)
+        // As for Bilibili casts: other devices only see the TV while the app is open.
+        if phase == .background { PlayOnController.shared.stop() }
+        if phase == .active { PlayOnController.shared.start(store) }
+        #endif
+        #if !os(macOS)
+        if phase == .background { DownloadsLifecycle.enteredBackground() }
+        if phase == .active { DownloadsLifecycle.becameActive() }
+        if phase == .background { BackgroundMemory.enteredBackground(store) }
+        if phase == .active { BackgroundMemory.becameActive() }
+        #endif
+        #if os(iOS)
+        // Ask for the follow-update check's next background look as the app leaves.
+        if phase == .background { FollowNotifications.scheduleBackgroundTask() }
+        #endif
+        // Apple TV and Mac sessions run for days; look again when the app comes back.
+        if phase == .active { Task { await updates.check(); await announcements.check(); await festivals.check() } }
     }
 }
 
@@ -462,7 +481,7 @@ struct OpenedSubscriptionFile: Identifiable, Sendable {
 
 struct SubscriptionImportView: View {
     let request: SubscriptionImportRequest
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
     @State private var failure: String?

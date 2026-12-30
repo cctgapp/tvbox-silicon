@@ -242,10 +242,8 @@ struct PasscodeScreen: View {
         .focusable()
         .compatFocusEffectDisabled()
         .focused($keyboard)
-#if !MACOS13
-        .compatOnKeyPress(phases: .down) { press in keyPressed(press) }
+        .compatOnKeyPress(keys: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", .delete, .deleteForward, .return, .escape]) { keyPressed($0) }
         .onAppear { keyboard = true }
-#endif
         #endif
         #if os(iOS)
         .sensoryFeedback(.error, trigger: shakes)
@@ -272,19 +270,29 @@ struct PasscodeScreen: View {
 
     #if !os(tvOS)
     /// A Mac's or iPad's keyboard: digits, Delete, Return (to go on with a new passcode) and Escape.
-#if !MACOS13
-    private func keyPressed(_ press: KeyPress) -> KeyPress.Result {
-        if press.characters.count == 1, let character = press.characters.first, character.isASCII, character.isNumber {
-            type(character); return .handled
+    private func keyPressed(_ key: KeyEquivalent) {
+        let character = key.character
+        if character.isASCII, character.isNumber {
+            type(character)
+            return
         }
-        switch press.key {
-        case .delete, .deleteForward: deleteDigit(); return .handled
-        case .return: if stage == .new, AppPasscode.isValid(typed) { submit() }; return .handled
-        case .escape: cancel(); return .handled
-        default: return .ignored
+        #if MACOS13
+        // macOS 13 的 KeyEquivalent 沒有 Equatable，改比對字元（Delete = U+007F、向前刪 = U+F728）。
+        switch character {
+        case "\u{7F}", "\u{F728}": deleteDigit()
+        case "\r": if stage == .new, AppPasscode.isValid(typed) { submit() }
+        case "\u{1B}": cancel()
+        default: break
         }
+        #else
+        switch key {
+        case .delete, .deleteForward: deleteDigit()
+        case .return: if stage == .new, AppPasscode.isValid(typed) { submit() }
+        case .escape: cancel()
+        default: break
+        }
+        #endif
     }
-#endif
     #endif
 
     private var header: some View {

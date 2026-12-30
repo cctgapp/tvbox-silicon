@@ -26,9 +26,9 @@ enum MangaSpineLayout {
 }
 
 /// The book turned out on a shelf, if any. One for the whole page.
-@MainActor @Observable final class MangaSpineHand {
+@MainActor final class MangaSpineHand: ObservableObject {
     private(set) var out: String?
-    @ObservationIgnored private var back: Task<Void, Never>?
+    private var back: Task<Void, Never>?
     func pull(_ id: String?) {
         back?.cancel()
         guard id != out else { return }
@@ -107,7 +107,7 @@ struct MangaSpineRow<Link: View, Items: View>: View {
             #endif
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(MangaSpineLayout.space)) } action: { place.frame = $0 }
             #if os(tvOS)
-            .onChange(of: focused) { _, id in hand.pull(id) }
+            .compatOnChange(of: focused) { _, id in hand.pull(id) }
             #endif
             .accessibilityElement(children: .contain)
         }

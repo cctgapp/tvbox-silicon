@@ -48,13 +48,15 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
                 }
                 #endif
             }
+            #if !MACOS13
             .coordinateSpace(.named(MangaSpineLayout.space))
+            #endif
         }
         #if os(tvOS)
         .ignoresSafeArea(edges: .horizontal)
         #endif
         .onAppear { shown = style }
-        .onChange(of: style) { _, next in change(to: next) }
+        .compatOnChange(of: style) { _, next in change(to: next) }
         #if DEBUG
         // `-qaMangaSpine <n>` turns out the nth book of the spine shelf; `-qaMangaTakes 1` takes it off.
         .task {
@@ -524,7 +526,12 @@ private struct MangaBookPreview<Items: View>: View {
     }
 
     private func putBack() {
+        #if MACOS13
+        withAnimation(ContinuousMotion.settle) { landed = false }
+        gone()
+        #else
         withAnimation(ContinuousMotion.settle) { landed = false } completion: { gone() }
+        #endif
     }
 }
 

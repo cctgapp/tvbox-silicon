@@ -7,7 +7,7 @@ import TVCore
 /// bottom of the window, on every page. The transport is on the left, the song in the middle (a
 /// click opens Now Playing), and the menu, lyrics, Up Next, AirPlay and volume on the right.
 struct MusicMacBar: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openWindow) private var openWindow
     @State private var showsChannels = false
     @State private var showsLyricsPicker = false
@@ -142,7 +142,7 @@ struct MusicMacBar: View {
         .frame(minWidth: narrow ? 60 : 160, maxWidth: 360)
         .help(L10n.text("Now Playing"))
         .accessibilityLabel(L10n.text("Now Playing"))
-        .onChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
+        .compatOnChange(of: music.track, initial: true) { _, track in if let track { lastTrack = track } }
     }
 }
 
@@ -154,7 +154,7 @@ extension View {
 }
 
 private struct MusicBarInset: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var shown: ListeningStrip??
     private var shows: ListeningStrip? { ListeningStrip.shown(store) }
     func body(content: Content) -> some View {
@@ -223,7 +223,7 @@ struct NowPlayingWindowChrome: NSViewRepresentable {
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
             window.titleVisibility = .hidden
-            let host = NSHostingView(rootView: MusicMacWindowControls().environment(store))
+            let host = NSHostingView(rootView: MusicMacWindowControls().environmentObject(store))
             host.frame.size = host.fittingSize
             let accessory = NSTitlebarAccessoryViewController()
             accessory.layoutAttribute = .trailing
@@ -286,7 +286,7 @@ struct NowPlayingWindowChrome: NSViewRepresentable {
 
 /// AirPlay, volume and Close, in one glass capsule at the top right of Now Playing.
 private struct MusicMacWindowControls: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var system
     @StoredSetting(MusicPlayerSkin.key) private var skin = MusicPlayerSkin.standard
 
@@ -318,7 +318,7 @@ private struct MusicMacWindowControls: View {
 
 /// The song's progress as a hairline along the bottom of the bar's middle.
 struct MusicMacProgressLine: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let music = store.music
         let total = music.duration ?? 0
@@ -335,7 +335,7 @@ struct MusicMacProgressLine: View {
 /// Elapsed and total beside the song (#6317): the hairline alone said how far, not how long. A view of its own, like the
 /// hairline, so the bar around it isn't drawn again as the song plays.
 private struct MusicMacTimes: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let music = store.music
         if let duration = music.duration, duration > 0 {
@@ -370,7 +370,7 @@ struct MusicMacButton: View {
                 .frame(width: frame, height: frame)
                 .background(Color.primary.opacity(on ? (lit ? 0.14 : 0) : hovering && enabled ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -383,7 +383,7 @@ struct MusicMacButton: View {
 /// The script Chinese lyrics show in (`MusicLyricsScriptPicker`), beside Show Translation: lit while it holds one
 /// script instead of following the app's language.
 private struct MusicLyricsScriptMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovering = false
 
     var body: some View {
@@ -410,7 +410,7 @@ private struct MusicLyricsScriptMenu: View {
 
 /// Play or pause; a spinner while a channel is found, Retry after a failure.
 struct MusicMacPlayButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var size: CGFloat
     var frame: CGFloat
     var body: some View {
@@ -428,7 +428,7 @@ struct MusicMacPlayButton: View {
 
 /// The song's menu: what is playing and from where, Channels, lyrics timing, and Stop.
 struct MusicMacMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(MusicPlayerSkin.key) private var skin = MusicPlayerSkin.standard
     @Binding var showsChannels: Bool
     @Binding var showsSongInfo: Bool
@@ -513,7 +513,7 @@ struct MusicMacMenu: View {
         .help(L10n.text("More"))
         .accessibilityLabel(L10n.text("More"))
         .popover(isPresented: $showsSpeed) { MusicListeningSpeedControls(music: music).frame(width: 300) }
-        .sheet(isPresented: $showsSound) { MusicSoundView().environment(store) }
+        .sheet(isPresented: $showsSound) { MusicSoundView().environmentObject(store) }
         // The same menu is in the bar and in Now Playing: either way the page opens on the section's stack.
         .environment(\.openRoute, .underNowPlaying(store))
         .sheet(isPresented: $showsLyricsLook) { MusicLyricsSettingsView() }
@@ -524,7 +524,7 @@ struct MusicMacMenu: View {
 /// window's foot and Now Playing's top-right controls both use it, so a volume bar no longer sits permanently on
 /// screen in the standard and turntable skins.
 struct MusicMacVolumeButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var size: CGFloat = 13
     @State private var showsVolume = false
 
@@ -537,12 +537,12 @@ struct MusicMacVolumeButton: View {
 
 /// The player's volume between a quiet and a loud speaker.
 struct MusicMacVolume: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     static func symbol(_ volume: Double) -> String {
         volume <= 0 ? "speaker.slash.fill" : volume < 0.34 ? "speaker.wave.1.fill" : volume < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
     }
     var body: some View {
-        @Bindable var music = store.music
+        @ObservedObject var music = store.music
         HStack(spacing: 8) {
             Image(systemName: "speaker.fill").font(.caption).foregroundStyle(.secondary)
             Slider(value: $music.volume, in: 0...1).appControlSize(.small)
@@ -574,7 +574,7 @@ struct MusicMacRoutePicker: NSViewRepresentable {
 /// backdrop blurred from the cover, and the lyrics or Up Next filling the right. Escape, the close
 /// button or the bar's song closes it.
 struct MusicMacNowPlaying: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var system
     @StoredSetting(MusicPlayerSkin.key) private var skin = MusicPlayerSkin.standard
     @State private var tint = Color(white: 0.22)
@@ -598,7 +598,7 @@ struct MusicMacNowPlaying: View {
         .id(showing)
         .transition(.opacity)
         .animation(.smooth(duration: 0.35), value: showing)
-        .onChange(of: skin) { _, skin in MusicSkinAccess.shared.chose(skin) }
+        .compatOnChange(of: skin) { _, skin in MusicSkinAccess.shared.chose(skin) }
         .modifier(MusicSkinRefusalToast())
         .background {
             // Escape closes; Close itself is in the window's toolbar (NowPlayingWindowChrome).
@@ -611,7 +611,7 @@ struct MusicMacNowPlaying: View {
             guard let url = music.track?.artwork, let color = await PosterPalette.average(url) else { return }
             withAnimation(.easeInOut(duration: 0.6)) { tint = color }
         }
-        .onChange(of: music.track == nil) { _, gone in if gone { music.presentsPlayer = false } }
+        .compatOnChange(of: music.track == nil) { _, gone in if gone { music.presentsPlayer = false } }
         .sheet(isPresented: $showsChannels) { MusicAudioSourceView() }
         .sheet(isPresented: $showsLyricsPicker) { MusicLyricsPicker() }
         .sheet(isPresented: $showsSongInfo) { MusicSongInfoView() }
@@ -671,7 +671,11 @@ struct MusicMacNowPlaying: View {
     /// The cover's colour, then the cover itself blurred to a wash over it.
     private func backdrop(_ music: MusicPlaybackSession) -> some View {
         ZStack {
+            #if MACOS13
+            LinearGradient(colors: [tint.opacity(0.88), tint.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            #else
             LinearGradient(colors: [tint.mix(with: .black, by: 0.12), tint.mix(with: .black, by: 0.5)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            #endif
             if let artwork = music.track?.artwork {
                 // Blurred small and drawn once, then scaled up: a full-window blur redrawn every
                 // frame made opening the player and scrolling the lyrics stutter.

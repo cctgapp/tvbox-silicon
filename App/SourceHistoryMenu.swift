@@ -58,7 +58,7 @@ extension Store {
 /// Playback History in a source's or a subscription's menu: a submenu with the current choice ticked, and named under the
 /// row on iPhone and iPad.
 struct SourceHistoryMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     private enum Subject { case site(Site, URL), subscription(Subscription) }
     private let subject: Subject
     private let id: String

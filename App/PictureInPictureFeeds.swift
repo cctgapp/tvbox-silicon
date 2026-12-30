@@ -374,11 +374,13 @@ import UIKit
     /// Hands the painter what to draw now, and again whenever it changes.
     private func watch() {
         guard running, let session else { return }
+        #if !MACOS13
         let overlays = withObservationTracking {
             read(session)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.watch() }
         }
+        #endif
         painter.set(overlays)
     }
 

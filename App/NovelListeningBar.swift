@@ -60,7 +60,7 @@ struct NovelListeningBar: View {
                     ProgressView().appControlSize(.small).frame(width: 36, height: 36)
                 } else {
                     button(reading.phase == .paused ? "play.fill" : "pause.fill", reading.phase == .paused ? "Read Aloud" : "Pause", id: "pause") { reading.togglePause() }
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
                 if !inline {
                     button("xmark", "Stop Reading Aloud", id: "stop") { reading.stop() }.font(.body).foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct NovelListeningBar: View {
         .contextMenu {
             Button(role: .destructive) { reading.stop() } label: { Label(L10n.text("Stop Reading Aloud"), menuIcon: "stop.fill") }
         }
-        .onChange(of: shown, initial: true) { _, now in if let now { last = now } }
+        .compatOnChange(of: shown, initial: true) { _, now in if let now { last = now } }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: L10n.text("Stop Reading Aloud")) { reading.stop() }
     }
@@ -135,20 +135,20 @@ struct NovelListeningRow: View {
 
 /// What the whole app does for a book read aloud outside its reader: opens it again, and gives way to other sound.
 struct NovelListeningHost: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let covers: Namespace.ID
     @State private var reading = NovelReadAloud.shared
     func body(content: Content) -> some View {
-        @Bindable var reading = reading
+        @ObservedObject var reading = reading
         content
             // One sound at a time. The reading stops rather than pausing, as the music does for a video (#289): its place
             // is saved, and the strip belongs to what plays now.
-            .onChange(of: reading.kept != nil) { _, kept in if kept, store.music.phase == .playing { store.music.pause() } }
-            .onChange(of: store.music.phase == .playing) { _, playing in if playing, reading.kept != nil { reading.stop() } }
-            .onChange(of: store.playing != nil) { _, playing in if playing, reading.kept != nil { reading.stop() } }
-            .onChange(of: store.profile.id) { if reading.kept != nil { reading.stop() } }
+            .compatOnChange(of: reading.kept != nil) { _, kept in if kept, store.music.phase == .playing { store.music.pause() } }
+            .compatOnChange(of: store.music.phase == .playing) { _, playing in if playing, reading.kept != nil { reading.stop() } }
+            .compatOnChange(of: store.playing != nil) { _, playing in if playing, reading.kept != nil { reading.stop() } }
+            .compatOnChange(of: store.profile.id) { if reading.kept != nil { reading.stop() } }
             // Said here: the panel that would is closed with its book.
-            .onChange(of: reading.keptFailure) { _, failure in
+            .compatOnChange(of: reading.keptFailure) { _, failure in
                 guard let failure else { return }
                 store.notice = failure
                 reading.keptFailure = nil

@@ -4,7 +4,7 @@ import Observation
 /// The one unsent text draft belonging to a profile on this device (#7572). The file carries only handwritten
 /// message text, the chosen kind and privacy switches, never a generated context, diagnostic log or attachment.
 /// An editor is shared by the profile's windows, so a late send may clear only the revision it actually sent.
-@MainActor @Observable public final class FeedbackDraft {
+@MainActor public final class FeedbackDraft: ObservableObject {
     private struct Record: Codable, Equatable, Sendable {
         var revision = UUID()
         var message = ""
@@ -16,16 +16,16 @@ import Observation
     }
     private var record: Record
     /// Nil for isolated QA, which keeps nothing.
-    @ObservationIgnored private let disk: Disk?
+    private let disk: Disk?
     /// A corrupt or unreadable old draft is not overwritten.
-    @ObservationIgnored private var readFailed = false
-    @ObservationIgnored private var unsaved = false
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    private var readFailed = false
+    private var unsaved = false
+    private var saveTask: Task<Void, Never>?
     private static let saveInterval = Duration.seconds(1)
     /// The saved draft was read: the page shows the editor then.
     public private(set) var isLoaded: Bool
-    @ObservationIgnored private var openViews: Set<UUID> = []
-    @ObservationIgnored private var mediaViews: Set<UUID> = []
+    private var openViews: Set<UUID> = []
+    private var mediaViews: Set<UUID> = []
     private var submitting: Set<UUID> = []
     /// The composer still shows its ordinary live context. It is held in memory only while a page is open.
     public private(set) var context = ""

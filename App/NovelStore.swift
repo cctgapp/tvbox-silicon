@@ -2,21 +2,21 @@ import SwiftUI
 import TVCore
 
 /// The Novels section's state: subscribed Legado book source lists, the bookshelf and the reader's settings.
-@MainActor @Observable final class NovelStore {
+@MainActor final class NovelStore: ObservableObject {
     static let shared = NovelStore()
 
-    private(set) var lists: [NovelSourceList] = NovelSources.shared.lists
+    @Published private(set) var lists: [NovelSourceList] = NovelSources.shared.lists
     /// Lists a page of lists offered, to add one by one in Book Sources.
-    private(set) var offers: [NovelSourceOffer] = NovelSources.shared.offers
-    private(set) var sources: [NovelSource] = NovelSources.shared.all
-    private(set) var enabledKeys: Set<String> = Set(NovelSources.shared.enabled.map(\.key))
-    private(set) var shelf: [NovelLibrary.ShelfBook] = NovelProfileStorage.main.shelf()
+    @Published private(set) var offers: [NovelSourceOffer] = NovelSources.shared.offers
+    @Published private(set) var sources: [NovelSource] = NovelSources.shared.all
+    @Published private(set) var enabledKeys: Set<String> = Set(NovelSources.shared.enabled.map(\.key))
+    @Published private(set) var shelf: [NovelLibrary.ShelfBook] = NovelProfileStorage.main.shelf()
     /// Whose shelf this is (#7599).
-    @ObservationIgnored private var storage = NovelProfileStorage.main
+    private var storage = NovelProfileStorage.main
     /// Goes up each time another profile's shelf opens, so work begun for one doesn't land on the next.
-    @ObservationIgnored private(set) var shelfGeneration = 0
+    private(set) var shelfGeneration = 0
     /// Every profile's shelf. Set by the app; tests and QA's isolated data have one.
-    @ObservationIgnored var allShelves: @MainActor () -> [NovelProfileStorage] = { [] }
+    var allShelves: @MainActor () -> [NovelProfileStorage] = { [] }
     /// What the last search found, kept while the app runs so Back to the search shows it again.
     var lastSearch: (keyword: String, hits: [NovelSearchHit]) = ("", [])
     /// What a change-source search found for each book title, so reopening the picker after picking an unusable source
@@ -44,7 +44,7 @@ import TVCore
     }
     /// Search only the source the section is currently exploring (#2873): the picker cannot list every source
     /// (big lists hold thousands), but the one being browsed is the one the viewer wants to search in.
-    var searchSourceKey: String? {
+    @Published var searchSourceKey: String? {
         didSet { UserDefaults.standard.set(searchSourceKey, forKey: "novel.searchSourceKey"); recomputeScope() }
     }
     /// The source a "current source" search asks: the one being explored, when it is searchable.
@@ -54,7 +54,7 @@ import TVCore
         currentExplore.flatMap { explore in searchable.first { $0.key == explore.key } }
     }
     /// The source whose explore page the section shows.
-    var exploreSource: String? {
+    @Published var exploreSource: String? {
         didSet { UserDefaults.standard.set(exploreSource, forKey: "novel.exploreSource"); recomputeExplore() }
     }
     var exploreRevisions: [String: Int] = [:]
@@ -156,7 +156,7 @@ import TVCore
     }
     /// The picture behind the page, decoded off the main thread when the reader first opens; nil when none is set.
     private(set) var backgroundImage: CGImage?
-    @ObservationIgnored private var backgroundLoaded = false
+    private var backgroundLoaded = false
 
     static let lineHeightRange: ClosedRange<Double> = 1.3...2.4
     static let autoAdvanceRange: ClosedRange<Double> = 2...20
@@ -349,17 +349,17 @@ import TVCore
         currentExplore = explorable.first { $0.key == exploreSource } ?? explorable.first
     }
 
-    private(set) var enabledSources: [NovelSource] = []
-    private(set) var searchable: [NovelSource] = []
-    private(set) var explorable: [NovelSource] = []
+    @Published private(set) var enabledSources: [NovelSource] = []
+    @Published private(set) var searchable: [NovelSource] = []
+    @Published private(set) var explorable: [NovelSource] = []
     /// The audiobook sources among them, which the Audiobooks page lists (#10045).
     private(set) var audioExplorable: [NovelSource] = []
     /// The sources a search asks: the switched-on ones, in the chosen group.
     private(set) var searchScope: [NovelSource] = []
     /// The groups of the searchable sources, biggest first.
     private(set) var searchGroups: [(name: String, count: Int)] = []
-    private(set) var currentExplore: NovelSource?
-    @ObservationIgnored private var names: [String: String] = [:]
+    @Published private(set) var currentExplore: NovelSource?
+    private var names: [String: String] = [:]
     func name(of key: String) -> String {
         if key == NovelLibrary.localSourceKey { return L10n.text("Local Files") }
         return names[key] ?? URL(string: key)?.host() ?? key
@@ -467,12 +467,12 @@ import TVCore
         var fraction: Double { total > 0 ? min(1, Double(done) / Double(total)) : 0 }
     }
     private(set) var caching: [String: Caching] = [:]
-    @ObservationIgnored private var cachingTasks: [String: (run: UUID, task: Task<Void, Never>)] = [:]
+    private var cachingTasks: [String: (run: UUID, task: Task<Void, Never>)] = [:]
     /// Chapter downloads started from the reader (the download sheet, the contents' next fifty), kept here
     /// for the same reason: leaving the reader neither loses them nor starts them twice, and the app
     /// leaving the screen keeps them going with the whole-book caches.
     private(set) var looseDownloads: [UUID: Caching] = [:]
-    @ObservationIgnored private var looseTasks: [UUID: Task<Void, Never>] = [:]
+    private var looseTasks: [UUID: Task<Void, Never>] = [:]
 
     /// Every novel download under way, whole-book and reader-started, for the downloads lifecycle:
     /// a stable id and its progress, so the system progress can follow it off screen. One that is over and only says
@@ -575,7 +575,7 @@ import TVCore
     func isOnShelf(_ book: NovelBook) -> Bool { shelfBook(book) != nil }
     /// Books the details page's shelf button took off in this session, by id: adding one back restores its place and
     /// bookmarks. One Select on On Bookshelf took a started book off, and the next put it back as unread (QA, 12-22).
-    @ObservationIgnored private var takenOff: [String: NovelLibrary.ShelfBook] = [:]
+    private var takenOff: [String: NovelLibrary.ShelfBook] = [:]
     func toggleShelf(_ book: NovelBook, count: Int) {
         if let entry = shelfBook(book) {
             shelf.removeAll { $0.id == entry.id }
@@ -675,7 +675,7 @@ import TVCore
     }
 
     // The check belongs to the shelf, so opening the full grid does not cancel the remaining books.
-    @ObservationIgnored private lazy var checks = NovelShelfChecks { [weak self] book, chapters in
+    private lazy var checks = NovelShelfChecks { [weak self] book, chapters in
         guard let self, self.shelfGeneration == 0 else { return }
         self.syncChapters(chapters, for: book)
     }
@@ -1150,7 +1150,7 @@ struct NovelShelfBookButton<Face: View>: View {
     @State private var cover = CoverZoom()
     @Environment(\.openedCover) private var openedCover
     @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
 
     var body: some View {
         Button { if ticked == nil { Task { await open() } } else { tick() } } label: {

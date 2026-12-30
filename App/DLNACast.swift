@@ -10,7 +10,7 @@ import UIKit
 /// this covers the TVs most homes have. The TV fetches the video itself: straight from the source when the address
 /// needs nothing else, otherwise through `CastRelay` on this device. While the TV plays, the player here stays paused
 /// and its panel drives the TV.
-@MainActor @Observable final class CastController {
+@MainActor final class CastController: ObservableObject {
     static let shared = CastController()
 
     /// The renderers the last search found.
@@ -18,8 +18,8 @@ import UIKit
     private(set) var searching = false
     /// iOS without Apple's multicast entitlement: only TVs that answer a unicast search show up.
     private(set) var multicastBlocked = false
-    @ObservationIgnored private var searchedAt: Date?
-    @ObservationIgnored private var search: Task<Void, Never>?
+    private var searchedAt: Date?
+    private var search: Task<Void, Never>?
 
     /// The TV playing what was sent, while a player here drives it.
     private(set) var device: DLNADevice?
@@ -30,23 +30,23 @@ import UIKit
     private(set) var relayed = false
     private(set) var volume: Int?
     var failure: String?
-    @ObservationIgnored private var poll: Task<Void, Never>?
-    @ObservationIgnored private var cleanup: Task<Void, Never>?
-    @ObservationIgnored private var loading: Task<Void, Error>?
-    @ObservationIgnored private var controls: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var loadingTarget: DLNADevice?
-    @ObservationIgnored private var operation = UUID()
+    private var poll: Task<Void, Never>?
+    private var cleanup: Task<Void, Never>?
+    private var loading: Task<Void, Error>?
+    private var controls: [UUID: Task<Void, Never>] = [:]
+    private var loadingTarget: DLNADevice?
+    private var operation = UUID()
     /// A seek just sent: the TV's old position isn't shown meanwhile, so the bar doesn't jump back.
-    @ObservationIgnored private var heldUntil = Date.distantPast
+    private var heldUntil = Date.distantPast
     /// Where the TV reached, for the player that sent it to record (#10755): position, duration, whether the TV
     /// is paused, and whether the cast is ending (stopped, or the player closed over it). Called at most every
     /// ten seconds while it plays, on each pause and resume, and once at the end, so history and a media
     /// server hear a cast as they hear local playback instead of the place this device paused at.
-    @ObservationIgnored private var onProgress: ((Double, Double, Bool, Bool) -> Void)?
-    @ObservationIgnored private var reportedAt = Date.distantPast
-    @ObservationIgnored private var reportedPaused: Bool?
+    private var onProgress: ((Double, Double, Bool, Bool) -> Void)?
+    private var reportedAt = Date.distantPast
+    private var reportedPaused: Bool?
     #if os(iOS)
-    @ObservationIgnored private var idleBefore: Bool?
+    private var idleBefore: Bool?
     #endif
 
     /// Looks for TVs when the player opens: a few packets, at most every ten minutes unless asked again.

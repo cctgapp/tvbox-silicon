@@ -664,7 +664,9 @@ private struct ReleaseBackdrop: View {
                     .mask { LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom) }
                     .background(.black)
             }
-#endif
+            #else
+            LinearGradient(colors: Self.top + Self.middle + [.black], startPoint: .top, endPoint: .bottom)
+            #endif
         }
         .overlay { LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.35), .black], startPoint: .top, endPoint: .bottom) }
         .accessibilityHidden(true)

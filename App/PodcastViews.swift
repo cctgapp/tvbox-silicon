@@ -214,7 +214,7 @@ struct PodcastsView: View {
         .compatOnChange(of: query) { _, _ in runSearch(immediately: false) }
         #endif
 #if !MACOS13
-        .navigationDestination(item: $opened) { PodcastShowView(feed: $0, hint: openedHint?.feed == $0 ? openedHint : nil) }
+        .compatNavigationDestination(item: $opened) { PodcastShowView(feed: $0, hint: openedHint?.feed == $0 ? openedHint : nil) }
         .refreshable { await library.refreshAll(force: true) }
         .task {
             // Once: coming back from a show runs this again, with the results still here.
@@ -962,7 +962,7 @@ struct PodcastNewEpisodesView: View {
 /// player. There are no episodes, no places and nothing to mark played. This page is for listening: stations are added
 /// and kept on Sources › Music › Radio (owner, 12-27), as every other source.
 struct RadioView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     /// The section picked in the chips; nil shows them all.
     @State private var picked: String?
@@ -1047,7 +1047,7 @@ struct RadioView: View {
         .screenTitle(L10n.text("Radio"))
         .refreshable { await library.refreshAll() }
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         #if !os(tvOS)
         .toolbar {

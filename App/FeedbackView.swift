@@ -22,7 +22,7 @@ enum Support {
 /// TV, which has none to pick), and the diagnostic log goes with it unless the viewer turns it off; they
 /// are uploaded when it is sent (Feedback.Attachment), with the progress in the composer.
 struct FeedbackView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let draft = FeedbackDrafts.editor(for: store.profile)
         Group {
@@ -66,7 +66,7 @@ struct FeedbackView: View {
 }
 
 private struct FeedbackComposer: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     let draft: FeedbackDraft
     let owner: SubscriptionImportCheck.Origin
@@ -198,7 +198,7 @@ private struct FeedbackComposer: View {
             }
             .onDisappear { draft.close(viewID); saveDraft() }
             // The last letters typed, before the app is put away.
-            .onChange(of: scenePhase) { _, phase in if phase != .active { saveDraft() } }
+            .compatOnChange(of: scenePhase) { _, phase in if phase != .active { saveDraft() } }
             #if os(macOS)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in draft.saveBeforeQuitting() }
             #endif
@@ -717,7 +717,7 @@ private struct FeedbackPage: View {
                      matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) { attachLabel }
             .buttonStyle(.borderless)
             .disabled(room <= 0 || sending)
-            .onChange(of: picked) { _, items in
+            .compatOnChange(of: picked) { _, items in
                 guard !items.isEmpty else { return }
                 picked = []
                 add(items.map { item -> @Sendable () async throws -> URL? in { try await item.loadTransferable(type: PickedFile.self)?.url } })
@@ -1430,7 +1430,7 @@ private struct FeedbackDetailsComposer: View {
                      preferredItemEncoding: .current) { label }
             .buttonStyle(.borderless)
             .disabled(room <= 0 || sending)
-            .onChange(of: picked) { _, items in
+            .compatOnChange(of: picked) { _, items in
                 guard !items.isEmpty else { return }
                 picked = []
                 add(items.map { item -> @Sendable () async throws -> URL? in { try await item.loadTransferable(type: PickedFile.self)?.url } })
@@ -1494,7 +1494,7 @@ private extension View {
     /// The page's buttons: capsules on iPhone and iPad, like the app's other buttons there.
     @ViewBuilder func feedbackButton(_ size: ControlSize) -> some View {
         #if os(iOS)
-        appControlSize(size).buttonBorderShape(.capsule)
+        appControlSize(size).compatCapsuleButtonBorder()
         #else
         appControlSize(size)
         #endif

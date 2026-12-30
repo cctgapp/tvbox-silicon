@@ -411,7 +411,7 @@ public enum WatchNowQueue {
     }
 
     /// Why the last playback was not recorded; nil once one is.
-    @ObservationIgnored private var skippedFor: String?
+    private var skippedFor: String?
     /// Notes in the diagnostic log why playing records nothing, once until something is recorded again: a player saves
     /// every few seconds. Never what was played.
     private func skipped(_ reason: String) {
@@ -421,7 +421,7 @@ public enum WatchNowQueue {
     }
 
     /// The year's log on this device (`YearLogStore`), which this history writes to: the main profile's.
-    @ObservationIgnored public var year: YearLogStore?
+    public var year: YearLogStore?
 
     /// `entry` as the newest line of its title, within the limit.
     private func insert(_ entry: PlaybackHistoryEntry) {

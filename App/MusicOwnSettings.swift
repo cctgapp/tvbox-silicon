@@ -342,7 +342,7 @@ enum MusicSourceKind: String, CaseIterable, Identifiable {
 /// One kind of music source on its own page. On iPhone, iPad and Mac LX Music sources and music extensions are cards
 /// with their own pages and an Add sheet; Apple TV keeps its settings list.
 struct MusicSourcesPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let kind: MusicSourceKind
     /// Radio, opened to add the first station.
     var adds = false
@@ -355,6 +355,26 @@ struct MusicSourcesPage: View {
     }
 
     private var page: some View {
+        #if MACOS13
+        mac13Page
+        #else
+        settingsPage
+        #endif
+    }
+
+    #if MACOS13
+    /// macOS 13：LX、音樂擴充與電台頁改由各自的主機頁呈現，sheet 掛在 Form 之外（MusicLXSourcesMac13Page 等）。
+    @ViewBuilder private var mac13Page: some View {
+        switch kind {
+        case .lx: MusicLXSourcesMac13Page()
+        case .extensions: MusicExtensionsMac13Page()
+        case .radio: MusicRadioSourcesMac13Page(adds: adds)
+        default: settingsPage
+        }
+    }
+    #endif
+
+    private var settingsPage: some View {
         SettingsPage(title: kind.title, symbol: kind.symbol, subtitle: kind.subtitle, glassCards: true) {
             switch kind {
             case .order:
@@ -367,12 +387,20 @@ struct MusicSourcesPage: View {
             #if os(tvOS)
             case .lx: MusicLXSourcesSection()
             case .extensions: MusicExtensionsSection()
+            #elseif MACOS13
+            // mac13Page 已攔截這三種頁面，不會走到這裡。
+            case .lx: EmptyView()
+            case .extensions: EmptyView()
             #else
             case .lx: MusicLXSourcesPageContent()
             case .extensions: MusicExtensionsPageContent()
             #endif
             case .spiders: MusicSpiderSourcesSection()
+            #if MACOS13
+            case .radio: EmptyView()
+            #else
             case .radio: MusicRadioSourcesSection(adds: adds)
+            #endif
             case .servers: MusicServersSection()
             case .local:
                 #if os(tvOS)

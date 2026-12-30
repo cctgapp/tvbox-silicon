@@ -1,5 +1,8 @@
+import Combine
 import Foundation
+#if !MACOS13
 import Observation
+#endif
 import SwiftUI
 
 /// `@AppStorage` for a setting whose key has a dot in it (`player.showsTags`, `subscriptions.autoUpdate`), so a change
@@ -19,7 +22,11 @@ import SwiftUI
 @propertyWrapper
 struct StoredSetting<Value>: DynamicProperty {
     @AppStorage private var storage: Value
+    #if MACOS13
+    @ObservedObject private var signal: StoredSettingSignal
+    #else
     private let signal: StoredSettingSignal
+    #endif
     /// The stored value, or the default when there is none.
     private let read: (UserDefaults) -> Value
 
@@ -40,7 +47,11 @@ struct StoredSetting<Value>: DynamicProperty {
 
     private init(_ storage: AppStorage<Value>, key: String, store: UserDefaults?, read: @escaping (UserDefaults) -> Value) {
         _storage = storage
+        #if MACOS13
+        _signal = ObservedObject(wrappedValue: StoredSettingSignal.signal(for: key, in: store ?? .standard))
+        #else
         signal = StoredSettingSignal.signal(for: key, in: store ?? .standard)
+        #endif
         self.read = read
     }
 }
@@ -92,8 +103,8 @@ extension StoredSetting {
 
 /// One setting's change counter, shared by every `@StoredSetting` on the same key and defaults. Reading `version` in
 /// a view's body (or any closure SwiftUI runs to draw it) makes Observation redraw that part when it changes.
-final class StoredSettingSignal: @unchecked Sendable {
-    private var version = 0
+final class StoredSettingSignal: ObservableObject, @unchecked Sendable {
+    @Published private var version = 0
     private let key: String
     let store: UserDefaults
     /// The stored object last seen, so a write that leaves it the same redraws nothing. Main thread only.

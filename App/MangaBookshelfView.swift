@@ -3,7 +3,7 @@ import TVCore
 
 /// The Manga page's Library: every comic the viewer keeps, on the bookshelf style they chose.
 struct MangaBookshelfView: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @StoredSetting(MangaShelfStyle.key) private var style = MangaShelfStyle.covers
     @StoredSetting(MangaBookshelf.Category.key) private var category = MangaBookshelf.Category.all
     @StoredSetting(MangaLibrary.FavoriteSort.shelfKey) private var sort = MangaLibrary.FavoriteSort.recentlyRead
@@ -202,7 +202,7 @@ struct MangaShelfStylePicker: View {
 #if os(tvOS)
 /// Apple TV has no toolbar: the category, the order and the style stand over the shelf.
 struct MangaShelfControlsTV: View {
-    @State private var store = MangaStore.shared
+    @ObservedObject private var store = MangaStore.shared
     @StoredSetting(MangaBookshelf.Category.key) private var category = MangaBookshelf.Category.all
     @StoredSetting(MangaShelfStyle.key) private var style = MangaShelfStyle.covers
     @StoredSetting(MangaLibrary.FavoriteSort.shelfKey) private var sort = MangaLibrary.FavoriteSort.recentlyRead

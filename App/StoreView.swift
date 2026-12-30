@@ -160,9 +160,9 @@ struct StoreView: View {
         .onMoveCommand { if $0 == .left { go(-1) } else if $0 == .right { go(1) } }
         .onTapGesture { if item.shop == nil { wish() } }
         #else
-        .focusable().focusEffectDisabled()
-        .onKeyPress(.leftArrow) { go(-1); return .handled }
-        .onKeyPress(.rightArrow) { go(1); return .handled }
+        .focusable().compatFocusEffectDisabled()
+        .compatOnKeyPress(.leftArrow) { go(-1) }
+        .compatOnKeyPress(.rightArrow) { go(1) }
         #endif
     }
 
@@ -299,7 +299,12 @@ struct StoreView: View {
     }
     private func plate(_ text: String, symbol: String? = nil) -> some View {
         HStack(spacing: Self.small * 0.6) {
-            if let symbol { Image(systemName: symbol).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: wanted && !still) }
+            if let symbol {
+                Image(systemName: symbol).compatSymbolReplaceTransition()
+                    #if !MACOS13
+                    .symbolEffect(.bounce, value: wanted && !still)
+                    #endif
+            }
             Text(text).contentTransition(.opacity)
         }
             .font(.system(size: Self.small + 3, weight: .bold))
@@ -329,7 +334,7 @@ struct StoreView: View {
     }
     private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).contentTransition(.symbolEffect(.replace))
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).compatSymbolReplaceTransition()
                 .frame(width: 48, height: 48).background(item.ink.opacity(0.1), in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -369,11 +374,16 @@ private struct StorePictures: View {
         .ignoresSafeArea()
         .accessibilityHidden(true)
         .onAppear(perform: swing)
-        .onChange(of: item) { swing() }
+        .compatOnChange(of: item) { swing() }
     }
     private func swing() {
         guard !still else { return }
+        #if MACOS13
+        withAnimation(.linear(duration: 0.01)) { sway = 7 }
+        withAnimation(.interpolatingSpring(stiffness: 38, damping: 2.6)) { sway = 0 }
+        #else
         withAnimation(.linear(duration: 0.01)) { sway = 7 } completion: { withAnimation(.interpolatingSpring(stiffness: 38, damping: 2.6)) { sway = 0 } }
+        #endif
     }
 }
 

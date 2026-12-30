@@ -5,7 +5,7 @@ import TVCore
 /// where its own buttons are and draws it in their ink, on their plate (`plate`): a white knob in Studio, glass on the
 /// deck. Rose once liked, or the style's own red.
 struct MusicLikeCurrentButton<Plate: View>: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var celebrating = false
     var size: CGFloat = 15
     var frame: CGFloat = 30
@@ -24,7 +24,7 @@ struct MusicLikeCurrentButton<Plate: View>: View {
                 Image(systemName: liked ? "heart.fill" : "heart")
                     .font(.system(size: size, weight: .semibold))
                     .foregroundStyle(liked ? on : off)
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .modifier(HeartCelebration(running: $celebrating, subject: track.id, on: liked, heartSize: size))
                     .frame(width: frame, height: frame)
                     .background { plate() }

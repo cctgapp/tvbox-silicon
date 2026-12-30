@@ -13,7 +13,7 @@ import WebKit
 
 /// Sources › Book Sources: the subscribed Legado lists, and how many of their sources are on.
 struct NovelSourcesView: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var check = NovelSourceCheck.shared
     @State private var refreshing = false
     @State private var refreshNotice: String?
@@ -266,7 +266,7 @@ struct NovelSourcesView: View {
 /// One list's sources, each switched on or off; search and explore use the ones that are on.
 struct NovelListView: View {
     let url: URL
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var filter = ""
     @State private var working = false
     @State private var message: String?
@@ -421,7 +421,7 @@ struct NovelListView: View {
 /// (iPhone, iPad, Mac), whose cookies then go with its requests.
 struct NovelSignInView: View {
     let source: NovelSource
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var form: NovelSignInForm?
     @State private var values: [String: String] = [:]
     @State private var loadError: String?

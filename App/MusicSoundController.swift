@@ -23,7 +23,7 @@ import TVCore
         }
     }
     /// The player's, whose audio session it is.
-    @ObservationIgnored var mixingChanged: (() -> Void)?
+    var mixingChanged: (() -> Void)?
     private(set) var customPresets = MusicSoundSettings.loadPresets()
     /// Settings given by `-qaSound`, which are never saved.
     private var qaGiven = false
@@ -41,7 +41,7 @@ import TVCore
                 given.curve = preset.curve
                 given.equalizer = true
             }
-            // First: in an @Observable class this assignment already runs didSet, which must not save it.
+            // First: in an class this: ObservableObject assignment already runs didSet, which must not save it.
             qaGiven = true
             settings = given
         } else if qaJSON != nil {

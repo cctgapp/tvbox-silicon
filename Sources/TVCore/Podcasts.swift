@@ -618,7 +618,7 @@ public final class PodcastStore: @unchecked Sendable {
     }
 
     /// An episode came to count as played, here or on another device.
-    @ObservationIgnored public var onPlayed: (@MainActor () -> Void)?
+    public var onPlayed: (@MainActor () -> Void)?
 
     /// The saved episodes among `downloads` played since they were saved, without the one `playing`. One saved again after
     /// it was played, to hear once more, stays until it has been.

@@ -82,11 +82,7 @@ extension View {
 private struct AssistantPushedPage: ViewModifier {
     /// Optional: the Mac's player window carries the Store but not the assistant, and a page pushed in one of its sheets
     /// (the subtitle search's Subtitle Sources) stopped the app with "No Observable object of type AssistantController" (#4539).
-    #if MACOS13
-    private var assistant: AssistantController? { nil }
-    #else
-    @EnvironmentObject private var assistant: AssistantController?
-    #endif
+    @Environment(\.optionalAssistant) private var assistant
     @StoredSetting(AgentSettings.enabledKey) private var enabled = false
     #if os(macOS)
     private let isMac = true

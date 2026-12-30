@@ -1126,7 +1126,7 @@ struct MusicCoverLyrics: View {
     /// Music Settings › Lyrics Under the Cover; off unless switched on.
     static let key = "musicLyricsUnderCover"
     let open: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let music = store.music

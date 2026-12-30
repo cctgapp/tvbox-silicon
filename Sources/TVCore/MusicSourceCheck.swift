@@ -5,7 +5,7 @@ import Observation
 /// with a deadline, so the ones that stopped answering, and are waited for each time a song starts, can be found in one
 /// go. As Check Book Sources (`NovelSourceCheck`): only the listener starts it, and nothing is turned off here. The
 /// answers also reach `MusicHealth`, as a song's do, so a source that fails is asked after the others.
-@MainActor @Observable public final class MusicSourceCheck {
+@MainActor public final class MusicSourceCheck: ObservableObject {
     public static let shared = MusicSourceCheck()
     /// Each source is a script in an engine of its own, with a request budget of its own (`MusicHealth.budget`).
     public nonisolated static let width = 2
@@ -22,9 +22,9 @@ import Observation
     public private(set) var done = 0
     public private(set) var finishedAt: Date?
 
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
     /// Which check is current, so a stopped one's late answers land nowhere.
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
 
     public init() {}
 

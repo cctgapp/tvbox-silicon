@@ -20,7 +20,7 @@ struct ImportConflict: Equatable, Sendable {
 /// after a successful import stays open when the viewer cancelled the picker or the question about a clashing name.
 enum FileImportOutcome: Sendable { case imported, failed, cancelled }
 
-@MainActor @Observable final class Store {
+@MainActor final class Store: ObservableObject {
     let searchModel = SearchModel()
     /// Song search and the music player; both outlive the Music page, so a song keeps playing elsewhere in the app.
     /// The Mac and Apple TV list every kind at once, in rows; a phone or iPad starts on songs.
@@ -78,7 +78,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     private(set) var resumingHistoryID: String?
     private var resumeTask: Task<Void, Never>?
     /// Every enabled subscription merged in list order, plus configured cloud drives.
-    var subscription: Subscription? {
+    @Published var subscription: Subscription? {
         didSet {
             subscriptionRevision &+= 1
             if oldValue?.lives != subscription?.lives { liveSourceCheck.reset() }
@@ -88,22 +88,22 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         }
     }
     /// Bumps whenever `subscription` changes, so lists worked out from its sources can be kept until then.
-    private(set) var subscriptionRevision = 0
+    @Published private(set) var subscriptionRevision = 0
     /// Bumps when a source is marked music or video (`SourceMediaKinds`), for menus and the Sources page.
-    private(set) var sourceKindsRevision = 0
+    @Published private(set) var sourceKindsRevision = 0
     /// The address being typed in to add a subscription.
     var subscriptionAddress: String
     /// What to call the subscription being added; empty shows where it lives instead.
-    var subscriptionName = ""
+    @Published var subscriptionName = ""
     /// Every subscription the viewer added, in the order they merge.
-    var subscriptions: [SubscriptionEntry] = []
+    @Published var subscriptions: [SubscriptionEntry] = []
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list is
     /// not saved (or synced) over it until the viewer adds a subscription again.
-    @ObservationIgnored private var subscriptionListWasDamaged = false
+    private var subscriptionListWasDamaged = false
     /// Why a subscription last failed to refresh, by address; its last good copy stays in use.
-    var subscriptionErrors: [String: String] = [:]
+    @Published var subscriptionErrors: [String: String] = [:]
     /// The last good copy of each subscription, by address.
-    private(set) var documents: [String: Subscription] = [:]
+    @Published private(set) var documents: [String: Subscription] = [:]
     private(set) var favorites: Favorites
     /// The listener's own playlists (#1568).
     private(set) var playlists: MusicPlaylists
@@ -117,26 +117,26 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     private(set) var followedShows: FollowedShows
     /// The movies favorited from Discover (#2782).
     private(set) var followedTitles: FollowedTitles
-    var importing = false
+    @Published var importing = false
     /// Progress of Check Before Importing while probing sources and live playlists (#9594).
-    var importCheckProgress: SubscriptionImportCheck.Progress? = nil
+    @Published var importCheckProgress: SubscriptionImportCheck.Progress? = nil
     /// Subscriptions the viewer asked to check whose check found failed or unchecked sources or live playlists
     /// (#3216), each waiting for the viewer to choose what to import, in the order their links were added, kept to the
     /// page and the profile that asked. None is dropped while its page is open and its profile stays open.
     let reviews = SubscriptionImportCheck.ReviewSession<PendingImport>()
     /// The pre-import check running now (#3216). Cancelled when its page closes (through the page's task) or the
     /// profile changes; a cancelled check holds and imports nothing.
-    @ObservationIgnored private var importCheck: Task<SubscriptionImportCheck.Report, Never>?
+    private var importCheck: Task<SubscriptionImportCheck.Report, Never>?
     /// How many times another profile was opened since launch (#3216). With the profile's id it says which opening of
     /// a profile an import was asked in, so switching away and back while an import waits still stops it.
-    @ObservationIgnored private var profileGeneration = 0
+    private var profileGeneration = 0
     /// The profile an import asked for now belongs to (#3216); pages read it when the viewer taps Add.
     var importOrigin: SubscriptionImportCheck.Origin { .init(profileID: profile.id, generation: profileGeneration) }
-    @ObservationIgnored private var sourceRefresh: Task<Void, Never>?
+    private var sourceRefresh: Task<Void, Never>?
     /// Switched-off subscriptions' saved copies, read off the launch path (`loadSubscriptions`): nothing on the
     /// first frame merges or shows them, so they decode in the background and land in `documents` when ready.
     /// Switching one on waits for this, so its saved copy is used instead of fetching it again.
-    @ObservationIgnored private var deferredCopies: Task<Void, Never>?
+    private var deferredCopies: Task<Void, Never>?
     var error: String?
     /// Why the last subscription import failed. It shows under the address field, not in the app-wide alert: on
     /// iPhone and iPad that alert closed the Add Subscription sheet over it and took the viewer out of the form (#357).
@@ -146,7 +146,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// question whose page goes away is answered Cancel.
     let importConflicts = PromptQueue<ImportConflict, ImportConflictChoice>(fallback: .cancel)
     var notice: String?
-    var playing: Channel? {
+    @Published var playing: Channel? {
         // An episode of a listening source (audiobooks, radio, songs) plays in the music player instead (#289).
         didSet {
             // Even selecting the same episode again starts a new playback ownership.
@@ -166,9 +166,9 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         }
     }
     /// Set while a listening source's episode goes to the video player on purpose.
-    @ObservationIgnored private var playsAsVideo = false
+    private var playsAsVideo = false
     /// When each audiobook chapter's source was last asked for a new address (`renewAudiobook`).
-    @ObservationIgnored private var audiobookRenewals: [String: Date] = [:]
+    private var audiobookRenewals: [String: Date] = [:]
     /// The channels the live channel playing was picked from, in order (its playlist, or the favorites): the player's
     /// Previous and Next Channel and its channel list go through them (#1010).
     var liveLineup: LiveLineup?
@@ -226,7 +226,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         return list.filter { $0.source.isEmpty || sources.contains($0.source) }
     }
     private var recentLiveChanges = 0
-    @ObservationIgnored private var recentLiveTask: Task<Void, Never>?
+    private var recentLiveTask: Task<Void, Never>?
     func removeRecentLive(_ channel: Channel? = nil) {
         let defaults = Profiles.shared.currentDefaults
         RecentLiveChannels.save(channel.map { gone in RecentLiveChannels.load(from: defaults).filter { $0.channel.id != gone.id } } ?? [], to: defaults)
@@ -247,7 +247,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
 
     /// The playlist `liveLineup` is (`LiveSource.id`); nil for the favorites and a search's list.
-    @ObservationIgnored private(set) var liveLineupSource: String?
+    private(set) var liveLineupSource: String?
     /// Keeps a playlist's channel as it starts, and each one switched to in the player, for Play Last Channel (#3985).
     private func rememberLiveChannel(_ channel: Channel) {
         guard let source = liveLineupSource, channel.replay == nil, liveLineup?.position(of: channel) != nil, Incognito.remembers
@@ -292,7 +292,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         return liveLineup?.channels.first { $0.id == id }
     }
     /// Program guide addresses the viewer typed in for live playlists, by playlist address (#802).
-    var guideAddresses: [String: String] {
+    @Published var guideAddresses: [String: String] {
         didSet { if persistsChanges { defaults.set(guideAddresses, forKey: "liveGuideAddresses") } }
     }
     /// The list the channel was picked from, when it holds others to switch to.
@@ -302,12 +302,12 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
     /// The videos whose iPhone watch page is on screen (`PlaybackHistoryContext.id`): their episodes play at the top
     /// of the page instead of in the full-screen player.
-    var watchPageScopes: Set<String> = []
+    @Published var watchPageScopes: Set<String> = []
     /// A standalone full-screen player cover is already on screen: a watch page appearing underneath it (for example
     /// when folding iPhone Duo from its inner display to its outer display, #1967, #1528, #2103) must not steal
     /// playback from the cover or mount a second player underneath it.
     /// Counted, not a flag: a cover replacing another can appear before the old one disappears (#1967).
-    var fullScreenPlayers = 0
+    @Published var fullScreenPlayers = 0
     var fullScreenPlayerPresented: Bool { fullScreenPlayers > 0 }
     /// Watch Together's lobby is on screen: it presents the player itself, full screen.
     var watchLobbyPresented = false
@@ -318,19 +318,19 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// The catalog search sheets on screen, the topmost last: a video picked in one plays in that sheet, so the
     /// sheet presents the player itself. The app's own cover is under the sheet, and a second presentation from
     /// there tears the sheet down (#1618).
-    var catalogSearchSheets: [UUID] = []
+    @Published var catalogSearchSheets: [UUID] = []
     var playbackCatalog: PlaybackCatalog?
     /// The Cloud Files folder the playing file came from; its next file plays after it.
     var filesFolder: CloudFilesFolder?
     var resolvingEpisode: Episode?
     var episodeError: String?
     /// Bounded automatic line switching for the playing catalog episode (#2560).
-    @ObservationIgnored var lineFallback = PlaybackLineFallback()
+    var lineFallback = PlaybackLineFallback()
     /// Bounded automatic source switching once a source's lines have all failed (#10757).
-    @ObservationIgnored var sourceFallback = PlaybackSourceFallback()
+    var sourceFallback = PlaybackSourceFallback()
     /// When a cached episode's next one may be looked for again (`cacheNext`).
-    @ObservationIgnored private var nextCacheAttempts: [String: Date] = [:]
-    var autoPlayNext: Bool {
+    private var nextCacheAttempts: [String: Date] = [:]
+    @Published var autoPlayNext: Bool {
         didSet { if persistsChanges { defaults.set(autoPlayNext, forKey: "autoPlayNextEpisode") } }
     }
     /// When a source's lines have all failed, the same episode is looked for on the other sources and
@@ -341,7 +341,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
     /// While a short episode plays, the next one's first bytes are fetched ahead (`StreamPrecache`), so
     /// switching episodes starts at once. Only what auto-play would play is precached.
-    var precacheNext: Bool {
+    @Published var precacheNext: Bool {
         didSet {
             if !precacheNext { precacheProgressOwner = nil }
             if persistsChanges { defaults.set(precacheNext, forKey: "precacheNextEpisode") }
@@ -349,7 +349,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
     /// How much of a single-file link is fetched ahead, in minutes of video (#4166: 100 MB is a minute of one 4K
     /// episode and ten of another); a playlist's first segments come whole either way.
-    var precacheMinutes: Int {
+    @Published var precacheMinutes: Int {
         didSet { if persistsChanges { defaults.set(precacheMinutes, forKey: StreamPrecache.minutesKey) } }
     }
     /// A ceiling of the viewer's own on one precached prefix, in megabytes; 0 is none (#4166).
@@ -358,16 +358,16 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
     /// Playback reaches this percentage before the next episode's beginning is fetched, as Senplayer's
     /// precache does: fast-forwards and abandoned episodes pull nothing.
-    var precacheProgress: Int {
+    @Published var precacheProgress: Int {
         didSet { if persistsChanges { defaults.set(precacheProgress, forKey: "precacheNextProgress") } }
     }
     /// The progress percentages the player's menu offers.
     static let precacheProgressOptions = [50, 70, 90]
     /// The episode whose beginning was last fetched ahead, when, and how far the one playing had got then.
-    @ObservationIgnored private var precacheTask: Task<Void, Never>?
-    @ObservationIgnored private var precacheFor: (episode: Episode, at: Date, position: Double, early: Bool)?
+    private var precacheTask: Task<Void, Never>?
+    private var precacheFor: (episode: Episode, at: Date, position: Double, early: Bool)?
     /// The channel whose next episode can't be fetched ahead: its source asked for a sign-in nobody completed (#9633).
-    @ObservationIgnored private var precacheNeedsSignIn: Channel?
+    private var precacheNeedsSignIn: Channel?
     /// UI ownership, independent of the stream URL (the same address can belong to different profiles).
     private struct PrecacheProgressOwner {
         let id: UUID
@@ -387,15 +387,15 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     private var episodeTask: Task<Void, Never>?
     /// The next episode's stream, resolved while a short episode plays (#1021, #900): Next, the end of the episode and
     /// the queue start it without asking the source again, so the cover no longer waits on the source each time.
-    @ObservationIgnored private var nextAhead: (episode: Episode, resolved: Channel, at: Date)?
-    @ObservationIgnored private var nextAheadTask: (episode: Episode, task: Task<Void, Never>)?
+    private var nextAhead: (episode: Episode, resolved: Channel, at: Date)?
+    private var nextAheadTask: (episode: Episode, task: Task<Void, Never>)?
     /// Signed links expire: one resolved longer ago than this is asked for again. Its precached copy outlives it
     /// (`StreamPrecache.lifetime`): a fresh resolve that gives the same address still starts from the copy.
     static let nextAheadLifetime: TimeInterval = 5 * 60
     /// Episodes this long or shorter (short dramas, clips) have the next one resolved while they play. A longer one's
     /// is resolved 30 seconds before its end for the queue, as before.
     static let nextAheadLength: Double = 10 * 60
-    var section: AppSection = .home {
+    @Published var section: AppSection = .home {
         // Leaving Search spends its way back: opened again from the sidebar or its own tab, it has no page to
         // return to, and its back button clears the words instead of jumping to an old section (#5849).
         didSet {
@@ -405,13 +405,13 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         }
     }
     /// The section before `section`: where one with no tab opens (`RootView.opensOverPage`).
-    @ObservationIgnored private(set) var previousSection: AppSection = .home
+    private(set) var previousSection: AppSection = .home
     /// The tab Search was opened from (Watch Now's index cards search in place, #3242). Non-nil only while that
     /// search was entered from another tab, so an edge swipe can take the viewer back; cleared once it does.
     var sectionBeforeSearch: AppSection?
     /// Counts video searches started from code (`searchVideos`). Search's stack goes back to its results on each: a
     /// player's Change Source, closed over a title's page on that stack, left the page on screen (#3728).
-    private(set) var videoSearches = 0
+    @Published private(set) var videoSearches = 0
     /// A page the assistant opened, waiting for its section's stack to push it (App/Agent/Tools/AgentNavigation.swift).
     var agentPage: AgentPageRequest?
     /// A Settings row the assistant opened (`settings_open`): Settings scrolls to it and highlights it, as a search
@@ -421,14 +421,14 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// Only the last library window hands its pages to the next one, within this profile and process.
     @ObservationIgnored private(set) var windowNavigation = MacWindowNavigation()
     /// The Settings category shown in the Mac sidebar (`MacSettingsCategory`), kept as the viewer moves around the app.
-    var macSettingsCategory: MacSettingsCategory = .account
+    @Published var macSettingsCategory: MacSettingsCategory = .account
     #endif
     /// A section of the Sources page another page sent the viewer to (Music Settings' Music Sources row): Sources scrolls
     /// to `library.<anchor>` and clears it.
     var sourcesAnchor: String?
     /// The page the app opens on, kept per profile; Watch Now when unset (#1673, #2008, #2246).
     /// Stored, so the Settings picker shows a new choice at once (a value read from UserDefaults isn't observed).
-    var launchSection: AppSection? {
+    @Published var launchSection: AppSection? {
         didSet {
             // Choosing a page, here or through the assistant, ends opening on the last one.
             if launchSection != nil, launchesOnLastPage { launchesOnLastPage = false }
@@ -518,16 +518,16 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     #if os(tvOS)
     /// Apple TV's sidebar as arranged in Settings › Sidebar (#5975, #5359, #1633). Stored, so the sidebar follows the
     /// editor at once; kept for the device rather than per profile, as the phone's tab bar is.
-    var sidebarLayout = TVSidebarLayout(stored: UserDefaults.standard.string(forKey: TVSidebarLayout.storageKey) ?? "") {
+    @Published var sidebarLayout = TVSidebarLayout(stored: UserDefaults.standard.string(forKey: TVSidebarLayout.storageKey) ?? "") {
         didSet { UserDefaults.standard.set(sidebarLayout.stored, forKey: TVSidebarLayout.storageKey) }
     }
     #endif
     /// The Mac sidebar folds away while the manga reader fills the window, and comes back when it closes.
     /// macOS 26 floats the sidebar over the page, so it covered the left part of every comic page.
-    var hidesSidebar = false
+    @Published var hidesSidebar = false
     #if os(macOS)
     /// 小說／漫畫閱讀器的控制列是否顯示；Mac 的音樂列跟著它淡入淡出，不遮住正在閱讀的頁面。
-    var readerChromeVisible = true
+    @Published var readerChromeVisible = true
     #endif
     /// Whether the open profile itself has an enabled subscription with sources or live playlists.
     private var currentProfileUnlocksExtras: Bool {
@@ -595,7 +595,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// Sections the viewer switched off (#8740). Settings can't be one: without it the page itself is unreachable. Nor can
     /// Holidays, whose switch sets Holiday Page (`Festivals.placement`).
     /// The key is written only on iOS, where the switches are; everywhere else the set stays empty.
-    var userHiddenSections: Set<AppSection> = Set((UserDefaults.standard.string(forKey: Store.userHiddenSectionsKey) ?? "")
+    @Published var userHiddenSections: Set<AppSection> = Set((UserDefaults.standard.string(forKey: Store.userHiddenSectionsKey) ?? "")
         .split(separator: ",").compactMap { AppSection(rawValue: String($0)) }).subtracting([.settings, .festival]) {
         didSet {
             let sections = userHiddenSections.subtracting([.settings, .festival])
@@ -619,16 +619,16 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// Rebuilt source rows are expensive (every source is classified and copied) and Watch Now reads
     /// them many times while drawing one frame. The stamp is the inputs, so a later frame reuses the row.
     /// Not observed: views fill these while drawing, and a write would draw every reader again.
-    @ObservationIgnored private var siteListStamp = ""
+    private var siteListStamp = ""
     /// `visibleHistory` and `visibleFavorites` as the last read left them, with what they were worked out from: the pages
     /// read them many times while drawing one frame, and each read walked every history entry against every source.
     /// Not observed, like the rows above: a write here would draw every reader again.
-    @ObservationIgnored private var visibleHistoryCache: (stamp: HistoryStamp, entries: [PlaybackHistoryEntry])?
-    @ObservationIgnored private var unmergedHistoryCache: (stamp: HistoryStamp, entries: [PlaybackHistoryEntry])?
-    @ObservationIgnored private var visibleFavoritesCache: (stamp: FavoritesStamp, items: [FavoriteItem])?
+    private var visibleHistoryCache: (stamp: HistoryStamp, entries: [PlaybackHistoryEntry])?
+    private var unmergedHistoryCache: (stamp: HistoryStamp, entries: [PlaybackHistoryEntry])?
+    private var visibleFavoritesCache: (stamp: FavoritesStamp, items: [FavoriteItem])?
     /// The subscription's sources as `origin|sourceKey`, with the revision they were read at: the history entries and
     /// favorites that name a source are looked up in it, instead of walking every source for each of them.
-    @ObservationIgnored private var presentSources: (revision: Int, keys: Set<String>, named: [String: Int])?
+    private var presentSources: (revision: Int, keys: Set<String>, named: [String: Int])?
     /// What a cached `visibleHistory` was worked out from: only its own inputs. It shared one stamp with
     /// `visibleFavorites`, so a favorite changing rebuilt the history list and — the costly direction — the
     /// position a player saves every few seconds (`PlaybackHistory.record`) rebuilt the favorites list,
@@ -641,19 +641,19 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     private struct FavoritesStamp: Equatable {
         let favorites: Int, subscription: Int
     }
-    @ObservationIgnored private var cloudDrivesObserver: NSObjectProtocol?
+    private var cloudDrivesObserver: NSObjectProtocol?
     /// AList, WebDAV and Emby servers changed here: iCloud sync uploads them (#2884).
-    @ObservationIgnored private var alistServersObserver: NSObjectProtocol?
+    private var alistServersObserver: NSObjectProtocol?
     /// Changes to music, comic, book and live sources and the comic and book shelves, which iCloud sync uploads.
-    @ObservationIgnored private var sourceSyncObservers: [NSObjectProtocol] = []
-    @ObservationIgnored private var livePluginsObserver: NSObjectProtocol?
+    private var sourceSyncObservers: [NSObjectProtocol] = []
+    private var livePluginsObserver: NSObjectProtocol?
     /// The installed live plugins' platforms, shown in Live TV even without a subscription.
-    private(set) var livePluginPlatforms = LivePlugins.shared.platforms
+    @Published private(set) var livePluginPlatforms = LivePlugins.shared.platforms
     /// The installed live plugins and the LX Music sources, listed under Settings › Subscriptions with the subscriptions.
-    private(set) var livePlugins = LivePlugins.shared.installed
-    private(set) var lxSources = LXSourceLibrary.shared.sources
-    @ObservationIgnored private var lxSourcesObserver: NSObjectProtocol?
-    @ObservationIgnored private var developerServerObserver: NSObjectProtocol?
+    @Published private(set) var livePlugins = LivePlugins.shared.installed
+    @Published private(set) var lxSources = LXSourceLibrary.shared.sources
+    private var lxSourcesObserver: NSObjectProtocol?
+    private var developerServerObserver: NSObjectProtocol?
     /// Every live source, hidden ones too: the subscription's (with the plugins' platforms), or the plugins' alone.
     var allLiveSources: [LiveSource] { subscription?.lives ?? livePluginPlatforms.map(\.source) }
     /// Live TV's sources: the ones the viewer hasn't hidden.
@@ -703,7 +703,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         }
     }
     /// Bumped when Sources in History's merge switch changes, so the lists read from it are drawn again.
-    private(set) var historyMergingRevision = 0
+    @Published private(set) var historyMergingRevision = 0
     /// Playback History shows a show watched on several sources as one line (#5069, #6972), kept per profile.
     var mergesHistorySources: Bool {
         get { _ = historyMergingRevision; return HistorySourceMerging.isOn(playbackDefaults) }
@@ -788,10 +788,10 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     func playlistSubscription(_ source: LiveSource) -> SubscriptionEntry? {
         subscriptions.first { entry in documents[entry.address].map { $0.isPlaylistOnly && $0.lives.contains { $0.url == source.url } } == true }
     }
-    @ObservationIgnored private var automaticCache: [Site]?
-    @ObservationIgnored private var orderedCache: [Site]?
-    @ObservationIgnored private var recommendationCache: [Site]?
-    @ObservationIgnored private var groupsCache: [Bool: [SourceGroup]] = [:]
+    private var automaticCache: [Site]?
+    private var orderedCache: [Site]?
+    private var recommendationCache: [Site]?
+    private var groupsCache: [Bool: [SourceGroup]] = [:]
     /// What the cached rows were built from: the merged subscription, which subscriptions are on and what they are
     /// named (renaming one must refresh the source group's title, #2255), and the viewer's pins, hides, and order.
     /// A source rename changes the merged subscription revision but keeps the import date and source count (#8100).
@@ -1385,9 +1385,11 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// `deletingPlayed: false`: deleting reads the music download index, which launch leaves to the
     /// deferred wake above, and `setUpListening` asks for the deletion a turn later instead.
     private func followPlayedEpisodes(deletingPlayed: Bool = true) {
+        #if !MACOS13
         withObservationTracking { _ = music.track?.id } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.followPlayedEpisodes() }
         }
+        #endif
         if deletingPlayed { deletePlayedEpisodes() }
     }
 
@@ -3168,7 +3170,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
 
     // Resolve all folders once per merge or membership change, even when all subscriptions are off.
-    @ObservationIgnored private var folderCache: (subscription: Int, folders: Int, keys: [String: Set<String>])?
+    private var folderCache: (subscription: Int, folders: Int, keys: [String: Set<String>])?
 
     func sourceFolderKeys(_ id: String) -> Set<String> {
         if let cache = folderCache, cache.subscription == subscriptionRevision, cache.folders == sourceFolders.revision {
@@ -3706,10 +3708,10 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// The other source being switched to from the player (`SourceTitleMatch.Candidate.id`), and why the last one didn't play.
     private(set) var switchingSource: String?
     var sourceSwitchError: String?
-    @ObservationIgnored private var sourceSwitchTask: Task<Void, Never>?
+    private var sourceSwitchTask: Task<Void, Never>?
     /// A title switched to another source or season from an iPhone watch page: its scope (`historyContext.id`) → the page's, so the
     /// page's own player goes on showing it rather than the full-screen one (#3981).
-    @ObservationIgnored private(set) var switchedSourceScopes: [String: String] = [:]
+    @Published private(set) var switchedSourceScopes: [String: String] = [:]
 
     /// Change Source in the player (#3981): the episode playing, from `candidate`'s copy of the title, in the same player,
     /// from `position`. Going back to the search results to pick another source was the only way before.

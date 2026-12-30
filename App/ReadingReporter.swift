@@ -98,7 +98,7 @@ extension YearLogStore {
 /// The songs someone played lately, on their profile; one plays when tapped, with the rest after it.
 struct ProfileListenedRow: View {
     let list: Audience.Profile.ListenedList
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let entries = list.items.compactMap { item in item.info.track.map { (item: item, track: $0) } }
@@ -183,7 +183,7 @@ private struct ProfileMediaRow<Content: View>: View {
                 LazyHStack(alignment: .top, spacing: AudienceProfileView.Metrics.posterGap) { content() }
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         #endif
     }

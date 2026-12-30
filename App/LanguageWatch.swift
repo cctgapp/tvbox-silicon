@@ -13,7 +13,7 @@ import TVCore
 ///   - the app came back to the front: System Settings changes the device's language while the app is away, and says so
 ///     only sometimes
 ///   - the system said its language changed, with the app still open on a Mac or an iPad
-@MainActor @Observable final class LanguageWatch {
+@MainActor final class LanguageWatch: ObservableObject {
     static let shared = LanguageWatch()
 
     /// The language the views are built in; a new one makes them build again.

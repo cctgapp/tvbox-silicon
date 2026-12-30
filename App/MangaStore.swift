@@ -6,13 +6,13 @@ import TVCore
 /// The sources, the shelf and the choices about them (the source Browse shows, each comic's reading direction) are the
 /// open profile's, like its videos (#7714, #7700): `open(_:defaults:)` swaps them when the profile changes. How pages
 /// show (reading direction for new comics, brightness, zoom, spreads...) stays the device's, as the player's settings do.
-@MainActor @Observable final class MangaStore {
+@MainActor final class MangaStore: ObservableObject {
     static let shared = MangaStore()
 
-    private(set) var sources: [MangaInstalledSource] = MangaSources.shared.installed
+    @Published private(set) var sources: [MangaInstalledSource] = MangaSources.shared.installed
     /// Sources the viewer hid (#7182): still installed and listed under Comic Sources, but left out of
     /// searching and browsing until shown again. The open profile's, as its sources are.
-    private(set) var hiddenSourceKeys: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "manga.hiddenSources") ?? [])
+    @Published private(set) var hiddenSourceKeys: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "manga.hiddenSources") ?? [])
     /// The sources searching and browsing ask: the installed ones not hidden.
     var visibleSources: [MangaInstalledSource] { sources.filter { !hiddenSourceKeys.contains($0.key) } }
     func setHidden(_ hidden: Bool, _ keys: [String]) {
@@ -30,38 +30,38 @@ import TVCore
         notice = L10n.text("Hidden “%@”. Show it again under Comic Sources › Check Comic Sources.", name(of: key))
     }
     /// What a comic search matches: the title, or the author in the subtitle, as book search offers (#10039).
-    var searchDimension: CatalogSearchDimension = CatalogSearchDimension(rawValue: UserDefaults.standard.string(forKey: "manga.searchDimension") ?? "") ?? .title {
+    @Published var searchDimension: CatalogSearchDimension = CatalogSearchDimension(rawValue: UserDefaults.standard.string(forKey: "manga.searchDimension") ?? "") ?? .title {
         didSet { UserDefaults.standard.set(searchDimension.rawValue, forKey: "manga.searchDimension") }
     }
     /// How closely a comic search filters source answers, as book search offers (#10039).
-    var searchMode: CatalogSearchMode = CatalogSearchMode(rawValue: UserDefaults.standard.string(forKey: "manga.searchMode") ?? "") ?? .fuzzy {
+    @Published var searchMode: CatalogSearchMode = CatalogSearchMode(rawValue: UserDefaults.standard.string(forKey: "manga.searchMode") ?? "") ?? .fuzzy {
         didSet { UserDefaults.standard.set(searchMode.rawValue, forKey: "manga.searchMode") }
     }
-    private(set) var cloudLibraries = CloudComicLibraries()
+    @Published private(set) var cloudLibraries = CloudComicLibraries()
     private(set) var repositories: [URL] = MangaSources.shared.repositories
     /// Where the open profile keeps its comics; the main profile's until the store opens another (`open`).
-    @ObservationIgnored private(set) var storage = MangaProfileStorage.main
+    private(set) var storage = MangaProfileStorage.main
     /// The open profile's defaults, for its choices: the main defaults for the main profile.
-    @ObservationIgnored private var profileDefaults = UserDefaults.standard
+    private var profileDefaults = UserDefaults.standard
     /// Where the shelf below is saved: rows of the open profile's `UserDatabase` (the main one's copied once from its
     /// JSON files).
-    @ObservationIgnored private var shelfStore = MangaShelfStore(database: MangaProfileStorage.main.database, legacyRoot: MangaProfileStorage.main.root)
+    private var shelfStore = MangaShelfStore(database: MangaProfileStorage.main.database, legacyRoot: MangaProfileStorage.main.root)
     /// Bumps when another profile opens, so a check for new chapters begun in the last one doesn't save into this one.
     private(set) var generation = 0
-    @ObservationIgnored private var updateTask: Task<Void, Never>?
-    private(set) var favorites: [MangaLibrary.Favorite] = [] { didSet { favoriteIDs = Set(favorites.map(\.id)) } }
+    private var updateTask: Task<Void, Never>?
+    @Published private(set) var favorites: [MangaLibrary.Favorite] = [] { didSet { favoriteIDs = Set(favorites.map(\.id)) } }
     /// Every cover on a source's page asks whether it is saved.
-    private(set) var favoriteIDs: Set<String> = []
-    private(set) var history: [MangaLibrary.Progress] = []
+    @Published private(set) var favoriteIDs: Set<String> = []
+    @Published private(set) var history: [MangaLibrary.Progress] = []
     /// New chapters of the favorites (#1105).
-    private(set) var updates = MangaUpdates()
-    private(set) var checkingUpdates = false
+    @Published private(set) var updates = MangaUpdates()
+    @Published private(set) var checkingUpdates = false
     /// Shown on the page that started it: a message from a source (UI.showMessage).
     var notice: String?
     /// Until when a site makes requests wait (拷贝漫画's "too many requests").
     var throttledUntil: Date?
     /// The source the Browse page shows: the profile's, as its sources are.
-    var selectedSource: String? {
+    @Published var selectedSource: String? {
         didSet { profileDefaults.set(selectedSource, forKey: "manga.source") }
     }
     var readerMode: MangaReaderMode {
@@ -395,7 +395,7 @@ import TVCore
     }
 
     /// Chapters finished, by comic: read to the end, or marked by hand.
-    private(set) var readChapters = MangaLibrary.ReadChapters()
+    @Published private(set) var readChapters = MangaLibrary.ReadChapters()
 
     func isChapterRead(_ chapter: MangaChapter, of comic: MangaComic) -> Bool { readChapters.isRead(chapter.id, of: comic.identity) }
     func markChapterRead(_ chapter: MangaChapter, of comic: MangaComic) { markChapterRead(id: chapter.id, of: comic) }
@@ -449,7 +449,7 @@ import TVCore
     // MARK: Bookmarked chapters (#3721)
 
     /// Chapters kept to come back to, the latest first. Kept on this device only for now.
-    private(set) var bookmarks: [MangaLibrary.Bookmark] = []
+    @Published private(set) var bookmarks: [MangaLibrary.Bookmark] = []
 
     func bookmarks(of comic: MangaComic) -> [MangaLibrary.Bookmark] { bookmarks.filter { $0.comic.identity == comic.identity } }
     func isBookmarked(_ chapterID: String?, of comic: MangaComic) -> Bool {
@@ -890,7 +890,7 @@ struct MangaShelfRow<Content: View>: View {
             .padding(.vertical, 24)
             #endif
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
     }
 }
 

@@ -14,7 +14,7 @@ enum NovelSection: String, CaseIterable, Identifiable {
 /// The Novels section: the viewer's own books on a bookshelf, and a book source's explore lists. Search looks through every
 /// source at once, as Legado does, and joins the same book from several sources into one result.
 struct NovelView: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var reading: NovelReading?
     @StoredSetting(NovelSection.key) private var chosen = NovelSection.library
     @StoredSetting(NovelShelfKeys.style) private var shelfStyle = MangaShelfStyle.covers
@@ -167,7 +167,7 @@ struct NovelView: View {
             #endif
         }
         .background { MangaTintedBackdrop(tint: featuredStyle == .off || featured.isEmpty ? nil : tint.tint, scene: tint.scene).underSectionBar() }
-        .onChange(of: store.currentExplore?.key) { featured = []; tint.tint = nil; tint.scene = nil }
+        .compatOnChange(of: store.currentExplore?.key) { featured = []; tint.tint = nil; tint.scene = nil }
     }
 
     // MARK: The bar
@@ -254,7 +254,7 @@ struct NovelView: View {
 private struct NovelAddByURLSheet: View {
     let added: (NovelBook) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var address = ""
     @State private var adding = false
     @State private var failure: String?
@@ -354,8 +354,8 @@ struct NovelExploreBrowse: View {
     var choose: ((String) -> Void)? = nil
     /// Told the first books of the list on show, for the covers over it.
     var found: (([NovelBook]) -> Void)? = nil
-    @Environment(Store.self) private var appStore
-    @State private var store = NovelStore.shared
+    @EnvironmentObject private var appStore: Store
+    @ObservedObject private var store = NovelStore.shared
     @State private var kinds: [NovelExploreKind]?
     @State private var failure: String?
     @State private var selected = ""
@@ -477,7 +477,7 @@ struct NovelExploreBrowse: View {
         }
         .task(id: revision) { if loadedRevision != revision { await load() } }
         // Picking a category leaves the search and shows that list again.
-        .onChange(of: selected) { _, _ in query = ""; submitted = ""; searchFocused = false }
+        .compatOnChange(of: selected) { _, _ in query = ""; submitted = ""; searchFocused = false }
         #if os(tvOS)
         .alert(L10n.text("Search This Source"), isPresented: $editingSearch) {
             TextField(L10n.text("Search"), text: $searchDraft).autocorrectionDisabled()
@@ -510,7 +510,7 @@ struct NovelExploreBrowse: View {
                     .submitLabel(.search)
                     .focused($searchFocused)
                     .onSubmit { submitSearch() }
-                    .onChange(of: query) { _, text in
+                    .compatOnChange(of: query) { _, text in
                         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { submitted = "" }
                     }
                     .accessibilityIdentifier("novel.explore.search")
@@ -609,7 +609,7 @@ struct NovelExploreBrowse: View {
                     }
                     .padding(.vertical, 8)
                 }
-                .scrollClipDisabled().tvFocusSection()
+                .compatScrollClipDisabled().tvFocusSection()
                 let branches = branches(sections[shown].rows)
                 let branch = branches?.first { $0.contains { $0.key == currentKey } }
                 let rows = branches.map { [$0.map { $0[0] }] } ?? sections[shown].rows
@@ -759,7 +759,7 @@ struct NovelExploreBrowse: View {
                     .id("section\(index)")
                 }
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
         .accessibilityIdentifier("novel.explore.sections")
     }
@@ -814,7 +814,7 @@ struct NovelExploreBrowse: View {
                     .id(entry.key)
                 }
             }
-            .scrollTargetLayout()
+            .compatScrollTargetLayout()
         }
         .accessibilityIdentifier("novel.explore.sublists")
     }
@@ -832,7 +832,7 @@ struct NovelExploreBrowse: View {
 struct NovelExploreSourcePickerTV: View {
     let current: String
     @Environment(\.dismiss) private var dismiss
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var query = ""
     @FocusState private var focused: String?
 
@@ -881,7 +881,7 @@ struct NovelExploreSourcePicker: View {
     var onlyAudio = false
     let pick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var query = ""
     /// The source in use has been on screen since the list opened (#10511).
     @State private var currentShown = false
@@ -943,7 +943,7 @@ struct NovelExploreSourcePicker: View {
 /// place here; the one Novels browses stays as it was.
 struct NovelAudiobookSourcePage: View {
     let source: NovelSource
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var picked: String?
 
     var body: some View {
@@ -994,7 +994,7 @@ struct NovelBookGrid: View {
             if books.isEmpty, loading, failure == nil { ProgressView().padding(.top, 60) }
             footer
         }
-        .onChange(of: books.prefix(8).map(\.id)) {
+        .compatOnChange(of: books.prefix(8).map(\.id)) {
             guard let found else { return }
             var known = Set<String>()
             var first: [NovelBook] = []
@@ -1067,7 +1067,7 @@ struct NovelBookGrid: View {
 
 /// Searches every switched-on source, a few at a time; the same book from several sources is one result.
 struct NovelSearchView: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var query = ""
     @State private var submitted = ""
     @State private var hits: [NovelSearchHit] = []
@@ -1142,7 +1142,7 @@ struct NovelSearchView: View {
         .onSearchSubmit { submit(query) }
         // Emptied, the field ends the search, and the page and the next visit start empty: the words used to come back
         // whenever the page opened again (#1841).
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             guard text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !submitted.isEmpty else { return }
             submitted = ""; hits = []; searched = 0; failed = 0; searchedKey = nil
             store.lastSearch = ("", [])
@@ -1158,10 +1158,10 @@ struct NovelSearchView: View {
         #if !os(tvOS)
         .toolbar { ToolbarItem { scopeMenu } }
         #endif
-        .onChange(of: store.searchGroup) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchSourceKey) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
-        .onChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchGroup) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchSourceKey) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
+        .compatOnChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { stopping = false; round += 1 } }
         .task(id: "\(submitted)#\(round)#\(stopping)") { await search() }
         .onAppear {
             if submitted.isEmpty, !store.lastSearch.keyword.isEmpty {
@@ -1387,7 +1387,7 @@ struct NovelShelfView: View {
     var hidesAudio = false
     /// Opened to choose books: with the ticks out.
     var startsEditing = false
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @State private var reading: NovelReading?
     @State private var started = false
     /// A full shelf is long: a search finds a book by its title or author, as typed or by pinyin (#7271).
@@ -1632,7 +1632,7 @@ struct NovelShelfView: View {
 /// normally holds them lives in the reader, so a saved value that crashes books on open also takes away the
 /// only way to change it. The page turn and a reset stay within reach here while a book cannot be opened.
 private struct NovelReaderSettingsSheet: View {
-    @State private var store = NovelStore.shared
+    @ObservedObject private var store = NovelStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingReset = false
 
