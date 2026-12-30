@@ -292,7 +292,7 @@ struct AssistantTranscript: View {
                 #endif
             }
 #if !MACOS13
-            .defaultScrollAnchor(.bottom)
+            .compatDefaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
 #endif
             #if os(tvOS)
@@ -418,9 +418,11 @@ private struct AssistantBlockView: View {
             // A soft caret after the last word while the answer arrives; steady with Reduce Motion.
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let on = reduceMotion || Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
-#if !MACOS13
+                #if MACOS13
+                words
+                #else
                 words + Text(" ▍").foregroundStyle(Brand.cyan.opacity(on ? 0.8 : 0.2))
-#endif
+                #endif
             }
         } else {
             words
@@ -919,8 +921,8 @@ struct AssistantEmptyState: View {
             .frame(maxWidth: .infinity)
         }
 #if !MACOS13
-        .scrollBounceBehavior(.basedOnSize)
-        .defaultScrollAnchor(.center)
+        .compatScrollBounceBehavior()
+        .compatDefaultScrollAnchor(.center)
 #endif
     }
     private var titleFont: Font {

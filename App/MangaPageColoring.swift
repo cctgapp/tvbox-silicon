@@ -29,7 +29,7 @@ struct MangaColoringEnginePicker: View {
 
 /// AI Coloring in the reader: the page being read, and the one after it, in colour. Off each time a comic opens. On the
 /// device nothing is sent anywhere; an API key's service is asked about once, since pages go to it and it charges the key.
-@MainActor @Observable final class MangaPageColoring {
+@MainActor final class MangaPageColoring: ObservableObject {
     enum Look { case working, colored(CGImage), plain }
     private(set) var on = false
     /// Shown under the page for a moment: why a page stayed black and white.
@@ -39,19 +39,19 @@ struct MangaColoringEnginePicker: View {
     var needsKey = false
     private(set) var looks: [String: Look] = [:]
     /// Pages known to be on disk or to need nothing, pages that couldn't be coloured, and pages that couldn't be fetched ahead.
-    @ObservationIgnored private var stored: Set<String> = []
-    @ObservationIgnored private var skipped: Set<String> = []
-    @ObservationIgnored private var missing: Set<String> = []
+    private var stored: Set<String> = []
+    private var skipped: Set<String> = []
+    private var missing: Set<String> = []
     /// Until when nothing is coloured ahead: memory ran short.
-    @ObservationIgnored private var tight = Date.distantPast
+    private var tight = Date.distantPast
     #if os(macOS)
     /// The Mac's word that memory is short; the other devices send the app a warning, which the reader passes on.
-    @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
+    private var pressure: DispatchSourceMemoryPressure?
     #endif
     /// The page each kept look and each task is for.
-    @ObservationIgnored private var places: [String: (chapter: Int, page: Int)] = [:]
-    @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored weak var reader: MangaReaderModel?
+    private var places: [String: (chapter: Int, page: Int)] = [:]
+    private var tasks: [String: Task<Void, Never>] = [:]
+    weak var reader: MangaReaderModel?
     private static let agreedKey = "manga.coloringAgreed"
 
     static var service: MangaColoring.Service? {
@@ -108,7 +108,7 @@ struct MangaColoringEnginePicker: View {
     /// Pages on screen now, which their views report. The scrolled readers' position is the page built last, which can be
     /// some pages past the ones being looked at: going by it left those black and white.
     private struct Seen { let image: CGImage, url: String, part: MangaPiece.Part, trim: Bool, chapter: Int, page: Int }
-    @ObservationIgnored private var seen: [String: Seen] = [:]
+    private var seen: [String: Seen] = [:]
 
     /// Pages on screen, counted from the reader's position.
     private var onScreen: ClosedRange<Int> {
@@ -291,7 +291,7 @@ struct MangaColorLayer: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onGeometryChange(for: Bool.self) { $0.frame(in: .global).intersects(viewport) } action: { onScreen = $0 }
-            .onChange(of: Shown(key: shown ? MangaPageColoring.key(url, part: part, trim: trim) : nil, image: ObjectIdentifier(image)), initial: true) {
+            .compatOnChange(of: Shown(key: shown ? MangaPageColoring.key(url, part: part, trim: trim) : nil, image: ObjectIdentifier(image)), initial: true) { _, _ in
                 if shown { coloring.show(image, url: url, part: part, trim: trim, chapter: chapter, page: index) } else { coloring.hide(url: url, part: part, trim: trim) }
             }
             .onDisappear { coloring.hide(url: url, part: part, trim: trim) }

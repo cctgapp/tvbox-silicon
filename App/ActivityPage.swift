@@ -78,6 +78,7 @@ private struct ActivityPage: View {
                     .ignoresSafeArea(edges: .bottom)
             }
             if let failure {
+                #if !MACOS13
                 ContentUnavailableView {
                     Label(activity.title.text(), systemImage: "wifi.exclamationmark")
                 } description: {
@@ -85,6 +86,13 @@ private struct ActivityPage: View {
                 } actions: {
                     Button(L10n.text("Try Again")) { self.failure = nil; loading = true; attempt += 1 }.buttonStyle(.bordered)
                 }
+                #else
+                VStack(spacing: 12) {
+                    Label(activity.title.text(), systemImage: "wifi.exclamationmark")
+                    Text(failure).foregroundStyle(.secondary)
+                    Button(L10n.text("Try Again")) { self.failure = nil; loading = true; attempt += 1 }.buttonStyle(.bordered)
+                }.padding()
+                #endif
             } else if loading {
                 ProgressView()
             }
@@ -150,7 +158,7 @@ private struct ActivityWebView: WebViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
-        #if DEBUG
+        #if DEBUG && !MACOS13
         view.isInspectable = true
         #endif
         view.load(URLRequest(url: address))

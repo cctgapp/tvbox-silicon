@@ -112,19 +112,19 @@ struct NovelPageKey: Equatable {
 }
 
 /// The reader's state: the chapters fetched, where reading is, and the neighbours fetched ahead.
-@MainActor @Observable final class NovelReaderModel {
+@MainActor final class NovelReaderModel: ObservableObject {
     let book: NovelBook
     let chapters: [NovelChapter]
     /// Chapter texts fetched so far, the ones near the reader kept, in the script the reader picked.
     private(set) var contents: [Int: NovelContent] = [:]
     /// The same chapters as the source sent them, to convert again when the script changes (#1007).
-    @ObservationIgnored private var fetched: [Int: NovelContent] = [:]
+    private var fetched: [Int: NovelContent] = [:]
     /// Chapter titles in the picked script, made on first use; the chapters themselves keep the source's titles,
     /// which finding a chapter in another source matches on.
-    @ObservationIgnored private var displayTitles: (script: NovelScript, titles: [String])?
+    private var displayTitles: (script: NovelScript, titles: [String])?
     private(set) var failure: String?
     /// The chapter and place `failure` is about, for trying again.
-    @ObservationIgnored private var failed: (chapter: Int, position: Double, location: Int?)?
+    private var failed: (chapter: Int, position: Double, location: Int?)?
     private(set) var nextFailure: String?
     /// A neighbouring chapter being fetched for a page turn.
     private(set) var fetching: Int?
@@ -133,8 +133,8 @@ struct NovelPageKey: Equatable {
 
     // Page layout.
     private(set) var place: NovelPlace?
-    @ObservationIgnored private var paged: [Int: NovelPages] = [:]
-    @ObservationIgnored private var pagedKey: NovelPageKey?
+    private var paged: [Int: NovelPages] = [:]
+    private var pagedKey: NovelPageKey?
     /// Goes up when pages set without some of their pictures are set again with them.
     private var pictureRound = 0
 
@@ -148,20 +148,20 @@ struct NovelPageKey: Equatable {
     var anchor: String?
     #if os(iOS)
     fileprivate private(set) var scrollRequest: NovelScrollRequest?
-    @ObservationIgnored fileprivate var isManuallyScrolling = false
+    fileprivate var isManuallyScrolling = false
     #endif
     /// Index of each line in `lines` by its id, so anchor lookups stay O(1) as chapters accumulate; not observed.
-    @ObservationIgnored private var lineIndex: [String: Int] = [:]
+    private var lineIndex: [String: Int] = [:]
     /// Heights measured as lines draw, for turning a screen at a time; not observed.
-    @ObservationIgnored var heights: [String: CGFloat] = [:]
+    var heights: [String: CGFloat] = [:]
     /// The longest displacement in the active touch. Tracking the touch must not invalidate the scroll layout.
-    @ObservationIgnored var scrollTouchDistance: CGFloat = 0
-    @ObservationIgnored private var progress = NovelLibrary.ReaderProgress()
+    var scrollTouchDistance: CGFloat = 0
+    private var progress = NovelLibrary.ReaderProgress()
     /// The shelf this book was opened from (#7599): a reader torn down by a profile switch saves nowhere else.
-    @ObservationIgnored private let shelfGeneration = NovelStore.shared.shelfGeneration
-    @ObservationIgnored private var saved = Date.distantPast
+    private let shelfGeneration = NovelStore.shared.shelfGeneration
+    private var saved = Date.distantPast
     /// Goes up with every chapter opened, so one that fails late doesn't replace the one opened after it.
-    @ObservationIgnored private var openings = 0
+    private var openings = 0
 
     init(_ reading: NovelReading) {
         book = reading.book
@@ -558,7 +558,7 @@ struct NovelPageKey: Equatable {
     }
 
     /// Where each scroll line of a chapter starts in its set text, made once per chapter text.
-    @ObservationIgnored private var lineStarts: [Int: [Int]] = [:]
+    private var lineStarts: [Int: [Int]] = [:]
 
     private func starts(_ chapter: Int) -> [Int]? {
         if let starts = lineStarts[chapter] { return starts }
@@ -867,7 +867,7 @@ struct NovelReaderView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
-    @Environment(Store.self) private var appStore
+    @EnvironmentObject private var appStore: Store
     #endif
     #if os(tvOS)
     @FocusState private var textFocused: Bool
@@ -1026,13 +1026,13 @@ struct NovelReaderView: View {
         .navigationBarBackButtonHidden()
         .onAppear { appStore.hidesSidebar = true }
         .onDisappear { appStore.hidesSidebar = false; appStore.readerChromeVisible = true }
-        .onChange(of: chrome, initial: true) { _, shown in appStore.readerChromeVisible = shown }
+        .compatOnChange(of: chrome, initial: true) { _, shown in appStore.readerChromeVisible = shown }
         .modifier(ReaderBarsAtPointer(shown: $chrome, inUse: panel != nil || scrub != nil || showContents || showsSources || showDownload))
         .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(keys: [.downArrow, .space, .pageDown, .rightArrow]) { _ in turn(forward: true); return .handled }
-        .onKeyPress(keys: [.upArrow, .pageUp, .leftArrow]) { _ in turn(forward: false); return .handled }
-        .onKeyPress(.escape) { close(); return .handled }
+        .compatFocusEffectDisabled()
+        .compatOnKeyPress(keys: [.downArrow, .space, .pageDown, .rightArrow]) { turn(forward: true) }
+        .compatOnKeyPress(keys: [.upArrow, .pageUp, .leftArrow]) { turn(forward: false) }
+        .compatOnKeyPress(.escape) { close() }
         #endif
         #if os(tvOS)
         .onExitCommand {
@@ -1044,12 +1044,12 @@ struct NovelReaderView: View {
         }
         // Play/Pause pauses reading aloud wherever focus is: on the bar's buttons it reached only the page before.
         .onPlayPauseCommand { if readAloud.isReading(model) { readAloud.togglePause() } else { withAnimation(.smooth) { chrome.toggle() } } }
-        .onChange(of: chrome, initial: true) { _, shown in
+        .compatOnChange(of: chrome, initial: true) { _, shown in
             guard shown else { return }
             Task { try? await Task.sleep(for: .milliseconds(80)); controlFocus = "contents" }
         }
         // Into the side panel when it opens, and back to Text when Back closes it.
-        .onChange(of: panel) { old, new in
+        .compatOnChange(of: panel) { old, new in
             let side: Set<Panel?> = [.text, .theme, .listen]
             guard side.contains(new) || side.contains(old) else { return }
             Task {
@@ -1088,15 +1088,15 @@ struct NovelReaderView: View {
             .presentationBackground(controlColors.background)
             #endif
         }
-        .onChange(of: store.pageTurn) { old, turn in model.switchLayout(from: old, to: turn) }
+        .compatOnChange(of: store.pageTurn) { old, turn in model.switchLayout(from: old, to: turn) }
         // Read Aloud: the page follows the sentence being read, and turns in the middle of one that runs over it.
-        .onChange(of: readAloud.current) { old, new in follow(from: old, to: new) }
+        .compatOnChange(of: readAloud.current) { old, new in follow(from: old, to: new) }
         .task(id: "\(String(describing: readAloud.current))-\(readAloud.phase == .playing)-\(readAloud.rate)") { await turnWithinSentence() }
-        .onChange(of: chrome) { _, shown in
+        .compatOnChange(of: chrome) { _, shown in
             if shown, panel == nil, readAloud.isReading(model) { panel = .listen }
             if !shown { chromeDismissed = true }
         }
-        .onChange(of: store.font) { _, font in fonts.prepare(font) }
+        .compatOnChange(of: store.font) { _, font in fonts.prepare(font) }
         .task { await store.loadBackground() }
         .task {
             fonts.prepare(store.font)
@@ -1168,7 +1168,7 @@ struct NovelReaderView: View {
             let inUse = panel != nil || scrub != nil || showContents || showsSources || showDownload
             if chromeDismissed, !inUse { withAnimation(.smooth) { chrome = false } }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .compatOnChange(of: scenePhase) { _, phase in
             if phase == .background { model.save(force: true) }
             // Backgrounded mid-swipe, the gesture's onEnded never fires and the page stays
             // half-turned on return (#3152): drop the drag. A turn already animating owns
@@ -1250,14 +1250,14 @@ struct NovelReaderView: View {
                     }
             )
             #endif
-            .onChange(of: key, initial: true) { _, key in pageKey = key }
-            .onChange(of: geometry.size.width, initial: true) { _, width in pageWidth = width }
+            .compatOnChange(of: key, initial: true) { _, key in pageKey = key }
+            .compatOnChange(of: geometry.size.width, initial: true) { _, width in pageWidth = width }
         }
         .ignoresSafeArea()
         #if os(tvOS)
         .focusable(!chrome)
         .focused($textFocused)
-        .focusEffectDisabled()
+        .compatFocusEffectDisabled()
         .onMoveCommand { direction in
             switch direction {
             case .right, .down: turn(forward: true)
@@ -1267,7 +1267,7 @@ struct NovelReaderView: View {
         }
         .onPlayPauseCommand { if readAloud.isReading(model) { readAloud.togglePause() } else { withAnimation(.smooth) { chrome.toggle() } } }
         .onTapGesture { withAnimation(.smooth) { chrome.toggle() } }
-        .onChange(of: chrome) { _, shown in if !shown { textFocused = true } }
+        .compatOnChange(of: chrome) { _, shown in if !shown { textFocused = true } }
         #endif
     }
 
@@ -1616,6 +1616,18 @@ struct NovelReaderView: View {
         }
         #endif
         turning = true
+        #if MACOS13
+        withAnimation(.smooth(duration: 0.3)) {
+            drag = forward ? -pageWidth : pageWidth
+        }
+        model.move(to: target)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            drag = 0
+        }
+        turning = false
+        #else
         withAnimation(.smooth(duration: 0.3)) {
             drag = forward ? -pageWidth : pageWidth
         } completion: {
@@ -1627,6 +1639,7 @@ struct NovelReaderView: View {
             }
             turning = false
         }
+        #endif
     }
 
     #if os(iOS)
@@ -1759,7 +1772,7 @@ struct NovelReaderView: View {
                 }
             )
             .onAppear { viewport = geometry.size.height }
-            .onChange(of: geometry.size.height) { _, height in viewport = height }
+            .compatOnChange(of: geometry.size.height) { _, height in viewport = height }
         }
         .padding(.vertical, store.verticalMargin)
         #else
@@ -1775,7 +1788,7 @@ struct NovelReaderView: View {
                     }
                     footer
                 }
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
                 .frame(maxWidth: maxColumn)
                 .padding(.horizontal, store.margin)
                 .frame(maxWidth: .infinity)
@@ -1783,10 +1796,10 @@ struct NovelReaderView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .scrollPosition(id: $model.anchor, anchor: .top)
-            .onChange(of: model.anchor) { _, _ in model.moved() }
+            .compatScrollPosition(id: $model.anchor, anchor: .top)
+            .compatOnChange(of: model.anchor) { _, _ in model.moved() }
             .onAppear { viewport = geometry.size.height }
-            .onChange(of: geometry.size.height) { _, height in viewport = height }
+            .compatOnChange(of: geometry.size.height) { _, height in viewport = height }
             #if os(iOS) || os(macOS)
             // A scroll drag ending with the finger lifting in the top or bottom zone was also
             // delivered as a tap, turning a page (#3370): only a touch that barely moved counts
@@ -1807,7 +1820,7 @@ struct NovelReaderView: View {
             #if os(tvOS)
             .focusable(!chrome && panel == nil)
             .focused($textFocused)
-            .focusEffectDisabled()
+            .compatFocusEffectDisabled()
             .onMoveCommand { direction in
                 switch direction {
                 case .down, .right: turn(forward: true)
@@ -1817,7 +1830,7 @@ struct NovelReaderView: View {
             }
             .onPlayPauseCommand { if readAloud.isReading(model) { readAloud.togglePause() } else { withAnimation(.smooth) { chrome.toggle() } } }
             .onTapGesture { withAnimation(.smooth) { chrome.toggle() } }
-            .onChange(of: chrome) { _, shown in if !shown { textFocused = true } }
+            .compatOnChange(of: chrome) { _, shown in if !shown { textFocused = true } }
             #endif
         }
         // Above and below the column, the text stops short of the screen's edges.
@@ -2587,7 +2600,7 @@ struct NovelReaderView: View {
             VStack(alignment: .leading, spacing: 40) {
                 HStack(spacing: 14) {
                     Image(systemName: active && reading.phase == .playing ? "waveform" : "headphones")
-                        .symbolEffect(.variableColor.iterative, isActive: active && reading.phase == .playing)
+                        .compatVariableColorSymbolEffect(isActive: active && reading.phase == .playing)
                     Text(reading.statusText(active: active)).lineLimit(1)
                     if active, reading.phase == .starting || reading.phase == .buffering { ProgressView() }
                 }
@@ -2597,7 +2610,7 @@ struct NovelReaderView: View {
                         .buttonStyle(NovelRoundButtonStyle()).disabled(!active)
                         .accessibilityLabel(L10n.text("Previous Sentence"))
                     Button { if active { reading.togglePause() } else { startReading() } } label: {
-                        Image(systemName: playing ? "pause.fill" : "play.fill").contentTransition(.symbolEffect(.replace))
+                        Image(systemName: playing ? "pause.fill" : "play.fill").compatSymbolReplaceTransition()
                     }
                     .buttonStyle(NovelRoundButtonStyle(size: 96))
                     .disabled(reading.waitsForModel)
@@ -2673,7 +2686,7 @@ struct NovelReaderView: View {
             .glassRowInsets()
             .padding(.vertical, 50)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .frame(width: 780)
         .frame(maxHeight: .infinity)
         .background {
@@ -3223,7 +3236,7 @@ struct NovelReaderView: View {
             }
         }
         #if os(iOS)
-        .onChange(of: pickedPhoto) { _, item in
+        .compatOnChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
@@ -4053,10 +4066,17 @@ extension NovelReaderContents {
 
     @ViewBuilder fileprivate var bookmarkList: some View {
         if bookmarks.isEmpty {
+            #if !MACOS13
             ContentUnavailableView(L10n.text("No Bookmarks"), systemImage: "bookmark",
                                    description: Text(L10n.text("Use the bookmark button at the top of the page to mark your place.")))
                 .foregroundStyle(colors.text)
                 .frame(maxHeight: .infinity)
+            #else
+            VStack(spacing: 10) {
+                Label(L10n.text("No Bookmarks"), systemImage: "bookmark")
+                Text(L10n.text("Use the bookmark button at the top of the page to mark your place.")).foregroundStyle(.secondary)
+            }.foregroundStyle(colors.text).frame(maxHeight: .infinity)
+            #endif
         } else {
             #if os(tvOS)
             // Settings-style rows: the list's focus turned the page-coloured text pale on white (owner's QA, 12-22).
@@ -4091,7 +4111,7 @@ extension NovelReaderContents {
                 .glassRowInsets()
                 .padding(.horizontal, 40)
             }
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             #else
             List {
                 ForEach(bookmarks) { bookmark in

@@ -108,7 +108,7 @@ public protocol AgentDescribedTool: AgentTool {
     // MARK: The loop
 
     /// What the model thought so far in the turn being streamed, kept with it (`AgentMessage.reasoning`).
-    @ObservationIgnored private var reasoning: AgentMessage.Reasoning?
+    private var reasoning: AgentMessage.Reasoning?
 
     private func start() {
         failure = nil

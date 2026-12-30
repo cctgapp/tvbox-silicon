@@ -47,7 +47,7 @@ struct MusicView: View {
     }
     /// The shelves, even after a search on the search page: coming back from it lands on music, not on its results.
     private var showsHome: Bool { searchesHere ? store.musicSearch.query.isEmpty && !isSearchPage : true }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     @State private var albumOrder = MusicAlbumSearchOrder.relevance
     /// The query Return was pressed for: its direct hit plays once the search knows it. Typing
@@ -182,7 +182,7 @@ struct MusicView: View {
         #if os(macOS)
         .searchBackButton(!search.query.isEmpty) { query = ""; search.clear() }
         #endif
-        .onChange(of: query) { _, text in
+        .compatOnChange(of: query) { _, text in
             if text.trimmingCharacters(in: .whitespacesAndNewlines) != autoPlayQuery { autoPlayQuery = nil }
             #if os(tvOS)
             // As in Global Search: typing only edits the query, and results change when it is
@@ -197,7 +197,7 @@ struct MusicView: View {
             remember(query)
             search.search(query, kind: Self.searchKind, immediately: true); playDirectHitIfReady()
         }
-        .onChange(of: search.busy) {
+        .compatOnChange(of: search.busy) {
             playDirectHitIfReady()
             #if DEBUG
             if !search.busy, UserDefaults.standard.bool(forKey: "qaMusicOpen"), qaOpened == nil { qaOpened = search.collections.first }
@@ -211,7 +211,7 @@ struct MusicView: View {
         #if DEBUG && os(tvOS)
         // `-qaNowPlayingTab 1` (with `-qaMusicPlay 1 -qaMusicStayOnPage 1`) moves to the sidebar's
         // Now Playing once the song is loaded, for screenshots.
-        .onChange(of: store.music.track != nil) { _, loaded in
+        .compatOnChange(of: store.music.track != nil) { _, loaded in
             if loaded, UserDefaults.standard.bool(forKey: "qaNowPlayingTab") { store.section = .nowPlaying }
         }
         #endif
@@ -225,7 +225,7 @@ struct MusicView: View {
         }
         .navigationDestination(isPresented: $qaSearch) { MusicView(isSearchPage: true) }
         .navigationDestination(isPresented: $qaHomePicker) { MusicHomeSourcePicker() }
-        .navigationDestination(item: $qaHomeSource) { MusicSourcePage(source: $0) }
+        .compatNavigationDestination(item: $qaHomeSource) { MusicSourcePage(source: $0) }
         .navigationDestination(isPresented: $qaOwnPage) {
             #if os(macOS)
             MusicOwnQA.destination().musicBar()
@@ -239,7 +239,7 @@ struct MusicView: View {
         }
         #endif
         #if DEBUG
-        .navigationDestination(item: $qaPage) { page in
+        .compatNavigationDestination(item: $qaPage) { page in
             Group {
                 switch page {
                 case "artists": MusicLikedArtistsView()
@@ -261,7 +261,7 @@ struct MusicView: View {
         .onAppear { if let list = MusicQADemo.list, qaOpened == nil { qaOpened = list } }
         // `-qaMusicOpenShelf <shelf id prefix>` opens the first list on that Music page shelf (`spider:` for a source
         // marked music, `ext:` for an extension) once the shelves are in.
-        .onChange(of: store.musicHomes.model(home).sections.map(\.id)) { _, ids in
+        .compatOnChange(of: store.musicHomes.model(home).sections.map(\.id)) { _, ids in
             guard qaOpened == nil, let prefix = UserDefaults.standard.string(forKey: "qaMusicOpenShelf"),
                   let shelf = store.musicHomes.model(home).sections.first(where: { $0.id.hasPrefix(prefix) }) else { return }
             qaOpened = shelf.collections.first
@@ -271,10 +271,10 @@ struct MusicView: View {
             let demo = UserDefaults.standard.string(forKey: "qaImportDemo")
             if demo != nil || UserDefaults.standard.string(forKey: "qaImportText") != nil, qaImportPage == nil { qaImportPage = demo == "playlists" ? "playlists" : "import" }
         }
-        .navigationDestination(item: $qaImportPage) { page in
+        .compatNavigationDestination(item: $qaImportPage) { page in
             if page == "playlists" { MusicPlaylistsView() } else { MusicPlaylistImportView() }
         }
-        .navigationDestination(item: $qaOpened) {
+        .compatNavigationDestination(item: $qaOpened) {
             #if os(macOS)
             MusicCollectionView(collection: $0).musicBar()
             #else
@@ -283,8 +283,8 @@ struct MusicView: View {
         }
         #endif
         .musicPickerBar(picker, tracks: search.results)
-        .onChange(of: search.query) { picker.end() }
-        .onChange(of: search.kind) { picker.end() }
+        .compatOnChange(of: search.query) { picker.end() }
+        .compatOnChange(of: search.kind) { picker.end() }
         .musicPlayerInset()
         // What a lock in the Player Style menu means, once a locked style is picked there (#5373).
         .modifier(MusicSkinRefusalToast(picks: true))
@@ -318,7 +318,7 @@ struct MusicView: View {
         .tabTitle(L10n.text(isSearchPage ? "Search" : "Music"))
         #if os(macOS)
         // The sidebar already names the page; a title over the shelves only covers the artwork (owner, 12-20).
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         #if !os(tvOS)
         .toolbar {
@@ -448,7 +448,7 @@ struct MusicView: View {
 
     @ViewBuilder private func content(_ search: MusicSearchModel) -> some View {
         if showsHome {
-            MusicHome(source: home, chosenID: $homeID) { showsSettings = true }
+            MusicHome(homes: store.musicHomes, source: home, chosenID: $homeID) { showsSettings = true }
         } else if search.query.isEmpty {
             EmptyView()
         } else if search.results.isEmpty && search.collections.isEmpty && search.busy {
@@ -620,7 +620,8 @@ enum MusicLayout {
 
 /// The Music page with nothing searched: continue listening, shelves to browse, and what played recently.
 private struct MusicHome: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
+    @ObservedObject var homes: MusicHomes
     /// The Continue Playing card on screen (`lingers`).
     @State private var continuing: MusicResumePoint??
     #if !os(tvOS)
@@ -664,7 +665,7 @@ private struct MusicHome: View {
 
     @ViewBuilder private var shelves: some View {
         let library = store.music.library
-        let browse = store.musicHomes.model(source)
+        let browse = homes.model(source)
         let resumable = store.music.track == nil ? library.musicResumePoint : nil
         let listening = store.music.track == nil ? listeningPoint : nil
         let downloads = !MusicDownloadLibrary.shared.items.isEmpty
@@ -861,7 +862,7 @@ private struct MusicHome: View {
 }
 
 private struct MusicContinueCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let point: MusicResumePoint
     let track: MusicTrack
     /// A listening queue's card (#10353), beside the songs' Continue Playing.
@@ -915,7 +916,7 @@ private struct MusicContinueCard: View {
 }
 
 struct MusicTrackRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.musicAlbumOnScreen) private var albumOnScreen
     let track: MusicTrack
@@ -985,7 +986,7 @@ struct MusicTrackRow: View {
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
                 .background { Surface() }
-                .environment(store)
+                .environmentObject(store)
         }
         #else
         return ZStack(alignment: .leading) {
@@ -1095,7 +1096,7 @@ struct MusicTrackRow: View {
 /// The heart at a song row's end (#3182, #5108): likes the song where it is listed, in charts, search results and every
 /// list, without opening its menu. Quiet until liked, then rose.
 struct MusicRowHeart: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var celebrating = false
     let track: MusicTrack
     /// Whether a song not liked shows its outline; a Mac table shows it only under the pointer.
@@ -1118,7 +1119,7 @@ struct MusicRowHeart: View {
             Image(systemName: on ? "heart.fill" : "heart")
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(on ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.tertiary))
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
                 .modifier(HeartCelebration(running: $celebrating, subject: track.id, on: on, heartSize: size))
                 .opacity(on || revealed ? 1 : 0)
                 .frame(width: side, height: MusicRowHeart.height)
@@ -1257,7 +1258,11 @@ struct MusicAlbumCoverButton: View {
 extension View {
     /// `-qaMusicScrollEnd 1` keeps a music page scrolled to its end as it fills, for screenshots of what's at the bottom.
     @ViewBuilder func qaScrollsToEnd() -> some View {
+        #if MACOS13
+        self
+        #else
         if UserDefaults.standard.bool(forKey: "qaMusicScrollEnd") { defaultScrollAnchor(.bottom) } else { self }
+        #endif
     }
 }
 #endif
@@ -1271,7 +1276,7 @@ extension View {
 /// the album whose page this is, a list with no stack to push onto. Callers style it from outside.
 struct MusicTrackLink<Face: View>: View {
     enum Target { case album, artist }
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.musicAlbumOnScreen) private var albumOnScreen
     let target: Target
@@ -1375,8 +1380,10 @@ private extension View {
     @ViewBuilder func linkLift() -> some View {
         #if os(iOS)
         contentShape(.hoverEffect, .rect(cornerRadius: 6)).hoverEffect(.highlight)
-        #else
+        #elseif !MACOS13
         pointerStyle(.link)
+        #else
+        self
         #endif
     }
 }
@@ -1435,7 +1442,7 @@ extension EnvironmentValues {
 /// Kuwo listed, finds it by an album search first.
 struct MusicTrackAlbumView: View {
     let track: MusicTrack
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var album: MusicCollection?
     @State private var searched = false
 
@@ -1471,7 +1478,7 @@ struct MusicTrackAlbumView: View {
 
 /// Likes an album or playlist, or unlikes it: Liked Albums & Playlists on the Music page keeps them (#720).
 struct MusicCollectionLikeButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var celebrating = false
     let collection: MusicCollection
     /// Only the heart, for a row of round buttons, in a square this wide when given.
@@ -1561,7 +1568,7 @@ private struct MusicLikedCollectionsLink: View {
 
 /// Albums and playlists liked from their pages, newest first (#720). Unlike one from its menu, or on its page.
 struct MusicLikedCollectionsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("Liked Albums & Playlists") }
 
@@ -1591,7 +1598,7 @@ struct MusicLikedCollectionsView: View {
         .screenBackdrop()
         .screenTitle(Self.title)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -1605,7 +1612,7 @@ struct MusicLikedCollectionsView: View {
 /// first; every one of them is on All Songs. The albums are what an album search finds (`MusicDiscography`).
 struct MusicArtistView: View {
     let name: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if DEBUG
     @Environment(\.openRoute) private var openRoute
     #endif
@@ -1635,7 +1642,7 @@ struct MusicArtistView: View {
         .screenTitle(name)
         .musicPickerBar(picker, tracks: top)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -1655,7 +1662,7 @@ struct MusicArtistView: View {
         }
         #if DEBUG
         // `-qaMusicAllSongs popular|latest` opens All Songs in that order once the songs are in.
-        .onChange(of: search?.busy) { _, busy in
+        .compatOnChange(of: search?.busy) { _, busy in
             guard busy == false, let search, let order = UserDefaults.standard.string(forKey: "qaMusicAllSongs").flatMap(MusicArtistSongOrder.init(rawValue:)),
                   let openRoute else { return }
             let name = name, top = apple?.topSongs ?? [], releases = releases
@@ -1852,7 +1859,7 @@ struct MusicArtistSongsView: View {
     let top: [AppleMusicCatalog.Song]
     /// The artist's releases, which date the songs no catalog dated.
     let releases: MusicDiscography?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var order: MusicArtistSongOrder
     @State private var picker = MusicSongPicker(.list)
 
@@ -1893,7 +1900,7 @@ struct MusicArtistSongsView: View {
         .screenTitle(title)
         .musicPickerBar(picker, tracks: tracks)
         #if os(macOS)
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -1988,7 +1995,7 @@ struct MusicReleaseShelf: View {
 /// An album or playlist: its tracks, Play and Shuffle. Playing a track queues the whole list from it.
 struct MusicCollectionView: View {
     let collection: MusicCollection
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var tracks: [MusicTrack] = []
     @State private var loading = false
     @State private var error: String?
@@ -2021,14 +2028,14 @@ struct MusicCollectionView: View {
         .musicPickerBar(picker, tracks: tracks)
         #if DEBUG
         // `-qaSelect <n>` picks the first n songs once they're loaded, for screenshots.
-        .onChange(of: tracks.count) {
+        .compatOnChange(of: tracks.count) {
             let count = UserDefaults.standard.integer(forKey: "qaSelect")
             if count > 0, !picker.active, !tracks.isEmpty { picker.begin(); for track in tracks.prefix(count) { picker.toggle(track) } }
         }
         #endif
         #if os(macOS)
         // The header already names it in large type.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)
@@ -2260,7 +2267,7 @@ struct MusicLikedLink: View {
 /// The songs saved with Like, newest first, or sorted by title, artist or album and narrowed to one artist (#5536). Play,
 /// Shuffle and Add to Up Next treat what shows as one list, so liking songs is all it takes to build a playlist.
 struct MusicLikedView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var title: String { L10n.text("Liked Songs") }
     /// Narrows the list by title, artist or album (#1854); Play and Shuffle then take what shows.
@@ -2317,7 +2324,7 @@ struct MusicLikedView: View {
         .screenTitle(Self.title)
         #if os(macOS)
         // The header names it in large type, as on the other Music pages.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         .musicPickerBar(picker, tracks: tracks)
@@ -2326,7 +2333,7 @@ struct MusicLikedView: View {
         #endif
         .task { await MusicLikedCovers.fill(store.favorites) }
         // An artist no longer among the liked songs isn't a filter any more.
-        .onChange(of: liked.count) {
+        .compatOnChange(of: liked.count) {
             if let artist, !liked.contains(where: { $0.artists.contains { MusicLikedArtist.key($0) == artist } }) { self.artist = nil }
         }
         #if DEBUG
@@ -2572,7 +2579,7 @@ private struct MusicLikedSearchBar: View {
 /// so a long history stops pushing the rest of the page down (#2004). The rows are the home's, each
 /// removable from its menu, and Clear empties the list as it always did.
 struct MusicRecentlyPlayedView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let library = store.music.library
@@ -2605,7 +2612,7 @@ struct MusicRecentlyPlayedView: View {
         .screenTitle(L10n.text("Recently Played"))
         #if os(macOS)
         // The section header names it, as on the other Music pages.
-        .toolbar(removing: .title)
+        .compatToolbarRemovingTitle()
         #endif
         .musicPlayerInset()
         #if os(tvOS)

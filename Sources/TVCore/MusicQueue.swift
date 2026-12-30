@@ -432,9 +432,9 @@ public struct MusicHistoryEntry: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// The year's log on this device (`YearLogStore`): what leaves the history leaves it too.
-    @ObservationIgnored public var year: YearLogStore?
+    public var year: YearLogStore?
     /// Called after the viewer changes Recently Played (not after `adoptHistory`), for iCloud sync (#10359).
-    @ObservationIgnored public var onHistoryChange: (@MainActor () -> Void)?
+    public var onHistoryChange: (@MainActor () -> Void)?
 
     public func remove(_ entry: MusicHistoryEntry) {
         if let track = entry.track { year?.forget(track) }

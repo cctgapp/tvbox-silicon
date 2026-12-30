@@ -13,7 +13,7 @@ import UserNotifications
 /// Connect Agents (Docs/agent.md "Other agents"): the assistant's tools for agents on other machines, through
 /// `AgentServer`. Off until the viewer turns it on. It needs no model of its own and works with the assistant off.
 /// What reads, opens or plays runs at once; a change asks on this device first, and removing or overwriting always does.
-@MainActor @Observable final class AssistantServer {
+@MainActor final class AssistantServer: ObservableObject {
     static let shared = AssistantServer()
     private static let onKey = "assistant.server", wifiKey = "assistant.server.keyOnWiFi", relayKey = "assistant.server.relay", tunnelKey = "assistant.server.tunnel", secret = "server key"
 
@@ -75,17 +75,17 @@ import UserNotifications
     private(set) var isAsking = false
     var current: Visit? { visits.first { !$0.ended } }
 
-    @ObservationIgnored private weak var store: Store?
-    @ObservationIgnored private var server: AgentServer?
-    @ObservationIgnored private var relay: AgentRelay?
-    @ObservationIgnored private var tunnel: AgentTunnel?
+    private weak var store: Store?
+    private var server: AgentServer?
+    private var relay: AgentRelay?
+    private var tunnel: AgentTunnel?
     private func hangUp() { relay?.stop(); tunnel?.stop() }
-    @ObservationIgnored private var context: AgentToolContext?
-    @ObservationIgnored private var question: AssistantServerQuestion?
-    @ObservationIgnored private var wasAway = false
+    private var context: AgentToolContext?
+    private var question: AssistantServerQuestion?
+    private var wasAway = false
     #if os(iOS)
     /// How many of Connect Agents' pages are open: it and the ones it leads to.
-    @ObservationIgnored private var pages = 0
+    private var pages = 0
     private var isShown: Bool { pages > 0 }
     func page(opens: Bool) {
         pages = max(0, pages + (opens ? 1 : -1))
@@ -97,8 +97,8 @@ import UserNotifications
     /// How long after an agent's last call the app still waits for its next one in the background with that page closed:
     /// opening a title for the viewer closes it.
     private static let linger: TimeInterval = 600
-    @ObservationIgnored private var lastCall = Date.distantPast
-    @ObservationIgnored private var lingering: Task<Void, Never>?
+    private var lastCall = Date.distantPast
+    private var lingering: Task<Void, Never>?
 
     /// Keeps the agent's connection while the viewer uses another app (`BackgroundRun`).
     private func keepRunning() {

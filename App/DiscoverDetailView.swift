@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TVCore
 import AVKit
@@ -1505,16 +1506,16 @@ private struct DiscoverSeasonPicker: View {
     private static var current: TitleSearchOverride.Context { .init(profile: Profiles.shared.currentID) }
     var isCurrent: Bool { context == Self.current }
     /// The results that are the title, best first (`SourceTitleMatch.ranked`).
-    private(set) var matches: [SourceTitleMatch.Candidate] = []
+    @Published private(set) var matches: [SourceTitleMatch.Candidate] = []
     /// The one whose episodes show: the best match, or the one chosen under Change Source.
-    private(set) var chosen: SourceTitleMatch.Candidate?
+    @Published private(set) var chosen: SourceTitleMatch.Candidate?
     /// The viewer picked `chosen` under Change Source themselves, rather than the page settling on the best
     /// match: their source then stands while they change season (#10089).
-    private(set) var pickedByViewer = false
+    @Published private(set) var pickedByViewer = false
     /// Every source asked has answered.
-    private(set) var finished = false
+    @Published private(set) var finished = false
     /// Explicitly stopped by the viewer, unlike suspending a search when leaving its page.
-    private(set) var userStopped = false
+    @Published private(set) var userStopped = false
     /// The name the title is searched by when the viewer set no keyword for it (#8141).
     private let name: String
     /// The title's own id, which its season and source are kept under (#4726), and the source kept there.
@@ -1525,7 +1526,7 @@ private struct DiscoverSeasonPicker: View {
     private var answeredSources: Set<String> = []
     private var graceExpired = false
     /// The subscription being searched, for the sources the first search left out.
-    private var subscribed: Subscription?
+    private var subscribed: TVCore.Subscription?
     private var wanted: SourceTitleMatch.Wanted
     /// The names the page matches results by (#2744), and TMDB's other names once its details came (#2608): the viewer's
     /// keyword is matched as one more, never instead of them.
@@ -1541,13 +1542,13 @@ private struct DiscoverSeasonPicker: View {
     private var unsaved: TitleSearchOverride.Choice?
     private var editedPrivately = false
     /// The viewer's keyword, while the search asks by it; nil when the title's own name is asked.
-    private(set) var keyword: String?
+    @Published private(set) var keyword: String?
     /// The one source the viewer chose to ask, while it is the only one asked.
-    private(set) var onlySource: Site?
+    @Published private(set) var onlySource: Site?
     /// The group the viewer chose to ask, by its name, while its sources are the only ones asked.
-    private(set) var onlyGroup: String?
+    @Published private(set) var onlyGroup: String?
     /// The viewer chose a source that is no longer among the sources, or a group with none left, so the search is paused.
-    private(set) var chosenSourceGone = false
+    @Published private(set) var chosenSourceGone = false
     private var found: [SourceTitleMatch.Candidate] = []
     /// The Watch Now row's order, by source key: the best match comes from the source highest in it.
     private var order: [String: Int] = [:]
@@ -1594,6 +1595,8 @@ private struct DiscoverSeasonPicker: View {
         return sources
     }
 
+    private var searchCancellable: AnyCancellable?
+
     private init(_ item: TMDBCatalog.Item, name: String?) {
         context = Self.current
         self.search = context.searchModel()
@@ -1607,10 +1610,11 @@ private struct DiscoverSeasonPicker: View {
         numberedSeasons = item.mediaType == .tv
         kind = item.mediaType == .tv ? .series : .movie
         wanted = SourceTitleMatch.Wanted(names: ownNames, year: year, numberedSeasons: numberedSeasons, kind: kind)
+        searchCancellable = self.search.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     /// The sources the page may ask: the shown ones that take a search, without the listening sources it never asks (#2293).
-    static func askable(_ store: Store, _ config: Subscription) -> [Site] {
+    static func askable(_ store: Store, _ config: TVCore.Subscription) -> [Site] {
         store.automaticSites(config).filter { $0.searchable && !AudioSources.isCandidate($0, origin: config.origin) }
     }
 
@@ -1858,7 +1862,7 @@ private struct DiscoverSeasonPicker: View {
 /// One episode section uses source playback when available and catalog episodes while it searches.
 private struct DiscoverSourceEpisodes<CatalogEpisodes: View>: View {
     @EnvironmentObject private var store: Store
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
     let item: TMDBCatalog.Item
     /// The name Search Sources looks the title up by (#2744): Douban's when the page came from a Douban card.
     let searchName: String
@@ -2038,7 +2042,7 @@ private struct DiscoverSourceSearchLimit: View {
 
 private struct DiscoverSourceSearchControls: View {
     @EnvironmentObject private var store: Store
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
 
     var body: some View {
         if sources.userStopped || sources.search.busy {
@@ -2093,7 +2097,7 @@ private struct DiscoverSourceSearchProgress: View {
 
 /// Change Source: the results that are the title, as they arrive, the one showing checked. As a book's source picker.
 private struct DiscoverSourcePicker: View {
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
     let selected: SourceTitleMatch.Candidate?
     /// The name the title is searched by when no keyword is set for it (#8141).
     let searchName: String
@@ -2366,7 +2370,7 @@ private struct DiscoverSourceRow: View {
 /// sources are searched again under it. Apple TV shows it full screen, as its other pages over these.
 private struct SearchRangeSheet: ViewModifier {
     @Binding var isPresented: Bool
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
     @EnvironmentObject private var store: Store
     @State private var revisionAtOpen = 0
     func body(content: Content) -> some View {
@@ -2994,7 +2998,7 @@ struct DiscoverTVActionStyle: ButtonStyle {
 /// the open profile; while Incognito is on, used for that session only. Reset goes back to the title's own
 /// name and every source.
 private struct DiscoverTitleSearchSheet: View {
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
     /// The name the page searches by when no keyword is set.
     let defaultName: String
     @EnvironmentObject private var store: Store
@@ -3389,7 +3393,7 @@ private struct TitleSearchTVBackdrop: View {
 /// What the viewer set for the title, under the page's source search: the keyword asked by, the one source asked, or that
 /// the source chosen is gone and the search paused.
 private struct DiscoverTitleSearchNote: View {
-    let sources: DiscoverSources
+    @ObservedObject var sources: DiscoverSources
     var body: some View {
         if !sources.chosenSourceGone, let keyword = sources.keyword {
             Text(L10n.text("Searching by “%@”", keyword)).font(.footnote).foregroundStyle(.secondary)

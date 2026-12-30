@@ -298,9 +298,9 @@ typealias MusicTrack = TVCore.MusicTrack
     private var givenStream: (track: String, channel: Channel)?
     /// The next chapter's stream, resolved and warmed while this one plays (#10263), and when it was found:
     /// a source's signed addresses expire, so it is used only while fresh.
-    @ObservationIgnored private var preparedSource: (track: String, channel: Channel, at: Date)?
-    @ObservationIgnored private var sourcePreparationFailed: (track: String, at: Date)?
-    @ObservationIgnored private var sourcePreparation: Task<Void, Never>?
+    private var preparedSource: (track: String, channel: Channel, at: Date)?
+    private var sourcePreparationFailed: (track: String, at: Date)?
+    private var sourcePreparation: Task<Void, Never>?
     private var pictureObservation: NSKeyValueObservation?
     /// After the Sleep Timer or a music video, the song loads only when Play is pressed.
     private(set) var cued = false
@@ -1596,7 +1596,9 @@ typealias MusicTrack = TVCore.MusicTrack
         var options: [String: Any] = [:]
         if !headers.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = headers }
         // What the address's first bytes said it holds, once AVPlayer refused it (`reopenChapter`).
+        #if !MACOS13
         if let type = MediaTypeHint.mimeType(for: url) { options[AVURLAssetOverrideMIMETypeKey] = type }
+        #endif
         // Exact timing only for a file here. Asked of a stream, it kept most FLAC streams silent past the start window
         // on iPhone from the build that brought it (#4753, #4760, #4912): every FLAC stream had sounded within 5 s
         // before it, in each of those logs, while MP3 streams and downloaded FLACs went on as before. Without it a

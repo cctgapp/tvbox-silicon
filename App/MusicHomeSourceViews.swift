@@ -437,7 +437,7 @@ extension MusicHomeSection {
 /// Music Settings › Edit Layout (#9128): the Music page's sections, each with its switch, in order. A section moves by
 /// dragging or from its menu, as Discover's shelves do.
 struct MusicHomeLayoutEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(MusicHomeSource.key) private var chosenID = MusicHomeSource.standard.id
     @StoredSetting(MusicHomeSection.orderKey) private var order = ""
     @StoredSetting(MusicHomeSection.hiddenKey) private var hidden = ""

@@ -39,7 +39,7 @@ public enum AIUpscaleUse: Sendable { case pages, video }
 /// Anime4K weights file (`.a4k`, a few KB), or the files of a Core ML package (Waifu2x, about 1 MB) that is compiled
 /// on the device once downloaded. Every file is checked against the SHA-256 the list gives. AI Coloring's network
 /// (`MangaColorModel`, `.onnx`) is listed too: Hugging Face, where its maker publishes it, is blocked in mainland China.
-@MainActor @Observable public final class AIUpscaleModels {
+@MainActor public final class AIUpscaleModels: ObservableObject {
     public static let shared = AIUpscaleModels()
     public nonisolated static let catalogURL = URL(string: "https://download.getmegaportal.com/yingxia/models/v1/models.json")!
 
@@ -53,8 +53,8 @@ public enum AIUpscaleUse: Sendable { case pages, video }
 
     /// By model id; missing until asked about.
     public private(set) var states: [String: State] = [:]
-    @ObservationIgnored private var tasks: [String: Task<URL, Error>] = [:]
-    @ObservationIgnored private var catalog: Catalog?
+    private var tasks: [String: Task<URL, Error>] = [:]
+    private var catalog: Catalog?
 
     private init() { Self.excludeFromBackup() }
 

@@ -7,7 +7,7 @@ import TVCore
 /// In a source's menu: whether its episodes are songs (the music player, and a music source: search, charts and a
 /// fallback for songs) or videos, or left to its name. The name alone told the same spider apart by its file name.
 struct SourceMediaKindMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let origin: URL
 
@@ -81,7 +81,7 @@ struct SourceMediaKindMenu: View {
 /// Sources › Music › Spider Sources: the subscription's sources marked music, which add their search, their charts on
 /// the Music page, and a fallback for songs the channels can't play. Sources named like music ones are suggested.
 struct MusicSpiderSourcesSection: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     static var note: String {
         L10n.text("A source marked as a music source plays in the music player, its songs show in Music search and its charts on the Music page, and it plays songs the channels and LX Music sources can't. Touch and hold any source on the Sources page and choose Use As.")
@@ -168,7 +168,7 @@ struct MusicSpiderSourcesSection: View {
             Button { withAnimation(.smooth) { store.setMediaKind(.music, for: row.site, origin: row.origin) } } label: {
                 Text(L10n.text("Add")).font(.subheadline.weight(.semibold))
             }
-            .prominentButton().buttonBorderShape(.capsule).controlSize(.small)
+            .prominentButton().compatCapsuleButtonBorder().controlSize(.small)
             .accessibilityIdentifier("music.spiders.add." + row.site.key)
         }
         .padding(.vertical, 2)
@@ -223,7 +223,7 @@ struct MusicSourceEmptyState: View {
 }
 
 /// What the Add sheet needs from a page's model: LX Music sources and music extensions add the same two ways.
-@MainActor protocol MusicSourceAdding: AnyObject, Observable {
+@MainActor protocol MusicSourceAdding: AnyObject {
     var busy: Bool { get }
     var message: String? { get }
     var failed: Bool { get }
@@ -239,13 +239,13 @@ extension MusicLXSourcesModel: MusicSourceAdding {}
 extension MusicExtensionsModel: MusicSourceAdding {}
 
 /// Adds a source by address (pasted, as a share usually gives it) or from a file, then closes.
-struct MusicSourceAddSheet<Model: MusicSourceAdding>: View {
+struct MusicSourceAddSheet<Model: MusicSourceAdding & ObservableObject>: View {
     let title: String
     let placeholder: String
     let hint: String
     let tint: Color
     var fileTypes: [UTType] = [.javaScript, .plainText, .data]
-    let model: Model
+    @ObservedObject var model: Model
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var importing = false
@@ -271,7 +271,7 @@ struct MusicSourceAddSheet<Model: MusicSourceAdding>: View {
                             PasteButton(payloadType: String.self) { strings in
                                 if let text = strings.first { address = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                             }
-                            .labelStyle(.iconOnly).buttonBorderShape(.capsule).tint(tint)
+                            .labelStyle(.iconOnly).compatCapsuleButtonBorder().tint(tint)
                         }
                         #endif
                     }
@@ -331,7 +331,7 @@ struct MusicSourceAddSheet<Model: MusicSourceAdding>: View {
             }
         }
         .onAppear { startCount = model.addedCount; focused = true }
-        .onChange(of: model.addedCount) { _, count in if count > startCount { dismiss() } }
+        .compatOnChange(of: model.addedCount) { _, count in if count > startCount { dismiss() } }
     }
 
     private func add() {
@@ -355,8 +355,14 @@ private struct MusicSourceMessage: View {
 /// Sources › Music › LX Music Sources on iPhone, iPad and Mac: each source a card (its tile, version, catalogs and
 /// switch) that opens its page, asked from the top down; Add opens a sheet.
 struct MusicLXSourcesPageContent: View {
-    @State private var model = MusicLXSourcesModel()
+    #if MACOS13
+    // macOS 13：模型與新增狀態由頁面主機持有，sheet 在 Form 之外呈現（見 MusicLXSourcesMac13Page）。
+    @ObservedObject var model: MusicLXSourcesModel
+    @Binding var adding: Bool
+    #else
+    @StateObject private var model = MusicLXSourcesModel()
     @State private var adding = false
+    #endif
     private let kind = MusicSourceKind.lx
 
     // The sheet hangs on the one control that opens it: on a Group in a Form it was copied onto every section, and
@@ -393,7 +399,14 @@ struct MusicLXSourcesPageContent: View {
         }
     }
 
-    private func addSheet(_ content: some View) -> some View {
+    @ViewBuilder private func addSheet(_ content: some View) -> some View {
+        #if MACOS13
+        content
+            .onReceive(NotificationCenter.default.publisher(for: LXSourceLibrary.changed)) { _ in model.reload() }
+            #if DEBUG
+            .task { if UserDefaults.standard.bool(forKey: "qaMusicSourcesAdd") { try? await Task.sleep(for: .seconds(1)); adding = true } }
+            #endif
+        #else
         content
             .onReceive(NotificationCenter.default.publisher(for: LXSourceLibrary.changed)) { _ in model.reload() }
             #if DEBUG
@@ -404,6 +417,7 @@ struct MusicLXSourcesPageContent: View {
                 MusicSourceAddSheet(title: L10n.text("Add LX Music Source"), placeholder: L10n.text("Source address"),
                                     hint: L10n.text("The address of an LX Music custom source script (.js), or choose the file."), tint: kind.tint, model: model)
             }
+        #endif
     }
 
     private var orderNote: String? {
@@ -456,6 +470,26 @@ struct MusicLXSourcesPageContent: View {
         .accessibilityIdentifier("music.lx." + source.info.name)
     }
 }
+
+#if MACOS13
+/// macOS 13 的 Form 列上掛的 sheet 不會呈現（按鈕 action 有觸發、sheet 不出來），
+/// 故頁面在此、Form 之外主持 sheet，內容頁只透過 Binding 要求開啟。
+struct MusicLXSourcesMac13Page: View {
+    @StateObject private var model = MusicLXSourcesModel()
+    @State private var adding = false
+    private let kind = MusicSourceKind.lx
+
+    var body: some View {
+        SettingsPage(title: kind.title, symbol: kind.symbol, subtitle: kind.subtitle, glassCards: true) {
+            MusicLXSourcesPageContent(model: model, adding: $adding)
+        }
+        .sheet(isPresented: $adding) {
+            MusicSourceAddSheet(title: L10n.text("Add LX Music Source"), placeholder: L10n.text("Source address"),
+                                hint: L10n.text("The address of an LX Music custom source script (.js), or choose the file."), tint: kind.tint, model: model)
+        }
+    }
+}
+#endif
 
 /// One LX Music source's page: what it says about itself, its catalogs with their qualities, and what can be done.
 struct MusicLXSourceDetail: View {
@@ -545,9 +579,15 @@ struct MusicSourceHeader: View {
 
 /// Sources › Music › Music Extensions on iPhone, iPad and Mac, laid out as LX Music sources are.
 struct MusicExtensionsPageContent: View {
-    @Environment(Store.self) private var store
-    @State private var model = MusicExtensionsModel()
+    @EnvironmentObject private var store: Store
+    #if MACOS13
+    // macOS 13：模型與新增狀態由頁面主機持有，sheet 在 Form 之外呈現（見 MusicExtensionsMac13Page）。
+    @ObservedObject var model: MusicExtensionsModel
+    @Binding var adding: Bool
+    #else
+    @StateObject private var model = MusicExtensionsModel()
     @State private var adding = false
+    #endif
     private let kind = MusicSourceKind.extensions
 
     var body: some View {
@@ -579,7 +619,15 @@ struct MusicExtensionsPageContent: View {
     }
 
     /// The Add sheet, and the Music page's shelves fetched again after a change.
-    private func addSheet(_ content: some View) -> some View {
+    @ViewBuilder private func addSheet(_ content: some View) -> some View {
+        #if MACOS13
+        content
+            .onReceive(NotificationCenter.default.publisher(for: MusicExtensionLibrary.changed)) { _ in model.reload() }
+            #if DEBUG
+            .task { if UserDefaults.standard.bool(forKey: "qaMusicSourcesAdd") { try? await Task.sleep(for: .seconds(1)); adding = true } }
+            #endif
+            .onAppear { model.changed = { [store] in Task { @MainActor in store.musicHomes.sourcesChanged(.ext) } } }
+        #else
         content
             .onReceive(NotificationCenter.default.publisher(for: MusicExtensionLibrary.changed)) { _ in model.reload() }
             #if DEBUG
@@ -591,6 +639,7 @@ struct MusicExtensionsPageContent: View {
                                     fileTypes: [.javaScript, .pythonScript, .plainText, .data], model: model)
             }
             .onAppear { model.changed = { [store] in Task { @MainActor in store.musicHomes.sourcesChanged(.ext) } } }
+        #endif
     }
 
     private func card(_ item: MusicExtension) -> some View {
@@ -626,6 +675,26 @@ struct MusicExtensionsPageContent: View {
         .accessibilityIdentifier("music.extensions." + item.name)
     }
 }
+
+#if MACOS13
+/// macOS 13：同 MusicLXSourcesMac13Page，sheet 由頁面在 Form 之外主持。
+struct MusicExtensionsMac13Page: View {
+    @StateObject private var model = MusicExtensionsModel()
+    @State private var adding = false
+    private let kind = MusicSourceKind.extensions
+
+    var body: some View {
+        SettingsPage(title: kind.title, symbol: kind.symbol, subtitle: kind.subtitle, glassCards: true) {
+            MusicExtensionsPageContent(model: model, adding: $adding)
+        }
+        .sheet(isPresented: $adding) {
+            MusicSourceAddSheet(title: L10n.text("Add Music Extension"), placeholder: L10n.text("Extension address"),
+                                hint: L10n.text("The address of a Listenify extension (.js) or a musicdl source (.py), or choose the file."), tint: kind.tint,
+                                fileTypes: [.javaScript, .pythonScript, .plainText, .data], model: model)
+        }
+    }
+}
+#endif
 
 struct MusicExtensionDetail: View {
     let model: MusicExtensionsModel
@@ -703,7 +772,7 @@ struct MusicExtensionDetail: View {
 /// extension, so its results show by themselves. Tapping a song plays it with the rest as its queue.
 private struct MusicExtensionSearchPage: View {
     let item: MusicExtension
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var query = ""
     @State private var search: MusicSearchModel
 
@@ -733,7 +802,7 @@ private struct MusicExtensionSearchPage: View {
         }
         .navigationTitle(item.name)
         .searchable(text: $query, prompt: Text(L10n.text("Song or artist")))
-        .onChange(of: query) { _, text in search.search(text) }
+        .compatOnChange(of: query) { _, text in search.search(text) }
         .onSubmit(of: .search) { search.search(query, immediately: true) }
     }
 }

@@ -1,3 +1,5 @@
+#if !os(tvOS)
+import Combine
 import SwiftUI
 import TVCore
 
@@ -7,8 +9,14 @@ import TVCore
 /// watched is left out. The search itself runs on Apple TV too; only the sheets below are not there.
 @MainActor final class PlayerSources: ObservableObject {
     let search = SearchModel()
+    private var searchCancellable: AnyCancellable?
     /// The other sources' copies of the title, best first (`SourceTitleMatch.ranked`).
-    private(set) var matches: [SourceTitleMatch.Candidate] = []
+    @Published private(set) var matches: [SourceTitleMatch.Candidate] = []
+
+    init() {
+        // 搜尋進度（completed/total）變化時也要讓訂閱者重繪：SearchModel 的 @Published 不會自動冒泡。
+        searchCancellable = search.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
     private var found: [SourceTitleMatch.Candidate] = []
     private var order: [String: Int] = [:]
     private var followsOwnOrder = false
@@ -50,7 +58,7 @@ extension View {
 /// sources that have the title, best first, and Search Other Sources for a copy listed under another name. Half the
 /// screen on a phone. What choosing does is the caller's.
 struct SourceMatchesSheet: View {
-    let sources: PlayerSources
+    @ObservedObject var sources: PlayerSources
     /// Why the last choice didn't play, above the list.
     var error: String? = nil
     /// The copy being switched to: its row spins and the others wait.

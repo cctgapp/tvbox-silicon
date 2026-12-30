@@ -9,15 +9,15 @@ import TVCore
     let addresses: [GuideAddress]
     var address: GuideAddress { addresses[0] }
     let context: GuideRequestContext
-    private(set) var guide: ProgramGuide?
+    @Published private(set) var guide: ProgramGuide?
     /// `guide` worked out for the playlist's channels (`ProgramGuide.prepared`), so a card's
     /// now-on line is a dictionary read, not a name folded through a regular expression per redraw.
     private(set) var prepared: [String: [Programme]?] = [:]
-    private(set) var perChannel: [String: [Programme]] = [:]
-    private(set) var loadingXMLTV = false
+    @Published private(set) var perChannel: [String: [Programme]] = [:]
+    @Published private(set) var loadingXMLTV = false
     /// Why the guide shows nothing, when it doesn't (#3810): it didn't load, or it has nothing for these channels.
     /// Saving an address used to give no sign either way.
-    private(set) var problem: String?
+    @Published private(set) var problem: String?
     private var asked: [String: Date] = [:]
     private var answered = false
     private var xmltvLoad: Task<Void, Never>?
@@ -150,11 +150,37 @@ struct ProgrammeTimes: TimelineSchedule {
     func entries(from start: Date, mode: TimelineScheduleMode) -> [Date] { [start] + ends.filter { $0 > start } }
 }
 
+/// The playlist's guide, when the page showing channels has one. Optional by design: Home, Favorites and
+/// other pages render channel cards without a guide, and must not stop the app for want of one.
+private struct LiveGuideKey: EnvironmentKey {
+    static let defaultValue: LiveGuide? = nil
+}
+
+extension EnvironmentValues {
+    var liveGuide: LiveGuide? {
+        get { self[LiveGuideKey.self] }
+        set { self[LiveGuideKey.self] = newValue }
+    }
+}
+
 /// What's on the channel now, as a line under its name; `otherwise` (or nothing) without a guide or a programme.
 struct NowOnText: View {
     let channel: Channel
     var otherwise: String? = nil
-    @EnvironmentObject private var guide: LiveGuide
+    @Environment(\.liveGuide) private var guide
+    var body: some View {
+        if let guide {
+            NowOnLine(channel: channel, otherwise: otherwise, guide: guide)
+        } else if let otherwise {
+            Text(otherwise)
+        }
+    }
+}
+
+private struct NowOnLine: View {
+    let channel: Channel
+    var otherwise: String? = nil
+    @ObservedObject var guide: LiveGuide
     var body: some View {
         let schedule = guide.schedule(for: channel) ?? []
         Group {
@@ -174,7 +200,17 @@ struct NowOnText: View {
 /// channel. Nothing without a guide.
 struct NowAndNext: View {
     let channel: Channel
-    @EnvironmentObject private var guide: LiveGuide
+    @Environment(\.liveGuide) private var guide
+    var body: some View {
+        if let guide {
+            NowAndNextLine(channel: channel, guide: guide)
+        }
+    }
+}
+
+private struct NowAndNextLine: View {
+    let channel: Channel
+    @ObservedObject var guide: LiveGuide
     var body: some View {
         let schedule = guide.schedule(for: channel) ?? []
         Group {

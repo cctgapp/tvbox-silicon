@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 import SwiftUI
 
 /// 相容層自己的 placement 列舉，避免 macOS 13 上參照 ContentMarginPlacement。
@@ -27,6 +28,12 @@ func compatWithAnimation(_ animation: Animation, _ body: () -> Void, completion:
     #endif
 }
 
+/// 把 Hashable 值包成 Identifiable，給 macOS 13 的 sheet 呈現相容 navigationDestination(item:)。
+struct CompatNavBox<Value: Hashable>: Identifiable {
+    let value: Value
+    var id: Value { value }
+}
+
 /// 讓 `@StateObject` 能持有可為 nil 的模型：SwiftUI 的 StateObject 不接受 Optional，
 /// 這層同時把模型自己的 objectWillChange 轉送出去，維持視圖更新。
 @MainActor final class ObservableHolder<T: ObservableObject>: ObservableObject {
@@ -41,7 +48,38 @@ func compatWithAnimation(_ animation: Animation, _ body: () -> Void, completion:
         }
     }
     private var cancellation: AnyCancellable?
-    init(_ value: T? = nil) { self.value = value }
+    init(_ value: T? = nil) {
+        self.value = value
+        // didSet does not run for the initial value, so subscribe here too.
+        if let value {
+            cancellation = value.objectWillChange
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.objectWillChange.send() }
+        }
+    }
+}
+
+/// Optional models in the environment: `@EnvironmentObject` cannot hold an Optional, and some windows
+/// (the Mac player window) carry the Store but not the assistant. A key with a nil default keeps those
+/// pages from stopping the app for want of a model they only use when it is there.
+private struct OptionalAssistantKey: EnvironmentKey {
+    static let defaultValue: AssistantController? = nil
+}
+
+private struct OptionalStoreKey: EnvironmentKey {
+    static let defaultValue: Store? = nil
+}
+
+extension EnvironmentValues {
+    var optionalAssistant: AssistantController? {
+        get { self[OptionalAssistantKey.self] }
+        set { self[OptionalAssistantKey.self] = newValue }
+    }
+
+    var optionalStore: Store? {
+        get { self[OptionalStoreKey.self] }
+        set { self[OptionalStoreKey.self] = newValue }
+    }
 }
 
 /// macOS 13 (Ventura) 相容層：把新版 SwiftUI API 包起來，舊系統降級成對應的舊 API 或無操作。
@@ -149,6 +187,17 @@ extension View {
         #endif
     }
 
+    /// Like `compatOnKeyPress(keys:)`, but the action is told which key it was. macOS 13 has no
+    /// `onKeyPress`, so there the keys do nothing (the on-screen keypad still works).
+    @ViewBuilder
+    func compatOnKeyPress(keys: [KeyEquivalent], _ action: @escaping (KeyEquivalent) -> Void) -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { self.onKeyPress(keys: Set(keys)) { press in action(press.key); return .handled } } else { self }
+        #else
+        self.onKeyPress(keys: Set(keys)) { press in action(press.key); return .handled }
+        #endif
+    }
+
     @ViewBuilder
     func compatFocusEffectDisabled() -> some View {
         #if os(macOS)
@@ -188,9 +237,9 @@ extension View {
     @ViewBuilder
     func compatSymbolReplaceTransition() -> some View {
         #if os(macOS)
-        if #available(macOS 14, *) { self.compatSymbolReplaceTransition() } else { self }
+        if #available(macOS 14, *) { self.contentTransition(.symbolEffect(.replace)) } else { self }
         #else
-        self.compatSymbolReplaceTransition()
+        self.contentTransition(.symbolEffect(.replace))
         #endif
     }
 
@@ -224,7 +273,16 @@ extension View {
     @ViewBuilder
     func compatNavigationDestination<Item: Hashable, Destination: View>(item: Binding<Item?>, @ViewBuilder destination: @escaping (Item) -> Destination) -> some View {
         #if os(macOS)
-        if #available(macOS 14, *) { self.navigationDestination(item: item, destination: destination) } else { self }
+        if #available(macOS 14, *) {
+            self.navigationDestination(item: item, destination: destination)
+        } else {
+            // macOS 13 沒有 navigationDestination(item:)，改以 sheet 呈現，避免頁面被吞掉變空白。
+            let boxed = Binding<CompatNavBox<Item>?>(
+                get: { item.wrappedValue.map(CompatNavBox.init) },
+                set: { item.wrappedValue = $0?.value }
+            )
+            self.sheet(item: boxed) { box in NavigationStack { destination(box.value) } }
+        }
         #else
         self.navigationDestination(item: item, destination: destination)
         #endif
@@ -346,6 +404,33 @@ extension View {
         if #available(macOS 15, *) { self.gesture(WindowDragGesture()) } else { self }
         #else
         self
+        #endif
+    }
+}
+
+extension Scene {
+    /// macOS 13 無 .plain 視窗樣式與浮動層級：迷你播放器視窗退回一般視窗。
+    func compatWindowStylePlain() -> some Scene {
+        #if MACOS13
+        self
+        #else
+        self.windowStyle(.plain)
+        #endif
+    }
+
+    func compatWindowLevelFloating() -> some Scene {
+        #if MACOS13
+        self
+        #else
+        self.windowLevel(.floating)
+        #endif
+    }
+
+    func compatRestorationBehaviorDisabled() -> some Scene {
+        #if MACOS13
+        self
+        #else
+        self.restorationBehavior(.disabled)
         #endif
     }
 }

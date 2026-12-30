@@ -94,7 +94,7 @@ struct MangaDetailView: View {
             .modifier(MangaNoticeBanner())
             .task { if details == nil { await load() } }
             #if os(macOS)
-            .onChange(of: reading?.id) { _, _ in
+            .compatOnChange(of: reading?.id) { _, _ in
                 if let reading { openRoute?(Route(cover: heroZoom) { AnyView(MangaReaderView(reading: reading)) }); self.reading = nil }
             }
             #else
@@ -134,7 +134,7 @@ struct MangaDetailView: View {
             }
             .padding(.bottom, 60)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
@@ -456,7 +456,7 @@ struct MangaDetailView: View {
                     // As the episode lists: the heading turns the list around, its arrow showing the order.
                     Button { withAnimation(.smooth) { newestFirst.toggle() } } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: newestFirst ? "arrow.down" : "arrow.up").contentTransition(.symbolEffect(.replace))
+                            Image(systemName: newestFirst ? "arrow.down" : "arrow.up").compatSymbolReplaceTransition()
                             Text(L10n.text("Chapters"))
                             Text("\(chapters.count)").monospacedDigit().foregroundStyle(.secondary)
                         }
@@ -593,7 +593,7 @@ struct MangaDetailView: View {
                 Button { withAnimation(.smooth(duration: 0.4)) { newestFirst.toggle() } } label: {
                     Image(systemName: newestFirst ? "arrow.down" : "arrow.up")
                         .font(.subheadline.weight(.bold))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .frame(width: 34, height: 34)
                         .glassOrFill(.regular.interactive(), Color.primary.opacity(0.07), in: Circle())
                         .contentShape(Circle())
@@ -918,7 +918,7 @@ struct MangaDetailView: View {
                 }
                 .scrollIndicators(.hidden)
                 #if DEBUG
-                .defaultScrollAnchor(MangaQA.detailAnchor)
+                .compatDefaultScrollAnchor(MangaQA.detailAnchor)
                 #endif
                 #if os(macOS)
                 .macHeroScroll(heroHeight: 420, past: $macPastHero)
@@ -1141,7 +1141,7 @@ struct MangaDetailView: View {
     }
 
     /// "Ongoing · 159 chapters · 12 unread · updated…", the status with its coloured dot.
-    private var standing: Text {
+    private var standing: AnyView {
         var parts: [String] = []
         if let details, !details.isSingle, !chapters.isEmpty {
             parts.append(L10n.text("%lld Chapters", chapters.count))
@@ -1150,9 +1150,11 @@ struct MangaDetailView: View {
         }
         if let update = details?.updateTime, !update.isEmpty { parts.append(L10n.text("Updated %@", update)) }
         let rest = Text(parts.isEmpty ? " " : parts.joined(separator: " · "))
-        guard let status = details?.facts.status else { return rest }
-        return Text(Image(systemName: "circle.fill")).font(.system(size: 7)).foregroundStyle(Self.statusColor(MangaStatus(status.value)))
-            + Text(" ") + Text(MangaStatus.text(status.value)).fontWeight(.semibold) + Text(parts.isEmpty ? "" : "  ·  ") + rest
+        guard let status = details?.facts.status else { return AnyView(rest) }
+        let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 7))
+            .foregroundStyle(Self.statusColor(MangaStatus(status.value)))
+        let label = Text(MangaStatus.text(status.value)).fontWeight(.semibold)
+        return AnyView(HStack(spacing: 0) { dot; Text(" "); label; Text(parts.isEmpty ? "" : "  ·  "); rest })
     }
 
     /// The same and the source's numbers, for a wide page's table.
@@ -1219,7 +1221,7 @@ struct MangaDetailView: View {
                 } label: {
                     groupIcon(saved ? "heart.fill" : "heart")
                         .foregroundStyle(saved ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.primary))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         // The heart springs when the comic is saved (#4629), as a video's and a song's do.
                         .modifier(HeartCelebration(running: $celebrating, subject: current.id, on: saved, heartSize: 18))
                 }

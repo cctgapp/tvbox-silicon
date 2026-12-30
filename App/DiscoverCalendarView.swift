@@ -4,11 +4,11 @@ import TVCore
 /// Discover's series shelf and its week page read the same public calendar. Work belongs to a region, language
 /// and server, not to the current profile's selection. A previous request can finish without changing another
 /// region's shelf; per-key sharing also avoids asking twice when the user picks a region in the week page.
-@MainActor @Observable final class DiscoverSeriesCalendars {
+@MainActor final class DiscoverSeriesCalendars: ObservableObject {
     static let shared = DiscoverSeriesCalendars()
     private var weeks: [String: TMDBCalendar.Week] = [:]
-    @ObservationIgnored private var reading: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var running: [String: Task<TMDBCalendar.Week?, Never>] = [:]
+    private var reading: [String: Task<Void, Never>] = [:]
+    private var running: [String: Task<TMDBCalendar.Week?, Never>] = [:]
 
     private func key(_ region: TMDBCalendar.Region, language: String) -> String {
         AnswerCache.discoverKey(region.discoverCacheList, language: language)

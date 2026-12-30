@@ -254,7 +254,7 @@ private struct FolderDropTarget: ViewModifier {
 /// accounts are tiles that sign in where they sit; the switches that hide, order and remove sit at the end. Adding
 /// any of it starts from the + (Add a Source), never from Settings.
 struct SourcesLibraryView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -415,7 +415,7 @@ struct SourcesLibraryView: View {
         // the remembered offset must reset rather than blank the page (#6601).
         .modifier(KeepsScrollPosition(resetKey: filterKey))
         // Unclipped so cards' shadows and focus lifts aren't cut.
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         #if DEBUG
         // `-qaScrollTo drives|accounts|live|music|manga|novels|rss|manage` opens the library at that section for screenshots.
         .task {
@@ -425,7 +425,7 @@ struct SourcesLibraryView: View {
         }
         #endif
         // Another page sent the viewer to a section here (Music Settings' Music Sources row): show that section.
-        .onChange(of: store.sourcesAnchor, initial: true) { _, anchor in
+        .compatOnChange(of: store.sourcesAnchor, initial: true) { _, anchor in
             guard let anchor else { return }
             store.sourcesAnchor = nil
             // Select the section's chip instead of scrolling to it. This page is often pushed fresh (Music Settings
@@ -444,7 +444,7 @@ struct SourcesLibraryView: View {
         // anchor back into view on the next frame, after the filtered sections have laid out — no fixed timer.
         // iOS 18+ is handled by KeepsScrollPosition's resetKey below: calling proxy.scrollTo alongside its
         // scrollPosition binding is exactly what scrolled the page out of view in the first place, so skip it there.
-        .onChange(of: filterKey) { _, _ in
+        .compatOnChange(of: filterKey) { _, _ in
             if #available(iOS 18, macOS 15, tvOS 18, *) { return }
             Task { @MainActor in
                 proxy.scrollTo("library.top", anchor: .top)
@@ -477,8 +477,8 @@ struct SourcesLibraryView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if chosenSubscriptions != nil { subscriptionSelectionBar } }
         .animation(.smooth(duration: 0.25), value: chosenSubscriptions != nil)
         // Selecting ends with the subscriptions view: another chip, or no subscriptions left.
-        .onChange(of: filterKey) { chosenSubscriptions = nil }
-        .onChange(of: store.subscriptions.isEmpty) { _, empty in if empty { chosenSubscriptions = nil } }
+        .compatOnChange(of: filterKey) { chosenSubscriptions = nil }
+        .compatOnChange(of: store.subscriptions.isEmpty) { _, empty in if empty { chosenSubscriptions = nil } }
         .toolbar {
             // The overview's and the Subscriptions page's: the other pages add from their own tiles.
             if page == nil || page == .subscriptions {
@@ -541,9 +541,9 @@ struct SourcesLibraryView: View {
         #if !os(tvOS)
         .sheet(item: $addingToFolder) { SourceFolderPicker(folder: $0) }
         #endif
-        .navigationDestination(item: $pushed) { $0.build().environment(\.swapRoute, nil) }
+        .compatNavigationDestination(item: $pushed) { $0.build().environment(\.swapRoute, nil) }
         .onAppear(perform: reload)
-        .onChange(of: store.section) { _, section in if section == .sites { reload() } }
+        .compatOnChange(of: store.section) { _, section in if section == .sites { reload() } }
         #if DEBUG
         // `-qaAddSource 1` opens Add a Source for screenshots; `-qaSourcesFilter <kind>` picks a chip.
         .task {
@@ -645,7 +645,7 @@ struct SourcesLibraryView: View {
         .tabTitle(L10n.text("Sources"))
         .modifier(ClipboardSubscriptions())
         // Another page sent the viewer to a part of the library (Music Settings' Music Sources row): open its page.
-        .onChange(of: store.sourcesAnchor, initial: true) { _, anchor in
+        .compatOnChange(of: store.sourcesAnchor, initial: true) { _, anchor in
             guard let anchor else { return }
             store.sourcesAnchor = nil
             sourceQuery = ""
@@ -721,10 +721,10 @@ struct SourcesLibraryView: View {
         #if os(iOS)
         // Unclipped so cards' shadows aren't cut. Refresh All by pulling, where the subscriptions show.
         if refreshes {
-            scroll.scrollClipDisabled().refreshable { if store.hasRefreshableSources { await store.refreshSubscriptions() } }
+            scroll.compatScrollClipDisabled().refreshable { if store.hasRefreshableSources { await store.refreshSubscriptions() } }
                 .screenBackdrop()
         } else {
-            scroll.scrollClipDisabled().screenBackdrop()
+            scroll.compatScrollClipDisabled().screenBackdrop()
         }
         #else
         // The page has no toolbar band, and the window's soft scroll edge doesn't reach this scroll view: without a stop,
@@ -831,7 +831,7 @@ struct SourcesLibraryView: View {
                         .padding(.vertical, 6)
                     }
                     // The shelf runs on past the page's margin, as a shelf in Music does.
-                    .scrollClipDisabled()
+                    .compatScrollClipDisabled()
                     .frame(height: size.height + 12)
                     .padding(.vertical, -6)
                 }
@@ -2339,7 +2339,11 @@ private struct LibraryLazyGridCards<Item: Identifiable, Card: View>: View where 
         // What the scroll view shows of the grid, in the grid's own space; its height too, which changes as cards are
         // measured.
         .onGeometryChange(for: LibraryGridViewport.self) { proxy in
+            #if MACOS13
+            LibraryGridViewport(shown: .null, height: proxy.size.height)
+            #else
             LibraryGridViewport(shown: proxy.bounds(of: .scrollView) ?? .null, height: proxy.size.height)
+            #endif
         } action: { viewport in
             let next = heights.items(near: viewport.shown, count: items.count)
             if next != built { built = next }
@@ -2445,7 +2449,7 @@ private struct LibraryLazyGridLayout: SwiftUI.Layout {
 private struct SubscriptionSwitch: View, Equatable {
     let entry: SubscriptionEntry
     let disabled: Bool
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.entry == b.entry && a.disabled == b.disabled }
 
@@ -2464,7 +2468,7 @@ private struct SubscriptionSwitch: View, Equatable {
 /// The card's swipe to turn it on or off, updated only when its subscription changes, as `SubscriptionSwitch`.
 private struct SubscriptionSwipe: View, Equatable {
     let entry: SubscriptionEntry
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.entry == b.entry }
 
@@ -2566,7 +2570,7 @@ private enum LibraryTileKind: Hashable, Identifiable {
 /// Edit by the Library heading: each tile's switch, in order. A tile moves by dragging, or from its menu, as a shelf does
 /// in Discover's Edit Layout.
 private struct LibraryTilesEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// The tiles with something to show now; the others keep their places unseen.
     let there: [String]
@@ -2650,7 +2654,7 @@ enum OverviewMetrics {
 /// the first source instead. The sources not answering are counted here, not in the page: every answer a source gives can
 /// change that count, and read by the page it rebuilt the whole page each time (#4481). Its background is drawn once.
 private struct OverviewHeader: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.overviewRoomy) private var roomy
     let sites: [Site]
@@ -2828,7 +2832,7 @@ private struct HeaderCanvas: View {
 /// device), its first letter large and faint as texture, and its title and health in white at the bottom. One that's off
 /// is greyed, dimmed and tagged Off.
 private struct SubscriptionCover: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.overviewRoomy) private var roomy
     let entry: SubscriptionEntry
     let sites: [Site]
@@ -2973,7 +2977,7 @@ private struct OverviewPressStyle: ButtonStyle {
                 .animation(.spring(response: 0.28, dampingFraction: 0.78), value: configuration.isPressed)
                 .animation(.smooth(duration: 0.2), value: hovering)
                 .onHover { hovering = $0 }
-                #if os(macOS)
+                #if os(macOS) && !MACOS13
                 .pointerStyle(.link)
                 #endif
         }
@@ -3003,7 +3007,7 @@ private struct SwitchRoom: ViewModifier {
 /// The Manage row for Check Sources. Its value changes with every answer while a check runs, so it is read in the row's
 /// own body: read in the page's, each answer rebuilt the whole Sources page (#4481, #4507).
 private struct CheckSourcesRow: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         LibraryRow(symbol: "k-circle-check-green", tint: .green, title: L10n.text("Check Sources"), value: store.sourceCheckSummary)
     }
@@ -3011,7 +3015,7 @@ private struct CheckSourcesRow: View {
 
 #if os(tvOS)
 private struct LibraryHero: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let sourceCount: Int
     let subscriptionCount: Int
     let liveCount: Int
@@ -3329,7 +3333,7 @@ private struct FocusInk {
 /// A subscription as one row: a symbol for its kind, its name, what it is and its file, how many sources and live
 /// playlists it brings, and a dot that says it's fine (refreshed when), off, failed or has sources that stopped answering.
 private struct SubscriptionCard: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.isFocused) private var isFocused
     let entry: SubscriptionEntry
     let sites: [Site]
@@ -3842,7 +3846,7 @@ private struct KubaiGlyph: View {
                         // A frame steps, never slides: inside a focus or press animation the strip's offset was
                         // animated too, so half of one frame and half of the next showed side by side (owner, 12-22).
                         .transaction { $0.animation = nil }
-                        .onChange(of: frame) { _, index in
+                        .compatOnChange(of: frame) { _, index in
                             #if os(macOS)
                             if active, index >= Self.held { holding = true; return }
                             #endif
@@ -3854,14 +3858,16 @@ private struct KubaiGlyph: View {
             }
         }
         // The still and the strip swap in place, with no fade or slide of their own.
+        #if !MACOS13
         .transaction(value: playing) { $0.animation = nil }
-        .onChange(of: active) { _, on in
+        #endif
+        .compatOnChange(of: active) { _, on in
             if on { play() }
             else if holding { started = Date().addingTimeInterval(-0.5); holding = false }
         }
         .onAppear { if active { play() } }
         .onDisappear { stop() }
-        .onChange(of: reduceMotion) { _, reduced in
+        .compatOnChange(of: reduceMotion) { _, reduced in
             if reduced { stop() } else if active { play() }
         }
     }
@@ -4225,7 +4231,7 @@ private struct SourceGroupsView: View {
 struct AddSourceSheet: View {
     /// Told the address of the one subscription a link added, before the page closes (#9483).
     var added: ((String) -> Void)? = nil
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @FocusState private var naming: Bool
@@ -4459,7 +4465,7 @@ struct AddSourceSheet: View {
                         if let pasted = strings.first { text = pasted }
                     }
                     .labelStyle(.titleAndIcon)
-                    .buttonBorderShape(.capsule)
+                    .compatCapsuleButtonBorder()
                     .appControlSize(.small)
                 } else {
                     Button { text = ""; failure = nil } label: { Label(L10n.text("Clear"), systemImage: "xmark.circle") }
@@ -4644,7 +4650,7 @@ extension View {
 /// can't import everything.
 struct ImportReviewSheet: View {
     let pending: PendingImport
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     private var failingSites: [SubscriptionImportCheck.SiteResult] { pending.report.sites.filter { $0.status == .failed } }
     private var uncheckedNames: [String] {
@@ -4919,13 +4925,13 @@ struct FlowLayout: SwiftUI.Layout {
 /// Adding on Apple TV: the address typed with the remote (or from the phone's keyboard), then Add. Cloud drives sign
 /// in from their tiles on the library itself.
 struct TVAddSourcePage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     /// The viewer's own group the sources go into. Chosen by pressing the row, which steps through None and each group:
     /// a pushed Apple TV page can't show a menu sheet or an alert (#272), so a new group is made on the Sources page.
     @State private var group: String?
     var body: some View {
-        @Bindable var store = store
+        @ObservedObject var store = store
         let empty = store.subscriptionAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         TVSettingsSubpage(symbol: "plus.square.on.square", title: L10n.text("Add a Source"),
                           subtitle: L10n.text("TVBox JSON, M3U or TXT playlists, AList, Venera comics, Legado books, LX Music, AngelLive plugins, RSS and podcasts.")) {
@@ -5096,7 +5102,7 @@ struct KeepsScrollPosition: ViewModifier {
                     scrolled.inset = new.x
                     scrolled.offset = new.y
                 }
-                .onChange(of: resetKey) { old, new in
+                .compatOnChange(of: resetKey) { old, new in
                     // The list was rebuilt into different content: the remembered offset pointed into the old shape.
                     // Top is always valid, so land there rather than scroll the new, shorter content off screen.
                     guard let old, let new, old != new else { return }
@@ -5106,7 +5112,7 @@ struct KeepsScrollPosition: ViewModifier {
                     // Ask the scroll position explicitly for the top so Music Sources cannot reopen on a blank page.
                     position.scrollTo(edge: .top)
                 }
-                .onChange(of: lead) { old, new in
+                .compatOnChange(of: lead) { old, new in
                     // Only once the summary is out of sight: at the top of the page it grows in view, as it should.
                     guard let old, let new, old.id == new.id, old.height > 0, new.height > 0, new.height != old.height,
                           scrolled.offset + scrolled.inset >= old.height else { return }
@@ -5124,7 +5130,7 @@ struct KeepsScrollPosition: ViewModifier {
 /// one copied item is looked at once. Asking whether the clipboard holds a link shows no paste prompt; the
 /// link is read only when there is one.
 private struct ClipboardSubscriptions: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
     /// The page is on screen, not under a pushed page or in another tab.
     @State private var showing = false
@@ -5138,7 +5144,7 @@ private struct ClipboardSubscriptions: ViewModifier {
         content
             .onAppear { showing = true; Task { await check() } }
             .onDisappear { showing = false }
-            .onChange(of: scenePhase) { _, phase in
+            .compatOnChange(of: scenePhase) { _, phase in
                 if phase == .active, showing { Task { await check() } }
             }
     }

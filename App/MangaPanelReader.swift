@@ -62,18 +62,18 @@ struct MangaPanelReader: View {
             })
             #endif
             .overlay(alignment: .bottom) { counter(found.count, at: at) }
-            .onChange(of: size, initial: true) { _, size in model.pagedWidth = min(max(size.width, size.height) * scale * 1.4, 3000); model.pagedSplit = false; model.showsTwo = false }
+            .compatOnChange(of: size, initial: true) { _, size in model.pagedWidth = min(max(size.width, size.height) * scale * 1.4, 3000); model.pagedSplit = false; model.showsTwo = false }
         }
         .ignoresSafeArea()
         #if os(macOS)
-        .focusable().focusEffectDisabled()
-        .onKeyPress(.leftArrow) { turn(rtl ? 1 : -1); return .handled }
-        .onKeyPress(.rightArrow) { turn(rtl ? -1 : 1); return .handled }
-        .onKeyPress(.space) { turn(1); return .handled }
+        .focusable().compatFocusEffectDisabled()
+        .compatOnKeyPress(.leftArrow) { turn(rtl ? 1 : -1) }
+        .compatOnKeyPress(.rightArrow) { turn(rtl ? -1 : 1) }
+        .compatOnKeyPress(.space) { turn(1) }
         #elseif os(tvOS)
         .focusable(!chromeShown).focused($focused)
         .onAppear { focused = !chromeShown }
-        .onChange(of: chromeShown) { _, shown in if !shown { focused = true } }
+        .compatOnChange(of: chromeShown) { _, shown in if !shown { focused = true } }
         .onMoveCommand { direction in
             switch direction {
             case .left: turn(-1)
@@ -87,7 +87,7 @@ struct MangaPanelReader: View {
         .onTapGesture { toggleChrome?() }
         #endif
         .task(id: "\(model.position.chapter)|\(page)|\(store.trimsMargins)|\(rtl)|\(model.currentPages.count)") { await study() }
-        .onChange(of: model.target) { _, target in
+        .compatOnChange(of: model.target) { _, target in
             guard let target else { return }
             arrive(at: target.page, fromEnd: model.targetFromEnd)
             model.targetFromEnd = false

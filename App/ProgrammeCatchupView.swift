@@ -76,13 +76,13 @@ struct ProgrammeCatchupButton: View {
     let channel: Channel
     var line = 0
     let play: (Channel) -> Void
-    @EnvironmentObject private var guide: LiveGuide
+    @Environment(\.liveGuide) private var guide
     #if !os(tvOS)
     @State private var showing = false
     #endif
 
     var body: some View {
-        if ProgramCatchup.supports(channel) {
+        if let guide, ProgramCatchup.supports(channel) {
             #if os(tvOS)
             RouteLink { ProgrammeCatchupPage(model: ProgrammeCatchupModel(channel: channel, guide: guide, line: line), play: play) } label: { label }
             #else

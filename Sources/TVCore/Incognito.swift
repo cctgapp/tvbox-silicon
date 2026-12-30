@@ -1,5 +1,7 @@
+import Combine
 import Foundation
 import Observation
+
 
 /// Incognito mode (#3021): while it is on, the app remembers nothing new about what is watched, listened to, read or
 /// searched. No Continue Watching or Recently Played entry, no resume position, no search history, no reading place,
@@ -19,7 +21,7 @@ import Observation
 ///
 /// Every such write asks `remembers` first, so the rule lives in one place instead of in a check per store.
 /// Thread-safe: some writers (the Bilibili heartbeat) are off the main actor.
-@Observable public final class Incognito: @unchecked Sendable {
+public final class Incognito: ObservableObject, @unchecked Sendable {
     public static let shared = Incognito()
     /// Saved per profile's defaults (#11478); the main profile uses standard defaults.
     public static let defaultsKey = "incognitoMode"
@@ -41,18 +43,23 @@ import Observation
         }
     }
 
-    @ObservationIgnored private var defaults: UserDefaults
-    @ObservationIgnored private let lock = NSLock()
-    @ObservationIgnored private var covered: Set<Scope>
+    /// Observation 的 withMutation 在 Combine 相容層的對應：通知訂閱者後再寫入。
+    private func withMutation<V>(keyPath: KeyPath<Incognito, V>, _ body: () -> Void) {
+        objectWillChange.send()
+        body()
+    }
+
+    private var defaults: UserDefaults
+    private let lock = NSLock()
+    private var covered: Set<Scope>
     /// Sources covered on their own, by the subscription-qualified key `PinnedSources` and `HiddenSources` use.
-    @ObservationIgnored private var privateSources: Set<String>
+    private var privateSources: Set<String>
     /// Subscriptions covered whole, by their origin: every source of one is covered.
-    @ObservationIgnored private var privateSubscriptions: Set<String>
-    @ObservationIgnored private var session = UUID()
+    private var privateSubscriptions: Set<String>
+    private var session = UUID()
 
     /// Set while video and searches are covered. Private in-memory results must not survive leaving and re-entering Incognito.
     public var sessionID: UUID? {
-        access(keyPath: \.isOn)
         return lock.withLock { covered.contains(.video) ? session : nil }
     }
 
@@ -105,7 +112,6 @@ import Observation
     /// The kinds covered now; empty is off. Saved as it changes so it stays until changed.
     public var scopes: Set<Scope> {
         get {
-            access(keyPath: \.isOn)
             return lock.withLock { covered }
         }
         set {
@@ -163,7 +169,6 @@ import Observation
 
     /// Whether this source is covered on its own (not only through its subscription).
     public func coversSourceAlone(origin: URL, sourceKey: String) -> Bool {
-        access(keyPath: \.isOn)
         return lock.withLock { !privateSources.isEmpty && privateSources.contains(Self.sourceKey(origin: origin, sourceKey: sourceKey)) }
     }
 
@@ -207,7 +212,6 @@ import Observation
 
     /// Whether every source of this subscription is covered.
     public func coversSubscription(origin: URL) -> Bool {
-        access(keyPath: \.isOn)
         return lock.withLock { privateSubscriptions.contains(origin.absoluteString) }
     }
 
