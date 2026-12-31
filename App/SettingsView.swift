@@ -6371,7 +6371,7 @@ struct TVSettingsAction: View {
 }
 
 private struct TVJoinRoom: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var typed = ""
 
     var body: some View {

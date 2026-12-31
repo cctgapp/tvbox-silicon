@@ -1066,7 +1066,7 @@ import CoreAudio
     }
     private(set) var transfer = Transfer()
     /// The recent bitrate samples behind `transfer.required` (`RequiredRate`, #10912).
-    @ObservationIgnored private var requiredRate = RequiredRate()
+    private var requiredRate = RequiredRate()
     /// The playing item's access and error logs for the once-a-second sample, read off the main thread (#6517).
     private let itemLogs = ItemLogReader()
     /// The item whose drawn frames `revealPictureIfReady` is asking for.

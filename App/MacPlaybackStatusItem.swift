@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import Observation
 import QuartzCore
 import SwiftUI
@@ -91,6 +92,11 @@ private final class MenuBarWave: NSView {
     private var popover: NSPopover?
     private var closed = 0.0
     private var outsideClicks: Any?
+    #if MACOS13
+    private var cancellables: Set<AnyCancellable> = []
+    private var lastDisplay: Display?
+    private var updateScheduled = false
+    #endif
 
     init(store: Store, video: PlaybackSession) {
         self.store = store
@@ -98,6 +104,18 @@ private final class MenuBarWave: NSView {
         super.init()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(motionChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #if MACOS13
+        // macOS 13 沒有 withObservationTracking，改訂閱各 ObservableObject 的變更通知。
+        let refresh: () -> Void = { [weak self] in
+            guard let self, !self.updateScheduled else { return }
+            self.updateScheduled = true
+            Task { @MainActor [weak self] in self?.updateScheduled = false; self?.update() }
+        }
+        store.objectWillChange.sink { _ in refresh() }.store(in: &cancellables)
+        video.objectWillChange.sink { _ in refresh() }.store(in: &cancellables)
+        AppLock.shared.objectWillChange.sink { _ in refresh() }.store(in: &cancellables)
+        StoredSettingSignal.signal(for: MacMenuBarStyle.key, in: .standard).objectWillChange.sink { _ in refresh() }.store(in: &cancellables)
+        #endif
         update()
         #if DEBUG
         // `-qaMenuBarPanel <s>` opens the panel that long after something plays, for screenshots.
@@ -112,7 +130,7 @@ private final class MenuBarWave: NSView {
         #endif
     }
 
-    private struct Display {
+    private struct Display: Equatable {
         let style: MacMenuBarStyle
         let title: String
         let paused: Bool
@@ -130,9 +148,15 @@ private final class MenuBarWave: NSView {
     }
 
     private func update() {
+        #if MACOS13
+        let current = display
+        guard current != lastDisplay else { return }
+        lastDisplay = current
+        #else
         let current = withObservationTracking { display } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.update() }
         }
+        #endif
         guard let current else {
             popover?.close()
             if let item { NSStatusBar.system.removeStatusItem(item) }
@@ -192,7 +216,12 @@ private final class MenuBarWave: NSView {
         return title.prefix(low).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    @objc private func motionChanged() { update() }
+    @objc private func motionChanged() {
+        #if MACOS13
+        lastDisplay = nil
+        #endif
+        update()
+    }
 
     @objc private func clicked() {
         let event = NSApp.currentEvent
@@ -210,7 +239,7 @@ private final class MenuBarWave: NSView {
     func open() {
         guard popover == nil, let store, let button = item?.button, display != nil else { return }
         let host = NSHostingController(rootView: MenuBarPlayerPanel(video: video) { [weak self] in self?.popover?.performClose(nil) }
-            .environment(store))
+            .environmentObject(store))
         host.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.behavior = .transient
@@ -300,7 +329,7 @@ private final class MenuBarWave: NSView {
 
 /// Under the menu bar item: what plays, where it is, and its controls.
 private struct MenuBarPlayerPanel: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let video: PlaybackSession
     let close: () -> Void
 
@@ -376,7 +405,7 @@ private struct MenuBarPlayerPanel: View {
 /// The line that is dragged, with its times; LIVE for a live channel. On its own, so the panel around it isn't drawn again
 /// every second.
 private struct MenuBarTimeline: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let video: PlaybackSession
     @State private var dragged: Double?
     @State private var hovering = false

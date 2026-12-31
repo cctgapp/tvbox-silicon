@@ -397,7 +397,7 @@ public enum ComicDownloadRetry {
 
     /// Chapters queued by the reader itself. They don't start the system's progress for downloads a person started, which
     /// came up at the top of the screen, with a sound at times, on every new chapter (#10683).
-    @ObservationIgnored public private(set) var automatic: Set<String> = []
+    public private(set) var automatic: Set<String> = []
 
     /// Chapters queued again by Update Cache (#11629): their page list is asked afresh when the
     /// run starts, instead of fetching only the pages missing from the list they were cached

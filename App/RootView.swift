@@ -1026,7 +1026,7 @@ struct SectionPage: View {
             #else
             DiscoverView()
             #endif
-        case .search: GlobalSearchView()
+        case .search: GlobalSearchView(model: store.searchModel)
         case .live: LiveView()
         case .music: MusicView()
         case .podcasts: PodcastsView()

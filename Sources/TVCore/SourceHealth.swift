@@ -38,7 +38,7 @@ import Observation
     /// Not observed: it changes with every answer a source gives, and a view reading one source's status was drawn
     /// again at each of the hundreds of answers a search or a check brings. Views watch `statusChanges` /
     /// `coolingChanges` instead, which move only when a status or a cooldown actually changes.
-    @ObservationIgnored private(set) var records: [String: Record] = [:]
+    private(set) var records: [String: Record] = [:]
     /// Counts the times sources started or ended a cooldown, at most twice a second. `records` changes with every
     /// answer a source gives, and the Sources page's "not responding" counts, which watch this instead, were drawn
     /// again for every subscription at each of the hundreds of answers a search or a check brings (#7428).
@@ -51,10 +51,10 @@ import Observation
     /// the warning states (`unstable`/`failing`), or its cooldown's end moving. A first success
     /// (`unknown` -> `healthy`) shows no chip change and does not bump it. The chips' cache keys on this
     /// (`SearchSourceItemsCache`), so it must be exact where `statusChanges` may lag half a second.
-    @ObservationIgnored public private(set) var revision = 0
+    public private(set) var revision = 0
     /// Which of the throttled counts a pending flush owes.
-    @ObservationIgnored private var pendingCooling = false
-    @ObservationIgnored private var pendingStatus = false
+    private var pendingCooling = false
+    private var pendingStatus = false
     /// When each source in a cooldown may be asked again, by key; read by `failing`.
     private var cooldowns: [String: Date] = [:]
     private var coolingTask: Task<Void, Never>?

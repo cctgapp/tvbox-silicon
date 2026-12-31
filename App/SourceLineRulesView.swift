@@ -15,7 +15,7 @@ extension Site {
 
 /// A source's Cloud Drive Lines (#7563): its own drive order and Hide Fast Lines, on every device.
 struct SourceLineRulePage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let site: Site
     let origin: URL
@@ -95,7 +95,7 @@ struct SourceLineRulePage: View {
 #if os(tvOS)
 /// Apple TV's source page has no More menu: this sits beside the source's name.
 struct SourceLineRuleButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let origin: URL
     @State private var open = false

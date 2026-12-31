@@ -655,7 +655,7 @@ struct PlayerPanel: View {
 /// would come up behind the player.
 private struct PlayerPanelPlaylists: View {
     let item: FavoriteItem
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var failure: String?
 
     var body: some View {
