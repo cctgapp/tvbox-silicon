@@ -3564,7 +3564,7 @@ struct CategoryFilterBar: View {
         }
         .scrollIndicators(.hidden).compatScrollClipDisabled().focusSection()
         .accessibilityIdentifier("site.filters")
-        .compatOnChange(of: memoryKey, initial: true) { loadLast() }
+        .compatOnChange(of: memoryKey, initial: true) { _, _ in loadLast() }
         #else
         if expandsRows {
             expandedRows
@@ -3594,7 +3594,7 @@ struct CategoryFilterBar: View {
             .scrollIndicators(.hidden).compatScrollClipDisabled().frame(height: 38)
             .tint(.primary)
             .accessibilityIdentifier("site.filters")
-            .compatOnChange(of: memoryKey, initial: true) { loadLast() }
+            .compatOnChange(of: memoryKey, initial: true) { _, _ in loadLast() }
         }
         #endif
     }
@@ -3648,7 +3648,7 @@ struct CategoryFilterBar: View {
         }
         .tint(.primary)
         .accessibilityIdentifier("site.filters")
-        .compatOnChange(of: memoryKey, initial: true) { loadLast() }
+        .compatOnChange(of: memoryKey, initial: true) { _, _ in loadLast() }
     }
     #endif
 

@@ -417,7 +417,7 @@ struct BilibiliActionBar: View {
         .sheet(isPresented: $showsComments) { comments
             .presentationDetents([.medium, .large])
 #if !MACOS13
-            .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
+            .compatPresentationBackgroundInteractionEnabledUpThroughMedium()
 #endif
         }
         #endif
@@ -1419,7 +1419,7 @@ struct BilibiliPhoneVideoPage<Parts: View, Status: View>: View {
             if let state = actions.state {
                 BilibiliCommentsView(aid: state.aid, total: state.replies, hot: $hotComments)
                     .presentationDetents([.medium, .large])
-                    .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
+                    .compatPresentationBackgroundInteractionEnabledUpThroughMedium()
             }
         }
         // Signed out, Like, Coin and Favorite open the account's sign-in, then the counts load again.
@@ -2328,7 +2328,7 @@ struct BilibiliTVSpacePage<Grid: View>: View {
         .ignoresSafeArea()
         .foregroundStyle(.white).preferredColorScheme(.dark)
         .task(id: mid) { await maker.load(mid) }
-        .compatOnChange(of: latest?.id, initial: true) { if backdrop == nil, latest?.poster != nil { backdrop = latest } }
+        .compatOnChange(of: latest?.id, initial: true) { _, _ in if backdrop == nil, latest?.poster != nil { backdrop = latest } }
         .overlay(alignment: .top) { BilibiliTVToast(message: Binding(get: { maker.message }, set: { maker.message = $0 })) }
         .compatOnChange(of: maker.needsSignIn) { _, needed in
             guard needed else { return }
