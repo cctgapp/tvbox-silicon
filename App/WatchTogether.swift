@@ -28,7 +28,7 @@ struct WatchStation {
     var isLent = false
 }
 
-@MainActor @Observable final class WatchTogether {
+@MainActor final class WatchTogether: ObservableObject {
     static let shared = WatchTogether()
 
     enum Stage: Equatable {
@@ -55,67 +55,67 @@ struct WatchStation {
     }
     struct Wave: Identifiable, Equatable { let id = UUID(); let by: String; let reaction: WatchReaction; let lean = Double.random(in: -1...1) }
 
-    private(set) var stage = Stage.none
-    private(set) var room: WatchRoom?
-    private(set) var you = ""
-    private(set) var reconnecting = false
+    @Published private(set) var stage = Stage.none
+    @Published private(set) var room: WatchRoom?
+    @Published private(set) var you = ""
+    @Published private(set) var reconnecting = false
     /// The lobby is on screen. `WatchLobbyPresenter` puts it there.
-    private(set) var showsLobby = false
+    @Published private(set) var showsLobby = false
     /// 3, 2, 1; 0 while the screen goes dark and the player opens; nil otherwise.
-    private(set) var countdown: Int?
-    private(set) var finding = Finding.looking
-    private(set) var copy: WatchCopy?
+    @Published private(set) var countdown: Int?
+    @Published private(set) var finding = Finding.looking
+    @Published private(set) var copy: WatchCopy?
     /// For a room that watches live TV.
-    private(set) var station: WatchStation?
+    @Published private(set) var station: WatchStation?
     var hasCopy: Bool { title?.isLive == true ? station != nil : copy != nil }
     /// The title's search across the viewer's sources, for choosing another copy.
-    private(set) var sources: DiscoverSources?
-    private(set) var playError: String?
-    private(set) var lines: [Line] = []
+    @Published private(set) var sources: DiscoverSources?
+    @Published private(set) var playError: String?
+    @Published private(set) var lines: [Line] = []
     /// Said moments ago: over the picture, and above the speaker in the lobby.
-    private(set) var fresh: [WatchMessage] = []
-    private(set) var waves: [Wave] = []
+    @Published private(set) var fresh: [WatchMessage] = []
+    @Published private(set) var waves: [Wave] = []
     /// Who came in a moment ago, for the ring around their seat.
-    private(set) var arrivals: Set<String> = []
+    @Published private(set) var arrivals: Set<String> = []
     /// Words that came while the chat was closed in the player.
-    private(set) var unread = 0
-    var chatOpen = false { didSet { if chatOpen { unread = 0 } } }
+    @Published private(set) var unread = 0
+    @Published var chatOpen = false { didSet { if chatOpen { unread = 0 } } }
     /// People this viewer doesn't want to read. Only here, and only for this room.
-    private(set) var muted: Set<String> = []
+    @Published private(set) var muted: Set<String> = []
     /// The one title being shown while no room is open yet.
-    private(set) var wanted: WatchTitle?
+    @Published private(set) var wanted: WatchTitle?
     /// Seconds this viewer's copy runs ahead of the others'.
-    private(set) var ahead = 0.0
+    @Published private(set) var ahead = 0.0
     /// Said in the player for a moment: "Alex paused".
-    private(set) var notice: String?
+    @Published private(set) var notice: String?
     /// Whether this viewer's rooms may use their source while they host. Kept for the next room.
-    private(set) var sharesSource = UserDefaults.standard.object(forKey: WatchTogether.sharesKey) as? Bool ?? true
+    @Published private(set) var sharesSource = UserDefaults.standard.object(forKey: WatchTogether.sharesKey) as? Bool ?? true
     private static let sharesKey = "watchTogether.sharesSource"
     /// The host's source is being opened.
-    private(set) var borrowing = false
-    private(set) var borrowFailed = false
+    @Published private(set) var borrowing = false
+    @Published private(set) var borrowFailed = false
 
-    @ObservationIgnored private var connection: WatchConnection?
-    @ObservationIgnored private(set) weak var store: Store?
-    @ObservationIgnored private var search: Task<Void, Never>?
-    @ObservationIgnored private var opening: Task<Void, Never>?
-    @ObservationIgnored private var starting: Task<Void, Never>?
-    @ObservationIgnored private var noticeEnds: Task<Void, Never>?
-    @ObservationIgnored private var entry: Entry?
-    @ObservationIgnored private var sync = WatchSync()
-    @ObservationIgnored private var status = WatchPerson.Status.choosing
-    @ObservationIgnored private var bufferingSince: Date?
-    @ObservationIgnored private var ended = false
+    private var connection: WatchConnection?
+    private(set) weak var store: Store?
+    private var search: Task<Void, Never>?
+    private var opening: Task<Void, Never>?
+    private var starting: Task<Void, Never>?
+    private var noticeEnds: Task<Void, Never>?
+    private var entry: Entry?
+    private var sync = WatchSync()
+    private var status = WatchPerson.Status.choosing
+    private var bufferingSince: Date?
+    private var ended = false
     /// The room's video is in this device's player.
-    @ObservationIgnored private var inPlayer = false
+    private var inPlayer = false
     /// Where the host was when they made a room of what they were watching.
-    @ObservationIgnored private var from = 0.0
+    private var from = 0.0
     /// Whose source this viewer said yes to, in this room: another title there needs no second answer.
-    @ObservationIgnored private var lender: String?
-    @ObservationIgnored private var loan: (address: String, config: Subscription, isLent: Bool)?
+    private var lender: String?
+    private var loan: (address: String, config: Subscription, isLent: Bool)?
     /// What the room was last told, or told that it can't have.
-    @ObservationIgnored private var saidShared = false
-    @ObservationIgnored private var saidUnshareable = false
+    private var saidShared = false
+    private var saidUnshareable = false
     private enum Entry { case new, code(String, pass: String?) }
 
     // MARK: Who

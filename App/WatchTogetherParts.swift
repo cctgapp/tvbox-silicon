@@ -397,13 +397,13 @@ struct WatchLines: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if together.lines.isEmpty {
                     Text(L10n.text("Say hi while everyone gets ready."))
-                        .font(.system(size: WatchLook.small)).foregroundStyle(.white.opacity(0.55))
+                        .font(.system(size: WatchLook.small)).foregroundColor(.white.opacity(0.55))
                         .frame(maxWidth: .infinity).padding(.vertical, 14)
                 }
                 ForEach(Array(together.lines.enumerated()), id: \.element.id) { index, line in
                     switch line {
                     case .note(_, let text):
-                        Text(text).font(.system(size: WatchLook.small, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                        Text(text).font(.system(size: WatchLook.small, weight: .medium)).foregroundColor(.white.opacity(0.55))
                             .frame(maxWidth: .infinity).padding(.vertical, 7).transition(.opacity)
                     case .message(let message):
                         WatchBubble(message: message, mine: message.by == together.you, continues: continues(index))
@@ -413,7 +413,7 @@ struct WatchLines: View {
             }
             .padding(.vertical, 8)
         }
-        .defaultScrollAnchor(.bottom)
+        .compatDefaultScrollAnchor(.bottom)
         .scrollIndicators(.hidden)
         .contentShape(Rectangle())
         .putsKeyboardAway()
@@ -435,7 +435,7 @@ private struct StaysAtNewest: ViewModifier {
     let newest: String?
     func body(content: Content) -> some View {
         ScrollViewReader { reader in
-            content.onChange(of: newest) { _, id in if let id { withAnimation(ContinuousMotion.rows) { reader.scrollTo(id, anchor: .bottom) } } }
+            content.compatOnChange(of: newest) { _, id in if let id { withAnimation(ContinuousMotion.rows) { reader.scrollTo(id, anchor: .bottom) } } }
         }
     }
 }
@@ -507,12 +507,12 @@ struct WatchComposer: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField(L10n.text("Say something\u{2026}"), text: $text, prompt: Text(L10n.text("Say something\u{2026}")).foregroundStyle(.white.opacity(0.55)))
+            TextField(L10n.text("Say something\u{2026}"), text: $text, prompt: Text(L10n.text("Say something\u{2026}")).foregroundColor(.white.opacity(0.55)))
                 .font(.system(size: WatchLook.words))
                 .focused($writing)
                 .onSubmit(send)
                 .submitLabel(.send)
-                .onChange(of: text) { _, value in if value.count > WatchRoom.textLimit { text = String(value.prefix(WatchRoom.textLimit)) } }
+                .compatOnChange(of: text) { _, value in if value.count > WatchRoom.textLimit { text = String(value.prefix(WatchRoom.textLimit)) } }
                 #if !os(tvOS)
                 .textFieldStyle(.plain)
                 .foregroundStyle(.white)

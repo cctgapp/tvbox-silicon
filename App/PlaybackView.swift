@@ -116,7 +116,7 @@ import CoreAudio
     /// viewer's own `skipSettings` so detection never overwrites or is saved as theirs.
     private(set) var detectedSkipTimes = FingerprintSkipTimes()
     /// One search per kind and episode, the ending's only once play gets near it (`findRepeatedParts`).
-    @ObservationIgnored private var fingerprintTasks: [PlaybackSkip.Kind: Task<Void, Never>] = [:]
+    private var fingerprintTasks: [PlaybackSkip.Kind: Task<Void, Never>] = [:]
     /// The times skipping actually uses: the viewer's, with a kind they have not set and the source has not
     /// marked filled from the recognised ones. The viewer's own settings while recognition is off.
     var effectiveSkipSettings: EpisodeSkipSettings {

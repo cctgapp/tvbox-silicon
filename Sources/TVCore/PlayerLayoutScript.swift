@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 import QuickJS
@@ -169,18 +170,18 @@ public struct SavedPlayerLayout: Codable, Hashable, Sendable, Identifiable {
 
 /// The player layouts added by address (Sources › Player Layouts), and the one in use. The scripts are kept, so the
 /// player never waits for the network.
-@MainActor @Observable public final class PlayerLayoutLibrary {
+@MainActor public final class PlayerLayoutLibrary: ObservableObject {
     public static let shared = PlayerLayoutLibrary()
     public typealias Item = SavedPlayerLayout
     nonisolated static let chosenKey = "player.layout"
 
-    public private(set) var items: [Item]
+    @Published public private(set) var items: [Item]
     /// Nil is the app's own layout.
-    public private(set) var chosen: String?
+    @Published public private(set) var chosen: String?
     /// Why the chosen layout isn't showing: it failed while playing.
-    public private(set) var failure: String?
+    @Published public private(set) var failure: String?
     /// Another count means another script to run: the choice, or an update of it.
-    public private(set) var revision = 0
+    @Published public private(set) var revision = 0
 
     private let folder: URL
     private let defaults: UserDefaults

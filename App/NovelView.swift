@@ -1540,8 +1540,8 @@ struct NovelShelfView: View {
         .animation(.smooth(duration: 0.25), value: picks.editing)
         .onAppear { if startsEditing, !started { started = true; picks.editing = true } }
         // Not while a search is typed: books are ticked over several searches.
-        .onChange(of: shown.map(\.id)) { _, ids in if query.isEmpty, !picks.selected.isEmpty { picks.keep(ids) } }
-        .onChange(of: sources) { _, keys in picks.keepSource(among: keys) }
+        .compatOnChange(of: shown.map(\.id)) { _, ids in if query.isEmpty, !picks.selected.isEmpty { picks.keep(ids) } }
+        .compatOnChange(of: sources) { _, keys in picks.keepSource(among: keys) }
         #endif
     }
 }

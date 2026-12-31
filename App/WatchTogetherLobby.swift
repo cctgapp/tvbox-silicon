@@ -5,8 +5,8 @@ import TVCore
 // their seats under it, and when the host presses Play the lights go down, the screen comes forward and becomes the player.
 
 struct WatchLobby: View {
-    @Environment(Store.self) private var store
-    @State private var together = WatchTogether.shared
+    @EnvironmentObject private var store: Store
+    @ObservedObject private var together = WatchTogether.shared
     @State private var token = UUID()
     @State private var screen = CGRect.zero
     @State private var lit = false
@@ -46,7 +46,7 @@ struct WatchLobby: View {
                 if together.countdown != nil { WatchCurtain(screen: screen).transition(.opacity) }
             }
             .frame(width: size.width, height: size.height)
-            .coordinateSpace(.named("watch.hall"))
+            .coordinateSpace(name: "watch.hall")
         }
         .background { WatchHall(title: title, lit: lit).allowsHitTesting(false).background { Color.black }.contentShape(Rectangle()).putsKeyboardAway() }
         .foregroundStyle(.white)
@@ -54,7 +54,7 @@ struct WatchLobby: View {
         .environment(\.colorScheme, .dark)
         .animation(ContinuousMotion.settle, value: together.stage)
         .onAppear { withAnimation(ContinuousMotion.reduced ? nil : .easeOut(duration: 1.1).delay(0.15)) { lit = true } }
-        .onChange(of: AccountStore.shared.signedIn) { _, signed in if signed { signsIn = false; together.signedIn() } }
+        .compatOnChange(of: AccountStore.shared.signedIn) { _, signed in if signed { signsIn = false; together.signedIn() } }
         #if os(tvOS)
         .onExitCommand { if together.inRoom { asksToLeave = true } else { together.hide() } }
         .fullScreenCover(isPresented: $signsIn) { NavigationStack { AccountView() } }
@@ -300,7 +300,7 @@ struct WatchLobby: View {
     }
     private func pill(_ text: String, symbol: String, on: Bool = false) -> some View {
         HStack(spacing: 7) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).contentTransition(.symbolEffect(.replace))
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).compatSymbolReplaceTransition()
             Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(1).contentTransition(.opacity)
         }
         .foregroundStyle(on ? Color.black : .white)
@@ -512,7 +512,7 @@ private struct MeasuresScreen: ViewModifier {
 
 /// The title's picture, as large as its place allows, 16 by 9.
 struct WatchPicture: View {
-    @State private var together = WatchTogether.shared
+    @ObservedObject private var together = WatchTogether.shared
     /// Kept small where it is only light.
     var pixels = 1600
     var body: some View {
@@ -579,7 +579,7 @@ private struct WatchHall: View {
                                                 (CGPoint(x: size.width * 0.35, y: size.height * 0.95), CGPoint(x: size.width * 0.75, y: size.height * 0.82))]
                 DriftingGlows(glows: at.enumerated().map { index, way in
                     let color = found[index % found.count], strength = index == 2 ? 0.2 : 0.36
-                    return .init(colors: [1, 0.72, 0.36, 0.1, 0].map { color.opacity(strength * $0).resolve(in: EnvironmentValues()) }, locations: [0, 0.25, 0.5, 0.78, 1],
+                    return .init(colors: [1, 0.72, 0.36, 0.1, 0].map { color.opacity(strength * $0) }, locations: [0, 0.25, 0.5, 0.78, 1],
                                  size: CGSize(width: reach * 1.15, height: reach * 0.95), from: way.0, to: way.1)
                 }, duration: 14, curve: [1 / 3, 0, 2 / 3, 1], still: reduceMotion)
             }
@@ -598,7 +598,7 @@ private struct WatchHall: View {
 private struct WatchCurtain: View {
     /// Where the lobby's screen is.
     let screen: CGRect
-    @State private var together = WatchTogether.shared
+    @ObservedObject private var together = WatchTogether.shared
     private var number: Int { together.countdown ?? 0 }
 
     var body: some View {
@@ -651,8 +651,8 @@ private struct CountRing: View {
 #if os(macOS)
 /// The lobby over the library window; the player has a window of its own.
 struct WatchLobbyOverlay: View {
-    @Environment(Store.self) private var store
-    @State private var together = WatchTogether.shared
+    @EnvironmentObject private var store: Store
+    @ObservedObject private var together = WatchTogether.shared
     var body: some View {
         ZStack {
             if together.showsLobby {
@@ -724,7 +724,7 @@ private struct FollowsAppPhase: ViewModifier {
 #if !os(tvOS)
 /// The room, still open while the viewer looks around: who is in it, and what was said meanwhile. A tap goes back.
 struct WatchTogetherPill: View {
-    @State private var together = WatchTogether.shared
+    @ObservedObject private var together = WatchTogether.shared
     var body: some View {
         ZStack {
             if together.inRoom, !together.showsLobby {
@@ -758,7 +758,7 @@ struct WatchFaceStack: View {
     let size: CGFloat
     var shown = 5
     var badge = false
-    @State private var together = WatchTogether.shared
+    @ObservedObject private var together = WatchTogether.shared
     var body: some View {
         let first = people.prefix(shown)
         HStack(spacing: badge ? size * 0.14 : -size * 0.26) {
