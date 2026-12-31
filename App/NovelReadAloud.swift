@@ -129,9 +129,11 @@ enum NovelVoice: Hashable, Identifiable {
     @Published private(set) var all: [Voice] = []
 
     private init() {
+        #if !MACOS13
         NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { SystemVoices.shared.list() }
         }
+        #endif
         list()
     }
 

@@ -191,7 +191,7 @@ struct SubtitlePreview: View {
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
 #if !MACOS13
-            .coordinateSpace(.named(Self.picture))
+            .coordinateSpace(name: Self.picture)
 #endif
         }
         .aspectRatio(16 / 9, contentMode: .fit)

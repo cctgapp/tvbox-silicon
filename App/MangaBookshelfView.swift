@@ -200,8 +200,8 @@ struct MangaShelfSelectView: View {
         }
         .onAppear { if !started { started = true; picks.editing = true } }
         // Not while a search is typed: comics are ticked over several searches.
-        .onChange(of: shown.map(\.id)) { _, ids in if query.isEmpty, !picks.selected.isEmpty { picks.keep(ids) } }
-        .onChange(of: sources) { _, keys in picks.keepSource(among: keys) }
+        .compatOnChange(of: shown.map(\.id)) { _, ids in if query.isEmpty, !picks.selected.isEmpty { picks.keep(ids) } }
+        .compatOnChange(of: sources) { _, keys in picks.keepSource(among: keys) }
     }
 
     /// Queues every chapter of each picked comic (#11446), one comic at a time so a shelf of them does not

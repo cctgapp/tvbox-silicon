@@ -321,9 +321,9 @@ private struct MangaHistoryPage: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: picks.editing)
-        .onChange(of: shown.map(\.id)) { _, ids in picks.keep(ids) }
-        .onChange(of: ReadingHistoryFilter.sourceKeys(store.history) { $0.comic.sourceKey }) { _, keys in picks.keepSource(among: keys) }
-        .onChange(of: store.history.isEmpty) { _, empty in if empty { picks.finish(); picks.showAll() } }
+        .compatOnChange(of: shown.map(\.id)) { _, ids in picks.keep(ids) }
+        .compatOnChange(of: ReadingHistoryFilter.sourceKeys(store.history) { $0.comic.sourceKey }) { _, keys in picks.keepSource(among: keys) }
+        .compatOnChange(of: store.history.isEmpty) { _, empty in if empty { picks.finish(); picks.showAll() } }
         .onDisappear { picks.finish() }
         #endif
     }
@@ -1236,8 +1236,8 @@ struct MangaSearchView: View {
         #endif
         .screenTitle(L10n.text("Search Comics"))
         // A different choice searches again with it, as Search Books does.
-        .onChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { retry() } }
-        .onChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { retry() } }
+        .compatOnChange(of: store.searchDimension) { _, _ in if !submitted.isEmpty { retry() } }
+        .compatOnChange(of: store.searchMode) { _, _ in if !submitted.isEmpty { retry() } }
         .task(id: searchID) {
             #if DEBUG
             if let text = UserDefaults.standard.string(forKey: "qaMangaQuery"), submitted.isEmpty {

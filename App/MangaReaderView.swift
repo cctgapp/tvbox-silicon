@@ -34,9 +34,9 @@ import TVCore
     private(set) var nextFailure: String?
     /// The bounded retry state for reading on into the next chapter (#10549). A request belongs to the model, not
     /// to the chapter-end view's `.task`, which a lazy stack cancels as pages come and go.
-    @ObservationIgnored private var nextAttempt = 0
-    @ObservationIgnored private var nextRetryAfter: TimeInterval = 0
-    @ObservationIgnored private var nextRequest: Task<Void, Never>?
+    private var nextAttempt = 0
+    private var nextRetryAfter: TimeInterval = 0
+    private var nextRequest: Task<Void, Never>?
     private var refreshingPages: Set<Int> = []
     /// Whether the latest chapter is still opening. While one is on screen, a slow or failed open used to show nothing at all:
     /// Next Chapter seemed to do nothing while a site made requests wait, or after it refused (#1726).

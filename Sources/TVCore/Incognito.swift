@@ -156,7 +156,6 @@ public final class Incognito: ObservableObject, @unchecked Sendable {
 
     /// Whether this source is covered on its own, or by its subscription being covered whole.
     public func coversSource(origin: URL, sourceKey: String) -> Bool {
-        access(keyPath: \.isOn)
         // Lent by a friend for one room (`LentSubscriptions`): it couldn't be opened again.
         if LentSubscriptions.shared.contains(origin) { return true }
         return lock.withLock {

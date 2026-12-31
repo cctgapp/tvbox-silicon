@@ -62,7 +62,7 @@ import TVCore
 /// Check Lines and Show Hidden Lines, in a channel's menu.
 struct ChannelLineMenuItems: View {
     let channel: Channel
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         let check = LiveLineCheck.shared
         if channel.replay == nil {

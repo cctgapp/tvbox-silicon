@@ -155,26 +155,26 @@ private extension NSView {
 /// One cover that can open a page. A link hands it to its label, the cover in there marks itself (`zoomCover`), and the page
 /// opens from it: into its own cover (`coverLanding`), or opening out over the page when it has none. Without a picture, out
 /// of sight or with Reduce Motion the page only fades in.
-@MainActor @Observable final class CoverZoom {
+@MainActor final class CoverZoom: ObservableObject {
     /// The picture the cover shows, handed over by whatever draws it.
-    @ObservationIgnored var picture: CGImage?
+    @Published var picture: CGImage?
     /// The same, large, for a small cover that grows a lot.
-    @ObservationIgnored var large: CGImage?
+    @Published var large: CGImage?
     /// A card without a picture draws itself when it is needed (`growsIntoPage`), and says what its panel looks like.
-    @ObservationIgnored fileprivate var drawing: ((CGSize) -> CGImage?)?
-    @ObservationIgnored fileprivate var panel: NSColor?
+    fileprivate var drawing: ((CGSize) -> CGImage?)?
+    fileprivate var panel: NSColor?
     fileprivate var flies: Bool { picture != nil || drawing != nil }
-    @ObservationIgnored fileprivate var place: (@MainActor () -> CGRect)?
-    @ObservationIgnored fileprivate var radius: CGFloat = 0
-    @ObservationIgnored fileprivate var landing: (frame: CGRect, radius: CGFloat)?
+    fileprivate var place: (@MainActor () -> CGRect)?
+    fileprivate var radius: CGFloat = 0
+    fileprivate var landing: (frame: CGRect, radius: CGFloat)?
     /// The page it opens, from the moment the page is built until it goes.
-    @ObservationIgnored private var route: UUID?
-    @ObservationIgnored private var coming = false
+    private var route: UUID?
+    @Published private var coming = false
     /// Where the cover stood when its page was opened. A reader folds the sidebar away, which moves the cover before it flies.
-    @ObservationIgnored private var start: CGRect?
+    private var start: CGRect?
     /// The cover is on its way back to its place, which stays empty until then.
-    fileprivate private(set) var away = false
-    private var arrivals = 0
+    @Published fileprivate private(set) var away = false
+    @Published private var arrivals = 0
     /// The page's own cover waits for the one that is flying to it.
     var waits: Bool { _ = arrivals; return coming }
 
@@ -243,7 +243,8 @@ extension View {
 
 /// `zoomCover` on the Mac.
 struct MacCoverMark: ViewModifier {
-    let zoom: CoverZoom, cornerRadius: CGFloat
+    @ObservedObject var zoom: CoverZoom
+    let cornerRadius: CGFloat
     func body(content: Content) -> some View {
         content
             .environment(\.coverPicture, zoom)
@@ -447,7 +448,7 @@ private struct MacHighlight: NSViewRepresentable {
     let radius: CGFloat
     func makeNSView(context: Context) -> Light { Light() }
     func updateNSView(_ view: Light, context: Context) {
-        view.show(id: id, frame: frame, color: color.resolve(in: context.environment).cgColor, radius: radius)
+        view.show(id: id, frame: frame, color: color.compatCGColor(in: context.environment), radius: radius)
     }
 
     final class Light: NSView {
