@@ -529,7 +529,7 @@ private struct NovelScrollTracking: ViewModifier {
                 .onScrollPhaseChange { _, phase in scroll.moving = phase != .idle }
         } else {
             content
-                .coordinateSpace(.named(NovelScrollState.space))
+                .coordinateSpace(name: NovelScrollState.space)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { scroll.viewport = $0 }
                 .onPreferenceChange(NovelContentFrameKey.self) { frame in MainActor.assumeIsolated { scroll.follow(frame) } }
         }
@@ -608,7 +608,7 @@ private struct NovelChapterScrubber: View {
                         })
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topTrailing)
-            .coordinateSpace(.named(space))
+            .coordinateSpace(name: space)
         }
         .padding(.vertical, 6)
         .opacity(visible ? 1 : 0)

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 
@@ -44,8 +45,8 @@ public enum RecommendationSourceKind: String, CaseIterable, Sendable {
 /// they choose in the subscription's Source Type page. Only the recommendation source picker's type filter
 /// reads this; how the source runs is unchanged. Keyed as `HiddenSources` keys its hides, by subscription
 /// and source, so the same source key in two subscriptions keeps two types.
-@MainActor @Observable public final class SourceKindOverrides {
-    private var overrides: [String: RecommendationSourceKind]
+@MainActor public final class SourceKindOverrides: ObservableObject {
+    @Published private var overrides: [String: RecommendationSourceKind]
     private let defaults: UserDefaults
     private static let storageKey = "sourceKindOverrides.v1"
 

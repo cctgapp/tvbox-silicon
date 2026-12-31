@@ -51,7 +51,7 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
                 #endif
             }
             #if !MACOS13
-            .coordinateSpace(.named(MangaSpineLayout.space))
+            .coordinateSpace(name: MangaSpineLayout.space)
             #endif
         }
         #if os(tvOS)
@@ -227,13 +227,13 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
                             .id(entry.id)
                     }
                 }
-                .scrollTargetLayout()
+                .compatScrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, (room - own) / 2), for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $flowCurrent, anchor: .center)
+            .compatContentMargins(.horizontal, max(0, (room - own) / 2), for: .scrollContent)
+            .compatScrollTargetBehaviorViewAligned()
+            .compatScrollPosition(id: $flowCurrent, anchor: .center)
             .scrollIndicators(.never)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
             .frame(width: room, height: high)
             #if os(macOS)
             .overlay { flowArrows(entries, index: index) }
@@ -252,7 +252,7 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
         .onAppear {
             if flowCurrent == nil || !entries.contains(where: { $0.id == flowCurrent }) { flowCurrent = entries.first?.id }
         }
-        .onChange(of: entries.map(\.id)) { old, ids in
+        .compatOnChange(of: entries.map(\.id)) { old, ids in
             if flowCurrent == old.first { flowCurrent = ids.first }
             else if flowCurrent.map({ !ids.contains($0) }) ?? true { flowCurrent = ids.first }
         }
@@ -355,10 +355,12 @@ struct BookshelfStage<Link: View, Items: View, Empty: View, Foot: View>: View {
         }
         .buttonStyle(.plain)
         .contextMenu { menu(entry) }
+        #if !MACOS13
         .visualEffect { content, proxy in
             let away = (proxy.frame(in: .scrollView(axis: .horizontal)).midX - width / 2) / width
             return coverFlowEffect(content, away: away, width: width, reduced: reduced)
         }
+        #endif
         .accessibilityIdentifier("manga.shelf.book")
         #endif
     }

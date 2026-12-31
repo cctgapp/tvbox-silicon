@@ -87,7 +87,7 @@ struct PinnedSourcesCards<Heading: View>: View {
             LazyHStack(alignment: .top, spacing: PinnedSourceTile.spacing) { tiles }.padding(.horizontal, gutter - PinnedSourceTile.inset)
         }
         // A page that set its own margin: the row still scrolls out to the edges of the screen.
-        .scrollClipDisabled(gutter == 0)
+        .compatScrollClipDisabled(gutter == 0)
         #endif
     }
 

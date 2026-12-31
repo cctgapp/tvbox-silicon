@@ -157,6 +157,15 @@ extension View {
     }
 
     @ViewBuilder
+    func compatScrollTargetBehaviorViewAligned() -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { self.scrollTargetBehavior(.viewAligned) } else { self }
+        #else
+        self.scrollTargetBehavior(.viewAligned)
+        #endif
+    }
+
+    @ViewBuilder
     func compatContentMargins(_ edges: Edge.Set = .all, _ length: CGFloat, for placement: CompatMarginPlacement = .scrollContent) -> some View {
         #if os(macOS)
         if #available(macOS 14, *) {
@@ -431,6 +440,18 @@ extension Scene {
         self
         #else
         self.restorationBehavior(.disabled)
+        #endif
+    }
+}
+
+extension Color {
+    /// macOS 13 沒有 `Color.resolve(in:)`：以 `NSColor` 轉換（不解析自訂環境值）。
+    func compatCGColor(in environment: EnvironmentValues) -> CGColor {
+        #if os(macOS)
+        if #available(macOS 14, *) { return resolve(in: environment).cgColor }
+        return NSColor(self).cgColor
+        #else
+        return resolve(in: environment).cgColor
         #endif
     }
 }

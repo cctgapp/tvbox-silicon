@@ -2,27 +2,27 @@ import SwiftUI
 import TVCore
 
 /// Writing a comment under a Bilibili video, or answering one, as the signed-in Bilibili account.
-@MainActor @Observable final class BilibiliCommentWriter {
+@MainActor final class BilibiliCommentWriter: ObservableObject {
     /// The comment answered, and the one whose thread it is in (the same one unless it is a reply).
     struct Target: Equatable { let root: BilibiliAPI.Comment, to: BilibiliAPI.Comment }
 
     let aid: Int
     /// Who comments are posted as, "" for a name not known; nil when signed out.
-    private(set) var sender: String?
-    var text: String { didSet { Self.drafts[aid] = text.isEmpty ? nil : text } }
-    var target: Target?
-    private(set) var sending = false
-    var failure: String?
+    @Published private(set) var sender: String?
+    @Published var text: String { didSet { Self.drafts[aid] = text.isEmpty ? nil : text } }
+    @Published var target: Target?
+    @Published private(set) var sending = false
+    @Published var failure: String?
     /// Posted while this list is open: what is read back can leave them out for a while.
-    private(set) var posted: [BilibiliAPI.Comment] = []
-    private(set) var answers: [Int: [BilibiliAPI.Comment]] = [:]
-    private(set) var deleted: Set<Int> = []
+    @Published private(set) var posted: [BilibiliAPI.Comment] = []
+    @Published private(set) var answers: [Int: [BilibiliAPI.Comment]] = [:]
+    @Published private(set) var deleted: Set<Int> = []
     /// Optimistic like state and count overrides keyed by comment id (#11407).
     private var likeOverrides: [Int: (liked: Bool, likes: Int)] = [:]
     private var liking: Set<Int> = []
     /// What this list added to the video's count.
-    private(set) var added = 0
-    @ObservationIgnored private var me: Int?
+    @Published private(set) var added = 0
+    private var me: Int?
 
     /// A comment half written stays while the app runs: a sheet is easily swiped away.
     private static var drafts: [Int: String] = [:]
@@ -111,7 +111,7 @@ import TVCore
 #if os(tvOS)
 /// Apple TV: a screen of its own for writing, with the comment answered above the field.
 struct BilibiliTVCommentWriting: View {
-    @Bindable var writer: BilibiliCommentWriter
+    @ObservedObject var writer: BilibiliCommentWriter
     let done: (BilibiliAPI.Comment) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var writing: Bool
@@ -149,7 +149,7 @@ struct BilibiliTVCommentWriting: View {
 /// The bar at the foot of the comments: a field that grows with what is written, and what it answers above it. Signed
 /// out, the same bar opens the sign-in.
 struct BilibiliCommentBar: View {
-    @Bindable var writer: BilibiliCommentWriter
+    @ObservedObject var writer: BilibiliCommentWriter
     var focus: FocusState<Bool>.Binding
     let signIn: () -> Void
     let sent: (BilibiliAPI.Comment) -> Void

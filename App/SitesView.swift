@@ -7600,11 +7600,11 @@ extension VideoDetailView {
         .environment(\.glassControls, true)
         .task { if detail == nil { await loadDetail() } }
         // The title page's main button becomes Play once there is an episode to start (#6941, #4597).
-        .onChange(of: headlineKey, initial: true) { _, _ in
+        .compatOnChange(of: headlineKey, initial: true) { _, _ in
             if let headline = headlineEpisode { embed.play.offer(owner: embedPlayOwner, continues: headline.continues) }
             else { embed.play.withdraw(owner: embedPlayOwner) }
         }
-        .onChange(of: embed.play.requests) { _, _ in
+        .compatOnChange(of: embed.play.requests) { _, _ in
             if let headline = headlineEpisode { startRequest { await play(headline.episode) } }
         }
         // Back from a page pushed over this one: the offer was withdrawn as it left, and the key has not
@@ -7779,11 +7779,11 @@ extension VideoDetailView {
 /// for again. Playing itself stays in `VideoDetailView.play`, with its quality choice, sign-ins and resume.
 /// One offer at a time: a source or season change replaces the embedded page, and the page leaving must
 /// not withdraw its successor's offer, so each offer carries its page's token.
-@MainActor @Observable final class DetailEmbedPlay {
-    private(set) var canPlay = false
-    private(set) var continues = false
-    @ObservationIgnored private var owner: UUID?
-    private(set) var requests = 0
+@MainActor final class DetailEmbedPlay: ObservableObject {
+    @Published private(set) var canPlay = false
+    @Published private(set) var continues = false
+    private var owner: UUID?
+    @Published private(set) var requests = 0
 
     func offer(owner: UUID, continues: Bool) {
         self.owner = owner

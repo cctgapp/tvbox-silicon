@@ -3,14 +3,14 @@ import SwiftUI
 import TVCore
 
 /// What a page of comics or books is narrowed to, and what is ticked on it: the comic history and the bookshelf (#10675).
-@MainActor @Observable final class ReadingPicks {
-    var source: String?
-    var time = ReadingHistoryTime.all
-    var editing = false
-    var selected: Set<String> = []
+@MainActor final class ReadingPicks: ObservableObject {
+    @Published var source: String?
+    @Published var time = ReadingHistoryTime.all
+    @Published var editing = false
+    @Published var selected: Set<String> = []
     #if os(iOS)
     /// When a swipe last selected, so the tap a short one ends in doesn't undo it.
-    @ObservationIgnored var lastSwipe = Date.distantPast
+    var lastSwipe = Date.distantPast
     #endif
 
     var filters: Bool { source != nil || time != .all }
@@ -46,7 +46,7 @@ extension ReadingHistoryTime {
 
 /// The rows of a filter menu: when a title was last read, then where it came from.
 struct ReadingFilterItems: View {
-    @Bindable var picks: ReadingPicks
+    @ObservedObject var picks: ReadingPicks
     let sources: [String]
     let name: (String) -> String
     var body: some View {

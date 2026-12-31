@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 import TVCore
@@ -83,6 +84,7 @@ import UserNotifications
     private var context: AgentToolContext?
     private var question: AssistantServerQuestion?
     private var wasAway = false
+    private var accountCancellable: AnyCancellable?
     #if os(iOS)
     /// How many of Connect Agents' pages are open: it and the ones it leads to.
     private var pages = 0
@@ -150,12 +152,14 @@ import UserNotifications
 
     /// The relay comes and goes with the Yingxia account.
     private func followAccount() {
-        let before = AccountStore.shared.signedIn
-        withObservationTracking { _ = AccountStore.shared.signedIn } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                if AccountStore.shared.signedIn != before { self.hangUp(); self.update() }
-                self.followAccount()
+        var before = AccountStore.shared.signedIn
+        accountCancellable = AccountStore.shared.objectWillChange.sink { [weak self] _ in
+            // objectWillChange lands before the change itself: compare on the next turn of the run loop.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, AccountStore.shared.signedIn != before else { return }
+                before = AccountStore.shared.signedIn
+                self.hangUp()
+                self.update()
             }
         }
     }

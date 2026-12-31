@@ -428,6 +428,7 @@ struct MangaFeatured: View {
 
 /// The 3D turn of a Cover Flow card, shared by a source's featured books and the 3D bookshelf: the middle cover stands
 /// in front, its neighbours tuck in behind it, smaller and turned away.
+#if !MACOS13
 nonisolated func coverFlowEffect(_ content: some VisualEffect, away: CGFloat, width: CGFloat, reduced: Bool) -> some VisualEffect {
     let near = max(-2.5, min(2.5, away))
     return content
@@ -436,6 +437,7 @@ nonisolated func coverFlowEffect(_ content: some VisualEffect, away: CGFloat, wi
         .offset(x: -near * width * 0.42)
         .opacity(abs(away) > 2.4 ? 0 : 1)
 }
+#endif
 
 #if !os(tvOS)
 /// A featured cover: the list's thumbnail at once, then the picture as sharp as it is large while it is on show or next to it.
