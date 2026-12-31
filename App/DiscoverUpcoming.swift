@@ -89,7 +89,7 @@ struct DiscoverUpcomingCard: View {
                 Button { pick?() } label: {
                     Image(systemName: reserved ? "bell.fill" : picked ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 22, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(.black.opacity(0.45)))
@@ -99,7 +99,7 @@ struct DiscoverUpcomingCard: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(reserved)
-                .sensoryFeedback(.selection, trigger: picked)
+                .compatSensoryFeedbackSelection(trigger: picked)
                 .accessibilityLabel(item.displayName)
                 .accessibilityAddTraits(picked ? .isSelected : [])
                 .accessibilityIdentifier("discover.upcoming.pick.\(item.key)")
@@ -146,7 +146,7 @@ struct DiscoverUpcomingView: View {
     /// The one kind shown (#10622); nil shows them all.
     @State private var kind: TMDBUpcoming.Kind? = nil
     #if !os(tvOS)
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @StoredSetting(DiscoverGridSize.key) private var gridSize = DiscoverGridSize.large
     /// Batch reservation (#10832): ticking several works, then one tap reserves them all.
     @State private var picking = false

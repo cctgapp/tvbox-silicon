@@ -49,6 +49,10 @@ import TVCore
     /// Nil in App Store builds, which the App Store updates, and in debug builds, whose update would replace
     /// the build in DerivedData (QA: `-qaAppcast <url>`).
     static func make(defaults: UserDefaults = .standard) -> MacUpdater? {
+        #if MACOS13
+        // macOS 13 本機測試版不啟動 Sparkle，不自動檢查或下載更新。
+        return nil
+        #endif
         guard !Distribution.isAppStore else { return nil }
         #if DEBUG
         guard let value = defaults.string(forKey: "qaAppcast"), let url = URL(string: value) else { return nil }

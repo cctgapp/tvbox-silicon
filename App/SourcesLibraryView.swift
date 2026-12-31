@@ -4028,7 +4028,7 @@ private struct LibraryEmptyCard: View {
 /// Apple TV gets no sheet and no alert on this pushed page (#272): adding sources stays off there, as on the card,
 /// and naming a group is a field in the page instead of the naming alert.
 private struct SourceGroupsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     #if os(tvOS)
     /// The group being renamed in the page, or a new one being named; the name being typed.
     @State private var editingFolderID: String?

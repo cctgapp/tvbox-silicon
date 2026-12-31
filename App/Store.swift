@@ -3201,7 +3201,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         return groups
     }
 
-    @ObservationIgnored private var recentGroupsCache: (stamp: String, history: HistoryStamp, groups: [SourceGroup])?
+    private var recentGroupsCache: (stamp: String, history: HistoryStamp, groups: [SourceGroup])?
 
     /// The groups the Sources page lists: with Recently Watched First on (#10932), each group's latest watched sources
     /// lead. Only that page: the source Watch Now opens on and the order of searches stay as they are.
@@ -3782,8 +3782,8 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     }
 
     #if !os(tvOS)
-    @ObservationIgnored private var autoSourceTask: Task<Void, Never>?
-    @ObservationIgnored private var autoSourceSearch: PlayerSources?
+    private var autoSourceTask: Task<Void, Never>?
+    private var autoSourceSearch: PlayerSources?
     #endif
 
     /// Every safe line of the source playing has failed: look for the same episode on the other sources and

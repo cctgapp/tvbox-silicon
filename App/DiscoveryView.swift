@@ -316,7 +316,7 @@ private struct SearchViewOptionsMenu: View, Equatable {
         HStack(spacing: 4) {
             Image(systemName: showsList ? "list.bullet" : "square.grid.2x2")
                 .font(.footnote.weight(.semibold))
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
             Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
         }
         .frame(minWidth: 16)

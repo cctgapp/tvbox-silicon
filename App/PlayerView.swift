@@ -2929,7 +2929,9 @@ enum MacPlayerWindowSize: String, CaseIterable, Sendable {
     func bringForward() {
         guard let window else { return }
         if pipWindow.willPresent(continuing: false) == .stopPiPAndShowWindow { pip.stop() }
+        #if !MACOS13
         NSApp.activate()
+        #endif
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
     }

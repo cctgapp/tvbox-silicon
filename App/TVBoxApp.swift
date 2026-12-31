@@ -277,7 +277,6 @@ import TVCore
         #endif
         .keyboardShortcut("m", modifiers: [.command, .shift])
         #endif
-        #endif
     }
 
 }

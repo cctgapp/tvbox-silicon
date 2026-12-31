@@ -329,7 +329,7 @@ import AppKit
     func selectAudio(_ id: Int) { player?.setProperty("aid", String(id)); aether?.selectAudio(id) }
 
     /// The video track Audio Only put away, to bring the same one back.
-    @ObservationIgnored private var audioOnlyVideoID: Int?
+    private var audioOnlyVideoID: Int?
 
     /// Audio Only (`AudioOnlyPlayback`): mpv drops its video track, so nothing decodes a picture
     /// nobody sees, here or with the app left; off brings the same track back. AetherEngine has no

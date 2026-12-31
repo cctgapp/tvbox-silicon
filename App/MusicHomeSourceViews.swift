@@ -72,7 +72,7 @@ struct MusicHomeSourceCapsules: View {
                     .padding(.vertical, 2)
                 }
                 .onAppear { scroll.scrollTo(source.id) }
-                .onChange(of: source.id) { _, id in withAnimation(ContinuousMotion.settle) { scroll.scrollTo(id, anchor: .center) } }
+                .compatOnChange(of: source.id) { _, id in withAnimation(ContinuousMotion.settle) { scroll.scrollTo(id, anchor: .center) } }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("music.home.shelfSources")
