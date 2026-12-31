@@ -174,7 +174,7 @@ struct MusicSpringLyrics: View {
                 Color.clear.frame(height: panelHeight * 0.7)
             }
             .compatScrollTargetLayout()
-            .coordinateSpace(.named(Self.space))
+            .coordinateSpace(name: Self.space)
         }
         .scrollPosition($position, anchor: UnitPoint(x: 0.5, y: Self.anchor))
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in layout.scroll = geometry }

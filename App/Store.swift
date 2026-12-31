@@ -419,7 +419,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     var agentSettingsAnchor: String?
     #if os(macOS)
     /// Only the last library window hands its pages to the next one, within this profile and process.
-    @ObservationIgnored private(set) var windowNavigation = MacWindowNavigation()
+    private(set) var windowNavigation = MacWindowNavigation()
     /// The Settings category shown in the Mac sidebar (`MacSettingsCategory`), kept as the viewer moves around the app.
     @Published var macSettingsCategory: MacSettingsCategory = .account
     #endif
@@ -459,7 +459,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         launchSection = Self.savedLaunchSection(defaults.string(forKey: "launchSection"))
     }
     /// The latest section worth coming back to: Settings, where this is chosen, and Search are passed over.
-    @ObservationIgnored private var lastOpenablePage: AppSection?
+    private var lastOpenablePage: AppSection?
     /// Notes a section the viewer is on, in its tab or inside More.
     func noteOpenedPage(_ page: AppSection) {
         guard AppSection.launchChoices.contains(page) else { return }

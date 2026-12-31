@@ -50,7 +50,7 @@ struct ConfigCenterView: View {
         }
         .frame(minWidth: 900, idealWidth: 1100, minHeight: 680, idealHeight: 800)
         .task { await open(reload: true) }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await open(reload: false) } } }
+        .compatOnChange(of: scenePhase) { _, phase in if phase == .active { Task { await open(reload: false) } } }
     }
 
     private func open(reload: Bool) async {

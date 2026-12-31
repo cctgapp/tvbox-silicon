@@ -31,18 +31,18 @@ struct WatchTogetherActivity: GroupActivity {
     }
 }
 
-@MainActor @Observable final class WatchSharePlay {
+@MainActor final class WatchSharePlay: ObservableObject {
     static let shared = WatchSharePlay()
     /// Builds get the `com.apple.developer.group-session` entitlement with GROUP_ACTIVITIES=YES (Info.plist
     /// `YingxiaGroupActivities`) once the App IDs and profiles have the capability. Without it, SharePlay isn't offered.
     static let supported = (Bundle.main.object(forInfoDictionaryKey: "YingxiaGroupActivities") as? String)?.uppercased() == "YES"
 
-    private(set) var active = false
+    @Published private(set) var active = false
     /// On a FaceTime call: SharePlay starts at once instead of asking who to call.
-    @ObservationIgnored private let calls = GroupStateObserver()
-    @ObservationIgnored private var session: GroupSession<WatchTogetherActivity>?
-    @ObservationIgnored private var listening: Task<Void, Never>?
-    @ObservationIgnored private var watching: Task<Void, Never>?
+    private let calls = GroupStateObserver()
+    private var session: GroupSession<WatchTogetherActivity>?
+    private var listening: Task<Void, Never>?
+    private var watching: Task<Void, Never>?
 
     /// From launch on: someone on the call pressed Play Together, or this viewer did.
     func listen(_ store: Store) {

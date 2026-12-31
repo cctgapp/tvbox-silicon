@@ -1202,7 +1202,7 @@ struct MusicGlassPhone<Menu: View>: View {
         .tint(.white)
         .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .coordinateSpace(.named(Self.paneSpace))
+        .coordinateSpace(name: Self.paneSpace)
         .background {
             // Near-black, easing in from the clear glass above, with the loading animation's dots across it in the cover's
             // colours, down to just above the lyrics.
@@ -1550,7 +1550,7 @@ struct MusicGlassTV: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .coordinateSpace(.named(Self.paneSpace))
+        .coordinateSpace(name: Self.paneSpace)
         .background {
             // Near-black, easing in from the clear glass, with the loading animation's dots in the cover's colours down to
             // just above the lyrics.

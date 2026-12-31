@@ -1134,7 +1134,7 @@ struct MusicAlbumMenu: View {
 /// "Go to Playlist" in Now Playing's menu (#9627): the page of the playlist the queue plays, the listener's own or a
 /// catalog's. Left out when the queue plays anything else, or its playlist was deleted since.
 struct MusicQueuePlaylistMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
 
     var body: some View {

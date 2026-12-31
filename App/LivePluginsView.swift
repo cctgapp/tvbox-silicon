@@ -26,7 +26,7 @@ struct LivePluginsView: View {
     @State private var loginTask: Task<Void, Never>?
     @State private var loginRequest: UUID?
     @State private var checkingPlugin: String?
-    @Environment(Store.self) private var store: Store?
+    @EnvironmentObject private var store: Store
     @State private var pickingFavorites = false
     @State private var importingFavorites = false
     @State private var favoritesResult: String?
@@ -215,7 +215,8 @@ struct LivePluginsView: View {
 
     #if !os(tvOS)
     private func importFavorites(_ file: URL) {
-        guard let favorites = store?.favorites, !importingFavorites else { return }
+        let favorites = store.favorites
+        guard !importingFavorites else { return }
         importingFavorites = true
         favoritesResult = nil
         Task {

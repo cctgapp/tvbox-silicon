@@ -5059,7 +5059,7 @@ struct SubscriptionDetailView: View {
 /// for the recommendation source picker's type filter. Automatic is the detected kind, from the declared
 /// runtime; choosing another type changes only that filter, never how the source runs.
 private struct SubscriptionSourceKindView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let address: String
     let owner: SubscriptionImportCheck.Origin
     @State private var filter = ""
@@ -5115,7 +5115,7 @@ private struct SubscriptionSourceKindView: View {
         }.settingsRows() }
         .settingsForm(L10n.text("Source Type"))
         .pageSearchable(text: $filter, prompt: L10n.text("Filter Sources"))
-        .onChange(of: filter) { _, _ in page = 0 }
+        .compatOnChange(of: filter) { _, _ in page = 0 }
     }
 }
 
