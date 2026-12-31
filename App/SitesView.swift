@@ -3710,7 +3710,7 @@ struct CategoryFilterBar: View {
         }
         .scrollIndicators(.hidden).compatScrollClipDisabled().focusSection()
         .accessibilityIdentifier("site.filters")
-        .compatOnChange(of: memoryKey, initial: true) { loadLast() }
+        .compatOnChange(of: memoryKey, initial: true) { _, _ in loadLast() }
         #else
         if expandsRows {
             expandedRows

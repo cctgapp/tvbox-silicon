@@ -475,7 +475,7 @@ private struct LANReceivedSection: View {
 struct PhonePanelButton: View {
     let client: CatalogClient
     let videoID: String
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scene
     @State private var showing = false
     @State private var address: URL?
