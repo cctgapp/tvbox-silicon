@@ -190,7 +190,7 @@ extension FavoriteItem {
     private static let writer = DispatchQueue(label: "favorites.writer", qos: .utility)
     /// Which `persist` was queued last, so an older write finishing late never reports its error
     /// over a newer one's success.
-    @ObservationIgnored private var persistGeneration = 0
+    private var persistGeneration = 0
     private static let storageKey = "favorites"
     /// Albums and playlists liked from their pages, newest first (#720). Kept apart from `items`: a new `FavoriteItem`
     /// case would make an older build, or another device on one, fail to read the whole list.
@@ -247,7 +247,7 @@ extension FavoriteItem {
     /// (`favorite_values`); nil when the file can't be opened or read, and then the defaults keys are read and
     /// saved as before. The own songs are rows of the one list, in their places: apart only in what iCloud sync
     /// and backups carry, as before.
-    @ObservationIgnored private var database: Database?
+    private var database: Database?
     private let itemRows = DownloadIndex.List<FavoriteItem>("favorites", id: \.key)
     private let collectionRows = DownloadIndex.List<MusicCollection>("favoriteCollections", id: \.id)
     private let collectionOrderRows = DownloadIndex.List<String>("favoriteCollectionOrder", id: { $0 })

@@ -267,6 +267,120 @@ import TVCore
         }
         #endif
     }
+
+}
+
+/// App 的場景階段處理：錯誤回報、追蹤通知排程、背景保存等。自 TVBoxApp.body 拆出為
+/// ViewModifier，讓介面鏈與各處理分別進行型別檢查（macOS 13 目標下整條鏈會推論逾時）。
+private struct AppSceneHandlers: ViewModifier {
+    let store: Store
+    let updates: Updates
+    let announcements: Announcements
+    let festivals: Festivals
+    let followAlerts: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            // A launch that ends while active, without passing through here, crashed or was ended.
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in ErrorReports.shared.onScreen(phase == .active) }
+            // Sign-ins another device saved through iCloud Keychain meanwhile are read again.
+            .compatOnChange(of: scenePhase) { _, phase in
+                if phase == .active { SecretStores.refresh() }
+            }
+            // Songs played wait on the device and go to the music charts together (MusicListenReporter).
+            .compatOnChange(of: scenePhase) { _, phase in
+                if phase == .background { MusicListenReporter.shared.flush() } else if phase == .active { MusicListenReporter.shared.flushIfDue() }
+                // Books read likewise, for the profile.
+                if phase != .inactive { ReadingReporter.shared.flush() }
+                if phase == .background { YearLogStore.shared.save() }
+            }
+            // The year on this device, for the recap: what the histories know, once the launch is over.
+            .task {
+                YearLogStore.shared.records = { Profiles.shared.current.isMain }
+                PlaybackHistory.shared.year = .shared
+                MusicLibrary.shared.year = .shared
+                try? await Task.sleep(for: .seconds(20))
+                YearLogStore.shared.seedFromHistories()
+            }
+            // A day of use earns a point while signed in (Settings › Account).
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { Task { await AccountStore.shared.markActiveDay() } }
+            }
+            // A Telegram sign-in the bot confirmed while the app was away is claimed on return (#5918).
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { AccountStore.shared.resumeTelegram() }
+            }
+            .compatOnChange(of: Incognito.shared.sessionID) { _, _ in DiscoverSources.discardStaleSearches() }
+            // A followed series may have aired new episodes since the last look (#1186), and a subscribed
+            // podcast published some (#8219): one check after the other.
+            .compatOnChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active {
+                    Task {
+                        await FollowNotifications.checkNow(store: store)
+                        #if os(iOS) || os(macOS)
+                        await FollowNotifications.planAhead(store: store)
+                        #endif
+                        await PodcastNotifications.checkNow(store: store)
+                        await ShelfNotifications.checkNow()
+                    }
+                }
+            }
+            #if os(iOS) || os(macOS)
+            .compatOnChange(of: store.followedShows.shows.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            .compatOnChange(of: store.followedTitles.titles.map(\.id)) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            .compatOnChange(of: followAlerts) { _, _ in Task { await FollowNotifications.planAhead(store: store) } }
+            #endif
+            .compatOnChange(of: scenePhase) { _, phase in scenePhaseChanged(phase) }
+    }
+
+    private func scenePhaseChanged(_ phase: ScenePhase) {
+        if phase == .background {
+            #if os(iOS) || os(macOS)
+            // The permission asked for on following a series may have been answered since.
+            Task { await FollowNotifications.planAhead(store: store) }
+            WidgetPublisher.shared.flush()
+            #endif
+            #if os(iOS) || os(tvOS)
+            PlaybackHistoryLifecycle.enterBackground(history: store.playbackHistory)
+            #else
+            Task { await store.playbackHistory.flushPersistence() }
+            #endif
+            Task { _ = await Diagnostics.shared.snapshot(); ErrorReports.shared.save() }
+            store.cloudSync?.flushPending()
+            BackupCenter.shared.backUpIfDue(store)
+        }
+        if phase == .active {
+            Task { await ErrorReports.shared.sendIfDue() }
+            // Another viewer may have taken over the Apple TV: ask iCloud for what changed (#584).
+            store.cloudSync?.refresh()
+            // The device's language is changed in System Settings, with the app away, and the notification
+            // that says so does not always come: read it again on the way back (#9171).
+            LanguageWatch.shared.read()
+        }
+        #if os(tvOS) || os(macOS)
+        // Phones only see the TV while the app is open.
+        if phase == .background { BilibiliCastController.shared.stop() }
+        if phase == .active { BilibiliCastController.shared.start(store) }
+        #endif
+        #if os(tvOS)
+        // As for Bilibili casts: other devices only see the TV while the app is open.
+        if phase == .background { PlayOnController.shared.stop() }
+        if phase == .active { PlayOnController.shared.start(store) }
+        #endif
+        #if !os(macOS)
+        if phase == .background { DownloadsLifecycle.enteredBackground() }
+        if phase == .active { DownloadsLifecycle.becameActive() }
+        if phase == .background { BackgroundMemory.enteredBackground(store) }
+        if phase == .active { BackgroundMemory.becameActive() }
+        #endif
+        #if os(iOS)
+        // Ask for the follow-update check's next background look as the app leaves.
+        if phase == .background { FollowNotifications.scheduleBackgroundTask() }
+        #endif
+        // Apple TV and Mac sessions run for days; look again when the app comes back.
+        if phase == .active { Task { await updates.check(); await announcements.check(); await festivals.check() } }
+    }
 }
 
 #if os(iOS)

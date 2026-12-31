@@ -13,7 +13,7 @@ extension Store {
 
 /// The rows of the sources added to Discover, right under Featured Titles: each source's picks, as on Watch Now.
 struct DiscoverSourceRows: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View {
         if let config = store.subscription {
             ForEach(store.discoverSourceRows(config), id: \.row) { item in
@@ -29,7 +29,7 @@ struct DiscoverSourceRows: View {
 
 /// A source's long-press menu: put its home on Discover as a row, or take it off.
 struct DiscoverSourceRowButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let site: Site
     let origin: URL
     var body: some View {
@@ -47,7 +47,7 @@ struct DiscoverSourceRowButton: View {
 #if !os(tvOS)
 /// Edit Layout's part for those rows: add one, move them, take them off.
 struct DiscoverSourceRowsEditor: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Binding var adding: Bool
     var body: some View {
         if let config = store.subscription {
@@ -96,7 +96,7 @@ struct DiscoverSourceRowsEditor: View {
 
 /// The sources to choose a row from.
 struct DiscoverSourceRowPicker: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {

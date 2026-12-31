@@ -26,7 +26,14 @@ import TVCore
         /// The App Store updates its own builds.
         case none
     }
-    static var channel: Channel { Distribution.isTestFlight ? .testFlight : Distribution.isAppStore ? .none : .direct }
+    static var channel: Channel {
+        #if MACOS13
+        // macOS 13 本機測試版不檢查更新，也不跳出更新項目：正式版需較新系統，裝了也開不了。
+        return .none
+        #else
+        return Distribution.isTestFlight ? .testFlight : Distribution.isAppStore ? .none : .direct
+        #endif
+    }
 
     /// The version this build carries, e.g. "1.0.1".
     let current: String
@@ -106,21 +113,29 @@ import TVCore
 
     /// The current release's notes, for "What's New in This Version".
     var currentNotes: [ReleaseFeed.Release] {
+        #if MACOS13
+        feed.whatsNew(since: nil, current: current)
+        #else
         switch Self.channel {
         case .direct: feed.whatsNew(since: nil, current: current)
         case .testFlight: feed.testFlightWhatsNew(since: nil, current: build)
         case .none: []
         }
+        #endif
     }
 
     /// Earlier releases' notes, newest first, for What's New in Earlier Versions in Settings (#8200). From the same
     /// feed as What's New, so the bundled copy covers it offline; the App Store shows its own notes.
     var history: [ReleaseFeed.Release] {
+        #if MACOS13
+        feed.history(before: current)
+        #else
         switch Self.channel {
         case .direct: feed.history(before: current)
         case .testFlight: feed.testFlightHistory(before: build)
         case .none: []
         }
+        #endif
     }
 
     /// Once per launch: queue What's New after an update, then look for a newer release.

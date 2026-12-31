@@ -255,6 +255,15 @@ extension View {
     }
 
     @ViewBuilder
+    func compatSensoryFeedbackSelection<T: Equatable>(trigger: T) -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { self.sensoryFeedback(.selection, trigger: trigger) } else { self }
+        #else
+        self.sensoryFeedback(.selection, trigger: trigger)
+        #endif
+    }
+
+    @ViewBuilder
     func compatVariableColorSymbolEffect(isActive: Bool) -> some View {
         #if os(macOS)
         if #available(macOS 14, *) { self.symbolEffect(.variableColor.iterative, isActive: isActive) } else { self }

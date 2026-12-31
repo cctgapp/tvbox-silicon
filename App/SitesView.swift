@@ -9610,7 +9610,7 @@ struct SeasonsSheet: View {
 /// season whose details fail, or come back with no episodes, is left out and named below the list. Picking an
 /// episode closes the sheet and plays it as the page behind would, under its own season's title.
 private struct MergedSeasonsView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     let seasons: [SeasonTitles.Found]
     let client: CatalogClient
     let play: (Video, Episode) -> Void

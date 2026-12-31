@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 
@@ -25,10 +26,10 @@ public struct SourceLineRule: Codable, Equatable, Sendable {
 
 /// The sources with a rule of their own; every other one follows Settings › Playback. Saved with the library and synced per
 /// source, so an order set on the phone is the Apple TV's too. The app never reads a source's own settings for it.
-@MainActor @Observable public final class SourceLineRules {
-    public private(set) var rules: [String: SourceLineRule]
+@MainActor public final class SourceLineRules: ObservableObject {
+    @Published public private(set) var rules: [String: SourceLineRule]
     /// Called after a change here (not after `adopt`), for iCloud sync.
-    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    public var onChange: (@MainActor () -> Void)?
     private let defaults: UserDefaults
     static let storageKey = "sourceLineRules.v1"
 

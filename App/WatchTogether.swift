@@ -1162,7 +1162,7 @@ struct WatchStation {
     }
 
     #if DEBUG
-    @ObservationIgnored private var launchedForQA = false
+    private var launchedForQA = false
     /// `-qaWatchOpen "<name>|<movie or tv or live>|<backdrop>"` opens a room for that title (live: a platform's room in place of the backdrop); `-qaWatchJoin <code>` joins one;
     /// `-qaWatchStart <seconds>` presses Play that long after the copy is found. With `-qaWatchRooms` and `-qaWatchName`.
     func launchForQA(_ store: Store) async {
