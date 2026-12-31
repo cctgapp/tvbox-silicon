@@ -660,7 +660,7 @@ struct MangaReaderView: View {
     #if os(macOS)
     @EnvironmentObject private var store: Store
     #elseif os(iOS)
-    @EnvironmentObject private var musicStore: Store?
+    @EnvironmentObject private var musicStore: Store
     #endif
     private let start: MangaReading
 
@@ -2666,7 +2666,7 @@ private struct MangaPageAdjustments: View {
         }
         #if os(iOS)
         .presentationDetents([.medium, .large])
-        .compatPresentationBackgroundInteractionEnabledUpThroughMedium(.enabled(upThrough: .medium))
+        .compatPresentationBackgroundInteractionEnabledUpThroughMedium()
         #else
         .frame(minWidth: 380, minHeight: 380)
         #endif

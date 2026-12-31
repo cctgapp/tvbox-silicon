@@ -39,7 +39,7 @@ enum BackupNote {
 struct BackupSettingsView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
-    private var center: BackupCenter { BackupCenter.shared }
+    @ObservedObject private var center = BackupCenter.shared
     @State private var confirmsReset = false
     #if os(tvOS)
     @FocusState private var resetFocused: Bool
@@ -170,10 +170,10 @@ struct BackupSettingsView: View {
                 #endif
                 SettingsLinkRow(symbol: "clock.arrow.circlepath", tint: .orange, title: L10n.text("Restore from Server")) { RemoteBackupsView() }
                 #if os(tvOS)
-                TVSettingsToggle(title: L10n.text("Automatic Backup"), detail: L10n.text("Once a day"), isOn: Bindable(center).automatic)
+                TVSettingsToggle(title: L10n.text("Automatic Backup"), detail: L10n.text("Once a day"), isOn: $center.automatic)
                 #else
 #if !MACOS13
-                Toggle(isOn: Bindable(center).automatic) {
+                Toggle(isOn: $center.automatic) {
                     FormLabel(symbol: "calendar.badge.clock", tint: .purple, title: L10n.text("Automatic Backup"), subtitle: L10n.text("Once a day"))
                 }
                 .settingsSwitch()
