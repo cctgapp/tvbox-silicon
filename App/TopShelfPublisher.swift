@@ -185,7 +185,7 @@ private struct TopShelfHost: ViewModifier {
             .compatOnChange(of: store.hiddenSources.revision) { TopShelfPublisher.publish(store) }
             .compatOnChange(of: store.favorites.items.count) { TopShelfPublisher.publish(store) }
             // The first load, a refresh and another profile's.
-            .compatOnChange(of: store.subscription?.importedAt, initial: true) { TopShelfPublisher.publish(store) }
+            .compatOnChange(of: store.subscription?.importedAt, initial: true) { _, _ in TopShelfPublisher.publish(store) }
             .onOpenURL { TopShelfLinks.open($0, store: store) }
             #if DEBUG
             // `-qaOpenURL <yingxia://widget/...>`: follows a poster's link as the Top Shelf would open it (simctl openurl

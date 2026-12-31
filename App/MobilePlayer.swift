@@ -3935,7 +3935,7 @@ private let powerSourcesChanged = Notification.Name("PlayerBattery.powerSourcesC
 #if os(iOS)
 
 /// Picture in Picture for the player layer: the button, and carrying on in a floating window when the app is left.
-@MainActor final class PictureInPicture: ObservableObject, NSObject, AVPictureInPictureControllerDelegate {
+@MainActor final class PictureInPicture: NSObject, ObservableObject, AVPictureInPictureControllerDelegate {
     let supported = AVPictureInPictureController.isPictureInPictureSupported()
     private(set) var possible = false
     private(set) var state = MobilePiPState()

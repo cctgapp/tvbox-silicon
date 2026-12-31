@@ -124,6 +124,8 @@ extension View {
         #if os(macOS)
         if #available(macOS 14, *) { self.searchable(text: text, isPresented: isPresented) }
         else { self.searchable(text: text) }
+        #elseif os(tvOS)
+        self.searchable(text: text)
         #else
         self.searchable(text: text, isPresented: isPresented)
         #endif
@@ -417,10 +419,11 @@ extension View {
     }
 }
 
+#if os(macOS)
 extension Scene {
     /// macOS 13 無 .plain 視窗樣式與浮動層級：迷你播放器視窗退回一般視窗。
     func compatWindowStylePlain() -> some Scene {
-        #if MACOS13
+        #if MACOS13 || os(tvOS)
         self
         #else
         self.windowStyle(.plain)
@@ -428,7 +431,7 @@ extension Scene {
     }
 
     func compatWindowLevelFloating() -> some Scene {
-        #if MACOS13
+        #if MACOS13 || os(tvOS)
         self
         #else
         self.windowLevel(.floating)
@@ -436,13 +439,14 @@ extension Scene {
     }
 
     func compatRestorationBehaviorDisabled() -> some Scene {
-        #if MACOS13
+        #if MACOS13 || os(tvOS)
         self
         #else
         self.restorationBehavior(.disabled)
         #endif
     }
 }
+#endif
 
 extension Color {
     /// macOS 13 沒有 `Color.resolve(in:)`：以 `NSColor` 轉換（不解析自訂環境值）。
@@ -458,10 +462,6 @@ extension Color {
 
 extension View {
     @ViewBuilder func compatDismissWindow(id: String) -> some View {
-        #if os(macOS)
         self
-        #else
-        dismissWindow(id: id)
-        #endif
     }
 }

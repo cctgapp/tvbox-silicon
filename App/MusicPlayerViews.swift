@@ -1456,7 +1456,7 @@ struct MusicSheet<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
     #if os(iOS)
-    @State private var stack = RoutePath()
+    @ObservedObject private var stack = RoutePath()
     #endif
     #if os(macOS)
     /// The appearance of the sheet's own window, which follows the system.
@@ -1489,7 +1489,6 @@ struct MusicSheet<Content: View>: View {
         // And the player's white tint, which a form's menus and buttons are written in (#10581).
         .tint(Brand.accent)
         #elseif os(iOS)
-        @Bindable var stack = self.stack
         NavigationStack(path: $stack.path) {
             content
                 .navigationTitle(title)
