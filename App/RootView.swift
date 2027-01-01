@@ -1367,6 +1367,7 @@ private struct MacSidebarWidthObserver: NSViewRepresentable {
 private struct MacSidebar: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var updates: Updates
+    @State private var settingsCollapsed = false
     /// The section on screen was chosen again: setting the same section changes nothing, so the pushed pages stayed.
     /// False when its first page was already there.
     let reselect: () -> Bool
@@ -1444,7 +1445,7 @@ private struct MacSidebar: View {
             .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 20)
         }
         .scrollIndicators(.never)
-        .onChange(of: store.section == .settings) { settingsCollapsed = false }
+        .compatOnChange(of: store.section == .settings) { settingsCollapsed = false }
         .modifier(MacSidebarEdges())
         .padding(.bottom, SidebarStatus.height)
         .overlay(alignment: .bottom) { SidebarStatus() }
@@ -1468,6 +1469,19 @@ private struct MacSidebarEdges: ViewModifier {
     @State private var below: CGFloat = 0
 
     func body(content: Content) -> some View {
+        #if MACOS13
+        // macOS 13 沒有 onScrollGeometryChange：不量測，下方淡出高度固定。
+        content
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 6)
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20 + below)
+                }
+            }
+            .contentShape(Rectangle())
+        #else
         content
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 min(44, max(0, (geometry.contentSize.height - geometry.visibleRect.maxY).rounded()))
@@ -1483,6 +1497,7 @@ private struct MacSidebarEdges: ViewModifier {
                 }
             }
             .contentShape(Rectangle())
+        #endif
     }
 }
 
@@ -1579,7 +1594,7 @@ private struct SidebarRow: View {
         }
         .buttonStyle(.plain)
         // Move the whole row together. SidebarIcon suppresses animation between its hover frames.
-        .geometryGroup()
+        .compatGeometryGroup()
         .onHover { hovering = $0 }
         .animation(.smooth(duration: 0.15), value: hovering)
         .keyboardShortcut(shortcut.map { KeyboardShortcut(KeyEquivalent($0), modifiers: .command) })

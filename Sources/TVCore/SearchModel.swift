@@ -118,7 +118,7 @@ import Observation
     private var persisted = true
     private var subscriptionID: String?
     /// A background refresh replaces the subscription but leaves this search on screen (#4488).
-    @ObservationIgnored private var rankingSubscription: Subscription?
+    private var rankingSubscription: Subscription?
     /// Each source's position in `SourceStrategy` order, or the viewer's own; matches are listed in this order.
     private var rank: [String: Int] = [:] { didSet { revision &+= 1 } }
     /// The saved order these matches follow. Moving a source changes the cards without changing their count.

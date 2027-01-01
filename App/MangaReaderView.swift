@@ -803,7 +803,7 @@ struct MangaReaderView: View {
         .onDisappear { model.cancelPrefetch(); model.coloring.stop(); model.save(force: true) }
         // Progress saves are throttled and a throttled save is dropped, not deferred: going to the
         // background is the last chance to keep the pages just turned, as the novel reader does.
-        .onChange(of: scenePhase) { _, phase in if phase == .background, !model.loaded.isEmpty { model.save(force: true) } }
+        .compatOnChange(of: scenePhase) { _, phase in if phase == .background, !model.loaded.isEmpty { model.save(force: true) } }
         #if DEBUG
         // `-qaMangaColorDevice 1`: AI Coloring on from the start.
         .task { if UserDefaults.standard.bool(forKey: "qaMangaColorDevice"), !model.coloring.on { model.coloring.toggle() } }
@@ -2409,7 +2409,7 @@ private struct MangaReaderChrome: View {
                 MangaPageSlider(model: model, chapter: model.position.chapter, pages: model.currentPages,
                                 rtl: model.mode == .rightToLeft || (model.mode == .horizontal || model.mode == .panels) && store.scrollsRightToLeft)
                     .id(model.position.chapter)
-                    .onChange(of: visible) { _, shown in if !shown { model.scrub = nil } }
+                    .compatOnChange(of: visible) { _, shown in if !shown { model.scrub = nil } }
             } else { Spacer() }
             #else
             Spacer()

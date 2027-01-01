@@ -3623,7 +3623,7 @@ struct PictureGestures: UIViewRepresentable {
     private(set) var ready = false
     private(set) var y = 0.0
     private(set) var inset = 0.0
-    @ObservationIgnored private var last = (x: 0.0, velocity: 0.0)
+    private var last = (x: 0.0, velocity: 0.0)
 
     func move(_ x: Double, velocity: Double, y: Double, inset: Double) {
         if travel == 0 { self.y = y; self.inset = inset }

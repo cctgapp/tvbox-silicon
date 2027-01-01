@@ -138,7 +138,7 @@ enum LocalSubscriptionSource {
 }
 
 private struct LocalSubscriptionPage: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     let address: String
 

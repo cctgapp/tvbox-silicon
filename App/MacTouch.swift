@@ -63,7 +63,7 @@ struct MacHeroPager<Page: View>: View {
         .contentShape(Rectangle())
         .simultaneousGesture(swipe, isEnabled: ids.count > 1)
         // Taken over by the page's scrolling, a drag ends without `onEnded`.
-        .onChange(of: held) { _, held in
+        .compatOnChange(of: held) { _, held in
             guard !held, drag.sideways != nil else { return }
             release(turns: false)
         }
@@ -115,10 +115,19 @@ struct MacHeroPager<Page: View>: View {
                 dragging(false)
             }
         })
+        #if MACOS13
+        // macOS 13 沒有 completionCriteria：動畫播完（約略）再收尾。
+        withAnimation(ContinuousMotion.settle) {
+            offset = turns ? -CGFloat(side) * width : 0
+            progress(HeroSwipe.rest(index: index, side: side, turns: turns))
+        }
+        Task { try? await Task.sleep(for: .milliseconds(400)); drag.finish(id) }
+        #else
         withAnimation(ContinuousMotion.settle, completionCriteria: .logicallyComplete) {
             offset = turns ? -CGFloat(side) * width : 0
             progress(HeroSwipe.rest(index: index, side: side, turns: turns))
         } completion: { drag.finish(id) }
+        #endif
     }
 }
 

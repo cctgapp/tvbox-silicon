@@ -40,7 +40,7 @@ public struct FollowedTitle: Codable, Hashable, Sendable, Identifiable {
     public var count: Int { titles.count + series.shows.count }
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list
     /// is not saved (or synced) over it until the viewer favorites a movie again.
-    @ObservationIgnored private var listWasDamaged = false
+    private var listWasDamaged = false
     private let defaults: UserDefaults
     static let storageKey = "followedTitles"
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.

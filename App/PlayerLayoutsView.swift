@@ -291,7 +291,7 @@ struct LayoutProjectEditor: View {
     @State private var fresh = ""
     /// What the last look at it was taken of, so pictures don't change while someone types.
     @State private var tried: LayoutProject?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     init(draft: LayoutProjectDraft) { self.draft = draft; _files = State(initialValue: draft.project.files) }
@@ -373,7 +373,7 @@ private struct LayoutLook: View {
     let tried: (LayoutProject) -> Void
     @State private var url: URL?
     @State private var failure: String?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     var body: some View {

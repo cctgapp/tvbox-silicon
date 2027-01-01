@@ -237,6 +237,15 @@ extension View {
     }
 
     @ViewBuilder
+    func compatGeometryGroup() -> some View {
+        #if os(macOS)
+        if #available(macOS 14, *) { self.geometryGroup() } else { self }
+        #else
+        self.geometryGroup()
+        #endif
+    }
+
+    @ViewBuilder
     func compatCapsuleButtonBorderShape() -> some View {
         #if os(macOS)
         if #available(macOS 14, *) { self.buttonBorderShape(.capsule) } else { self }

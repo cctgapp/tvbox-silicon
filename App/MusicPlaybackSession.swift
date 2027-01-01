@@ -304,7 +304,7 @@ typealias MusicTrack = TVCore.MusicTrack
     private var pictureObservation: NSKeyValueObservation?
     /// After the Sleep Timer or a music video, the song loads only when Play is pressed.
     private(set) var cued = false
-    @ObservationIgnored private var beforeMusicVideo: (video: Channel, point: MusicResumePoint, duration: Double?, radioSeed: MusicTrack?)?
+    private var beforeMusicVideo: (video: Channel, point: MusicResumePoint, duration: Double?, radioSeed: MusicTrack?)?
 
     // MARK: Sound (Docs/music-audio-effects.md)
 

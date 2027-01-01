@@ -1041,8 +1041,16 @@ struct TMDBPicker: View {
             .overlay {
                 if searching || selecting { ProgressView() }
                 else if searched, results.isEmpty, found == nil, !linkFailed, lookup.candidates.isEmpty {
+                    #if !MACOS13
                     ContentUnavailableView(L10n.text("No Results"), systemImage: "magnifyingglass",
                                            description: Text(L10n.text("Try another name, or paste a TMDB or Douban link.")))
+                    #else
+                    VStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").font(.title).foregroundStyle(.secondary)
+                        Text(L10n.text("No Results"))
+                        Text(L10n.text("Try another name, or paste a TMDB or Douban link.")).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    #endif
                 }
             }
             .navigationTitle(L10n.text(unmatched ? "Match This Title" : "Not This Title?"))
@@ -1142,7 +1150,15 @@ struct TMDBTVPicker: View {
                     } else if searching {
                         ProgressView().frame(maxWidth: .infinity)
                     } else if searched, lookup.candidates.isEmpty {
+                        #if !MACOS13
                         ContentUnavailableView(L10n.text("No Results"), systemImage: "magnifyingglass").frame(maxWidth: .infinity)
+                        #else
+                        VStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass").font(.title).foregroundStyle(.secondary)
+                            Text(L10n.text("No Results"))
+                        }
+                        .frame(maxWidth: .infinity)
+                        #endif
                     }
                     HStack(spacing: 20) {
                         if !unmatched { Button(L10n.text("None of These")) { Task { await lookup.reject(); didChoose(); dismiss() } }.controlButton() }

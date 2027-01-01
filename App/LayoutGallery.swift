@@ -518,7 +518,7 @@ struct LayoutPublishView: View {
     @State private var taking = true
     @State private var sending = false
     @State private var failure: String?
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     private static let tags = ["3d", "minimal", "dark", "light", "colorful", "compact", "magazine", "retro"]

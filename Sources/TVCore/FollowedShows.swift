@@ -34,7 +34,7 @@ public struct FollowedShow: Codable, Hashable, Sendable, Identifiable {
     public private(set) var shows: [FollowedShow] = []
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list
     /// is not saved (or synced) over it until the viewer follows a series again.
-    @ObservationIgnored private var listWasDamaged = false
+    private var listWasDamaged = false
     private let defaults: UserDefaults
     private let storageKey: String
     /// Called after the viewer changes the list (not after `adopt`), for iCloud sync.

@@ -679,7 +679,7 @@ struct ChannelListView: View {
                         if !list.hiddenGroups.isEmpty { hiddenGroupMenu(list) }
                     }
                     #if os(macOS)
-                    .scrollTargetLayout()
+                    .compatScrollTargetLayout()
                     #endif
                 }.padding(.vertical, 4)
             }

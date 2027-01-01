@@ -91,7 +91,7 @@ import TVCore
 #if DEBUG
 /// Takes the pictures of Yingxia's own themes (yingxia-accounts themes/), one folder after the other; `done.txt` says how it went.
 struct QALayoutShots: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var said = ""
     var body: some View {
         Text(said).padding().task {

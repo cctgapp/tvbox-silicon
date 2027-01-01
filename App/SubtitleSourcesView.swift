@@ -14,7 +14,7 @@ struct SubtitleSourcesView: View {
     var body: some View {
         page
             .task { await reload() }
-            .onChange(of: sources.contains(where: \.enabled)) { _, any in availabilityChanged?(any) }
+            .compatOnChange(of: sources.contains(where: \.enabled)) { _, any in availabilityChanged?(any) }
     }
 
     @ViewBuilder private var page: some View {
