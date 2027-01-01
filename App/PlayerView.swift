@@ -3416,8 +3416,8 @@ enum MacPlayerWindowSize: String, CaseIterable, Sendable {
     /// A finger on a touch display: monitors never hear it (`TouchObserver`). A tap on the picture shows the controls and
     /// puts them away, as on iPhone and iPad, and a double tap goes full screen and back as a double-click does; a finger
     /// anywhere else keeps them up.
-    @ObservationIgnored private var touches: TouchObserver?
-    @ObservationIgnored private var tappedAt: ContinuousClock.Instant?
+    private var touches: TouchObserver?
+    private var tappedAt: ContinuousClock.Instant?
     private func watchTouches(in window: NSWindow) {
         let touches = TouchObserver()
         var onPicture = false, wasVisible = false

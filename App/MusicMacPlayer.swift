@@ -289,7 +289,7 @@ struct NowPlayingWindowChrome: NSViewRepresentable {
 }
 
 private struct MusicMacMiniButton: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         MusicMacButton(symbol: "pip.enter", label: "Mini Player") { store.music.windows.showMini(store) }

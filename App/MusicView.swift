@@ -1188,7 +1188,7 @@ struct MusicArtistMenu: View {
 /// "Go to Album" in a song's menu (#3862), beside Go to Artist: the album's page, as an album found in search opens.
 /// Left out for a song naming no album, and where no stack can take the page.
 struct MusicAlbumMenu: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @Environment(\.musicAlbumOnScreen) private var albumOnScreen
     let track: MusicTrack
@@ -2639,7 +2639,7 @@ private struct MusicPageLayout<Standard: View>: View {
 private struct MusicLayoutBoard: View {
     let source: MusicHomeSource
     let settings: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openRoute) private var openRoute
     @StoredSetting(MusicLibraryOrder.key) private var libraryOrder = ""
     @StoredSetting(MusicHomeSection.orderKey) private var sectionOrder = ""

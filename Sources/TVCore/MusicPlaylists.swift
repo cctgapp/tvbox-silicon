@@ -169,7 +169,7 @@ public struct MusicPlaylist: Identifiable, Codable, Hashable, Sendable {
     public private(set) var playlists: [MusicPlaylist] = []
     /// The saved list couldn't be decoded at load and its bytes were set aside (`DamagedFile`): an empty list
     /// is not saved (or synced) over it until the listener makes a playlist again.
-    @ObservationIgnored private var listWasDamaged = false
+    private var listWasDamaged = false
     /// Each playlist's sort on its page (#6236), when not its own order. A choice of this device, not synced.
     public private(set) var orders: [String: MusicPlaylistOrder] = [:]
     private let defaults: UserDefaults

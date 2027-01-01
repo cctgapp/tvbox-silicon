@@ -53,6 +53,20 @@ private struct FlyingCover: View {
     private static let time = 0.62
 
     var body: some View {
+        #if MACOS13
+        // macOS 13 沒有 keyframeAnimator：封面直接淡出，落地回呼照常。
+        Image(decorative: cover, scale: 1).resizable().scaledToFill()
+            .frame(width: from.width, height: from.height)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .opacity(flies ? 0 : 1)
+            .animation(.easeOut(duration: 0.3), value: flies)
+            .position(x: from.midX, y: from.midY)
+            .task {
+                flies = true
+                try? await Task.sleep(for: .seconds(Self.time - 0.05))
+                if !Task.isCancelled { landed() }
+            }
+        #else
         let away = CGSize(width: to.midX - from.midX, height: to.midY - from.midY), end = max(20 / max(from.width, 1), 0.05)
         let lean = away.width < 0 ? -1.0 : 1.0
         Image(decorative: cover, scale: 1).resizable().scaledToFill()
@@ -81,6 +95,7 @@ private struct FlyingCover: View {
                 try? await Task.sleep(for: .seconds(Self.time - 0.05))
                 if !Task.isCancelled { landed() }
             }
+        #endif
     }
 }
 
@@ -95,6 +110,18 @@ struct ShelfLanding: ViewModifier {
     private struct Give { var x: CGFloat = 1, y: CGFloat = 1 }
 
     func body(content: Content) -> some View {
+        #if MACOS13
+        // macOS 13 沒有 keyframeAnimator：只留火花與回彈，觸覺回饋省略。
+        content
+            .overlay {
+                if progress < 1 { Sparks(progress: progress, colors: colors).frame(width: 110, height: 110).allowsHitTesting(false).accessibilityHidden(true) }
+            }
+            .compatOnChange(of: landings) { _, _ in
+                guard !reduceMotion else { return }
+                progress = 0
+                withAnimation(.timingCurve(0.12, 0.7, 0.2, 1, duration: 0.6)) { progress = 1 }
+            }
+        #else
         content
             .keyframeAnimator(initialValue: Give(), trigger: reduceMotion ? 0 : landings) { view, give in
                 view.scaleEffect(x: give.x, y: give.y, anchor: .bottom)
@@ -111,6 +138,7 @@ struct ShelfLanding: ViewModifier {
                 withAnimation(.timingCurve(0.12, 0.7, 0.2, 1, duration: 0.6)) { progress = 1 }
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: landings)
+        #endif
     }
 }
 

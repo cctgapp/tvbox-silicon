@@ -140,7 +140,7 @@ struct LayoutPictures<Content: View>: View {
     /// Only this many of its pages, the best first.
     var most: Int?
     @ViewBuilder let content: ([(page: LayoutProject.Page, url: URL?, failure: String?)]) -> Content
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     @State private var project: LayoutProject?
     private struct Ask: Hashable { let id: String, dark: Bool, revision: Int, version: String }

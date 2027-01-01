@@ -1112,7 +1112,7 @@ struct GlobalSearchView: View {
             .pageContainer()
             #endif
         }
-        .onChange(of: store.sourceOrder.revision, initial: true) { _, _ in
+        .compatOnChange(of: store.sourceOrder.revision, initial: true) { _, _ in
             guard let config = store.subscription else { return }
             let previous = cardCache.value.cards
             guard model.refreshSourceOrder(config: config), model.selectedSource == nil else { return }
@@ -3274,7 +3274,7 @@ struct ScrollStrip<Content: View>: View {
             }
             #if os(macOS)
             // The Live TV menu can select a group well beyond the visible chips.
-            .onChange(of: scrollTo) { _, id in
+            .compatOnChange(of: scrollTo) { _, id in
                 guard followsSelectionOnMac, let id else { return }
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { position.scrollTo(id: id) }
             }
