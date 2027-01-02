@@ -4643,7 +4643,7 @@ struct BufferedTrack: Shape {
     private(set) var duration: Double = 0
     /// A film that isn't there can stand somewhere too: a picture of the controls.
     init(position: Double = 0, duration: Double = 0) { self.position = position; self.duration = duration; start = position }
-    @ObservationIgnored private let start: Double
+    private let start: Double
     private(set) var item: AVPlayerItem?
     /// Where the seek bar is held, until the precise seek it ends with lands.
     private(set) var scrubbing: Double?
@@ -4762,8 +4762,8 @@ struct BufferedTrack: Shape {
 
     /// The frames of this video made so far, by their place on the stream's grid (`ScrubPreview.snapped`), so dragging back
     /// over the same minutes is instant and asks the server for nothing (#11439, #10952). Small ones, a few dozen: under 10 MB.
-    @ObservationIgnored private var keptFrames: [Double: CGImage] = [:]
-    @ObservationIgnored private var keptOrder: [Double] = []
+    private var keptFrames: [Double: CGImage] = [:]
+    private var keptOrder: [Double] = []
     private static let keptLimit = 40
 
     private func keep(_ frame: CGImage, at seconds: Double) {

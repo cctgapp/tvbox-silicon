@@ -404,7 +404,7 @@ public enum ComicDownloadRetry {
     /// with, so pictures added since are cached too. Kept in memory only: a chapter still
     /// waiting when the app quits goes on as an ordinary queued chapter, and Update Cache can
     /// be asked again.
-    @ObservationIgnored private var relisting: Set<String> = []
+    private var relisting: Set<String> = []
 
     /// Queues `chapters` of `comic` that aren't cached or on their way, in reading order; failed and paused ones go on.
     /// `all` is the comic's whole chapter list, kept for reading offline. No chapters, and none in `all`: a one-shot

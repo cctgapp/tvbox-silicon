@@ -257,8 +257,8 @@ import CoreAudio
     }
 
     /// The jumps the episode's comments point out, read again when they change.
-    @ObservationIgnored private var commentJumps: [PlaybackSkip] = []
-    @ObservationIgnored private var commentJumpsKey = ""
+    private var commentJumps: [PlaybackSkip] = []
+    private var commentJumpsKey = ""
 
     private func readCommentJumps(duration: Double) {
         guard !isLive, duration.isFinite, duration > 0 else { commentJumps = []; commentJumpsKey = ""; return }

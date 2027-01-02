@@ -241,7 +241,7 @@ struct SourceFolderPicker: View {
                         .foregroundStyle(.secondary)
                     Toggle(L10n.text("Hide Grouped Sources"), isOn: $hidesGrouped)
                         .accessibilityIdentifier("sources.group.picker.hideGrouped")
-                        .onChange(of: hidesGrouped) { _, hides in
+                        .compatOnChange(of: hidesGrouped) { _, hides in
                             // A ticked source the switch then hides would stay ticked invisibly: Add stayed
                             // lit for sources it no longer moved, and tapping it dismissed having moved
                             // none of them (#11564).

@@ -1094,9 +1094,14 @@ private struct FeedbackHistory: View {
                         ForEach(group.items) { item in
                             if item.id != group.items.first?.id { Divider().padding(.leading, compact ? 12 : 14) }
                             // A row is asked about when it is scrolled to, not all hundred at once.
+                            #if MACOS13
+                            // macOS 13 沒有 onGeometryChange／scrollView bounds：行一出現就問。
+                            row(item).onAppear { shown(item) }
+                            #else
                             row(item).onGeometryChange(for: Bool.self) { row in
                                 row.bounds(of: .scrollView).map { $0.intersects(CGRect(origin: .zero, size: row.size)) } ?? true
                             } action: { if $0 { shown(item) } }
+                            #endif
                         }
                     }
                     // Not glass: with a long conversation open the card is many screens tall, and glass that size flickers and goes blank (#11160).
